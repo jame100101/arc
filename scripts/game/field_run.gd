@@ -77,7 +77,7 @@ func advance_mission(delta: float, held: bool) -> void:
 			_hold = 0.0
 			_active_id = ""
 	if not completed:
-		if powered and _door_y >= 5.8 and _in_exit():
+		if powered and _door_y >= 5.8 and _character_can_act() and _in_exit():
 			extraction = minf(1.0, extraction + delta / EXTRACT_SECONDS)
 			if extraction >= 1.0:
 				completed = true
@@ -91,7 +91,12 @@ func _in_exit() -> bool:
 	var p := player.global_position
 	return absf(p.x - EXIT_CENTER.x) <= 2.4 and absf(p.z - EXIT_CENTER.z) <= 2.4 and absf(p.y) < 0.6
 
+func _character_can_act() -> bool:
+	var vitals := get_node_or_null("FieldVitals")
+	return vitals == null or vitals.health > 0
+
 func _can_use(target: Dictionary) -> bool:
+	if not _character_can_act(): return false
 	if target.is_empty() or bool(target.get("taken", false)):
 		return false
 	return target["kind"] != "console" or (cargo == 2 and battery and not powered)
@@ -163,7 +168,11 @@ func get_ui_state() -> Dictionary:
 		"interaction_ready": _can_use(target) and not completed, "target_world": marker,
 		"target_label": marker_label, "target_visible": not completed, "extraction": extraction, "completed": completed,
 		"distance": player.global_position.distance_to(marker) if is_instance_valid(player) else 0.0,
-		"status": _status, "powered": powered, "interaction_key": "E", "inventory_manifest": get_inventory_manifest()}
+		"status": _status, "powered": powered, "interaction_key": "E", "inventory_manifest": get_inventory_manifest(), "player_stats": get_player_stats()}
+
+func get_player_stats() -> Dictionary:
+	var vitals := get_node_or_null("FieldVitals")
+	return vitals.get_state() if vitals != null else {}
 
 func get_inventory_manifest() -> Array[Dictionary]:
 	# Read-only bridge: actual taken objects, with a consumed cell removed.
@@ -205,4 +214,6 @@ func restart_run() -> void:
 		if is_instance_valid(target.get("lid")):
 			target["lid"].rotation.x = 0.0
 	_exit_ring.material_override.albedo_color = Color(0.38, 0.41, 0.41)
+	var vitals := get_node_or_null("FieldVitals")
+	if vitals != null: vitals.reset_for_run()
 	state_changed.emit(get_ui_state())

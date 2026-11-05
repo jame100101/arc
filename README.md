@@ -1,4 +1,6 @@
-> 最新版本 4：已按用户指定 BIG UI Minimalism 原图改为圆形小地图、橙发头像与红蓝状态条，见 [WENREXA_REFERENCE_HUD_REPORT.md](WENREXA_REFERENCE_HUD_REPORT.md)。M/K 分别开关，Tab 背包。实际运行图与验收见 artifacts/wenrexa-reference/。参考头像/HP/MP/等级及地形明确标为示例，真实位置、行动与任务背包数据正常接入。
+> 最新版本 5：圆形小地图已接入真实场景渲染，红/蓝条已接真实生命与体力，含实际消耗/恢复、跌落受伤与重开复位，见 [LIVE_FIELD_DATA_REPORT.md](LIVE_FIELD_DATA_REPORT.md)。M/K 开关，Tab 背包；实机图和验收见 artifacts/live-field-data/。
+
+> 版本 4 阶段记录（示例地形/条值现已由版本 5 真实数据替换）：已按用户指定 BIG UI Minimalism 原图改为圆形小地图、橙发头像与红蓝状态条，见 [WENREXA_REFERENCE_HUD_REPORT.md](WENREXA_REFERENCE_HUD_REPORT.md)。M/K 分别开关，Tab 背包。实际运行图与验收见 artifacts/wenrexa-reference/。参考头像/HP/MP/等级及地形明确标为示例，真实位置、行动与任务背包数据正常接入。
 
 > 版本 3 阶段记录（其自拟地图/状态外观已由版本 4 纠正）：简洁小地图、真实人物行动状态和任务物品背包接入，见 [FIELD_INSTRUMENTS_REPORT.md](FIELD_INSTRUMENTS_REPORT.md)。M / K 分别开关地图和人物栏，Tab 打开背包。实际运行图及验证见 artifacts/arc-instruments/。
 > 版本 2 的轻量场景交互阶段记录见 [ARC_LIGHT_HUD_REPORT.md](ARC_LIGHT_HUD_REPORT.md)。

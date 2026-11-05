@@ -1,56 +1,25 @@
 {
-  "date": "2026-11-05",
-  "method": "fontTools Unicode subset; all source/scene characters plus U+3000–30FF, U+4E00–9FFF, and U+FF00–FFEE; default shaping preserved",
-  "license": "SIL Open Font License 1.1; copyright and license retained; no Reserved Font Names declared in source notices",
-  "purpose": "Keep directly loadable Chinese UI fonts within repository connector upload limits without changing any used glyph outline or metric",
+  "purpose": "Basic CJK subset; unchanged supported glyph outlines/metrics for current v5 project; OFL retained.",
   "fonts": [
     {
-      "font": "NotoSansSC.otf",
-      "source_size": 16437340,
-      "candidate_size": 11119628,
-      "base64_chars": 14826172,
-      "total_source_points": 336,
-      "source_present": 334,
-      "cjk_checked": 231,
-      "missing_source_characters": [],
-      "missing_basic_cjk": [],
-      "changed_outlines_or_advance_metrics": [],
-      "global_metrics_equal": {
-        "head": true,
-        "hhea": true,
-        "OS/2": true
-      },
-      "source_cmap_size": 44810,
-      "candidate_cmap_size": 21554,
-      "source_glyphs": 65535,
-      "candidate_glyphs": 39491,
-      "sha256": "33c8a0845b8f3acfdc7d6f7aaa698d8fbaddc3196688ef91d54640c77eb4f1b0",
-      "git_blob": "f7392fdf2e9df7064332cb198e39e2e490399702",
-      "source_sha256": "592df9333e625ad215791d74647c3805ed369ff3d5eaf3ee534927766e981a75"
+      "file": "NotoSansSC.otf",
+      "original_sha256": "592df9333e625ad215791d74647c3805ed369ff3d5eaf3ee534927766e981a75",
+      "subset_sha256": "33c8a0845b8f3acfdc7d6f7aaa698d8fbaddc3196688ef91d54640c77eb4f1b0",
+      "subset_bytes": 11119628,
+      "supported_current_project_characters": 347,
+      "current_project_missing_codepoints": [],
+      "changed_current_glyph_outlines_or_metrics": [],
+      "unicode_map_entries": 21554
     },
     {
-      "font": "NotoSansSC-Bold.otf",
-      "source_size": 17002224,
-      "candidate_size": 11466220,
-      "base64_chars": 15288296,
-      "total_source_points": 336,
-      "source_present": 334,
-      "cjk_checked": 231,
-      "missing_source_characters": [],
-      "missing_basic_cjk": [],
-      "changed_outlines_or_advance_metrics": [],
-      "global_metrics_equal": {
-        "head": true,
-        "hhea": true,
-        "OS/2": true
-      },
-      "source_cmap_size": 44810,
-      "candidate_cmap_size": 21554,
-      "source_glyphs": 65535,
-      "candidate_glyphs": 39491,
-      "sha256": "eddfd69810394020d21a1a0a6f5c4305e8a22bf5314d90d89b020d5fd278c42d",
-      "git_blob": "1a602c58ea4b4f0f479bb66276f9f40fa4f1c089",
-      "source_sha256": "68129558a3ced3d8f6301f70e7db38cc5e73b88ddeb7b28b5d6ff71ea4d51829"
+      "file": "NotoSansSC-Bold.otf",
+      "original_sha256": "68129558a3ced3d8f6301f70e7db38cc5e73b88ddeb7b28b5d6ff71ea4d51829",
+      "subset_sha256": "eddfd69810394020d21a1a0a6f5c4305e8a22bf5314d90d89b020d5fd278c42d",
+      "subset_bytes": 11466220,
+      "supported_current_project_characters": 347,
+      "current_project_missing_codepoints": [],
+      "changed_current_glyph_outlines_or_metrics": [],
+      "unicode_map_entries": 21554
     }
   ]
 }

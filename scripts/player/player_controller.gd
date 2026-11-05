@@ -22,6 +22,10 @@ const STATE_NAMES := ["GROUND", "AIR", "SLIDE", "ROLL", "TRAVERSE"]
 
 @export var camera_rig_path: NodePath
 @export var input_enabled := true
+# Optional FIELD vitals gates; standalone movement trials retain normal behavior.
+var vitals_can_sprint := true
+var vitals_can_jump := true
+var vitals_can_roll := true
 
 @export_group("Body")
 ## Mass used for pushing physics props (kg).
@@ -256,6 +260,12 @@ func _gather_input(dt: float) -> Dictionary:
 	var e := {}
 	for a in EDGE_ACTIONS:
 		e[a] = _edge(a)
+	if not vitals_can_jump:
+		e["jump"] = false
+		jump_buffer = 0.0
+	if not vitals_can_roll:
+		e["roll"] = false
+		roll_buffer = 0.0
 	if e["jump"]:
 		jump_buffer = jump_buffer_time
 	if e["roll"]:
@@ -497,7 +507,7 @@ func _target_speed() -> float:
 
 
 func _update_sprint(hv: Vector3) -> void:
-	var want := input_enabled and Input.is_action_pressed("sprint") and wish_dir != Vector3.ZERO
+	var want := input_enabled and vitals_can_sprint and Input.is_action_pressed("sprint") and wish_dir != Vector3.ZERO
 	if want and is_crouched:
 		if _can_stand():
 			crouch_toggled = false

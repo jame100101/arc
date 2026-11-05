@@ -6,7 +6,7 @@ var mission: Node3D
 var hud: CanvasLayer
 var inventory: Control
 var audio_nodes: Array[String] = []
-var output := "res://artifacts/wenrexa-reference"
+var output := "res://artifacts/live-field-data/integration"
 func _initialize() -> void:
 	node_added.connect(func(node: Node):
 		if node is AudioStreamPlayer or node is AudioStreamPlayer2D or node is AudioStreamPlayer3D: audio_nodes.append(str(node.name)))
@@ -92,12 +92,11 @@ func run() -> void:
 	inventory = hud._inventory
 	var instruments: RefCounted = hud._instruments
 	check(hud._minimap_visible and hud._status_visible,"Reference map and portrait status start visible")
-	var portrait: Image = instruments.PLAYER_EXAMPLE.get_image()
-	var terrain: Image = instruments.TERRAIN_EXAMPLE.get_image()
-	check(portrait.get_size() == Vector2i(345,124) and portrait.get_pixel(340,120).a == 0,"Supplied portrait/bar/badge pixels retain transparent outside silhouette")
-	check(terrain.get_pixel(0,0).a == 0 and terrain.get_pixel(95,95).a == 1,"Reference terrain has circular alpha silhouette")
+	var portrait: Image = instruments.PLAYER_PORTRAIT.get_image()
+	check(portrait.get_size() == Vector2i(118,124) and portrait.get_pixel(117,120).a == 0,"Reference portrait retains its transparent outside silhouette")
+	check(instruments._map_image.texture == instruments._map_viewport.get_texture(),"Circular terrain comes from the actual scene viewport")
 	var art_source := FileAccess.get_file_as_string("res://scripts/ui/field_instruments.gd")
-	check(art_source.contains("头像 / 生命 / 魔力 / 等级：示例") and art_source.contains("示例底图 · 实时任务标记"),"Unavailable stats and terrain are explicitly labeled examples")
+	check(art_source.contains("实时场景 · 实时任务标记") and art_source.contains("state.get(\"player_stats\",{})") and not art_source.contains("TERRAIN_EXAMPLE"),"Scene texture and status bars use real game sources, not preview examples")
 	check(not art_source.contains("func _panel(") and not art_source.contains("velocity.normalized()"),"Wrong rectangular cards, stick figure and teal velocity stroke are removed")
 	check(instruments.map_ready and instruments.world_bounds == Rect2(-15,-29,30,46),"Map bounds derive from the real foundation BoxMesh")
 	check(instruments.marker_inside_circle(mission._targets[0].point),"Nearby real supply marker is inside circular view")

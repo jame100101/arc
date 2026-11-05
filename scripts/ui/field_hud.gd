@@ -87,6 +87,8 @@ func _bind() -> void:
 	if _mission != null and _mission.has_signal("interaction_committed"):
 		_mission.interaction_committed.connect(_on_interaction_committed)
 	_instruments.bind_world(_mission,_player)
+	var vitals := get_tree().get_first_node_in_group("field_vitals")
+	if vitals != null: vitals.feedback.connect(_on_vitals_feedback)
 	_controls = get_tree().get_first_node_in_group("field_controls")
 	if _controls != null and _controls.has_signal("menu_changed"):
 		_controls.menu_changed.connect(_on_menu_changed)
@@ -97,6 +99,10 @@ func _on_interaction_committed(id: String) -> void:
 	var messages := {"supply_a": "物资 +1  /  已收纳", "supply_b": "物资 +1  /  已收纳", "battery": "动力电池  /  已收纳", "console": "供电已接入  /  撤离通道开启"}
 	_toast = messages.get(id, "")
 	_toast_remaining = 2.8 if not _toast.is_empty() else 0.0
+
+func _on_vitals_feedback(message: String) -> void:
+	_toast = message
+	_toast_remaining = 2.8
 
 func _on_menu_changed(open: bool) -> void:
 	if open and _menu.is_empty():
@@ -275,11 +281,18 @@ func _process(delta: float) -> void:
 
 	if not get_tree().paused:
 		_toast_remaining = maxf(0.0, _toast_remaining - delta)
+	if _instruments != null:
+		_instruments.update_live_scene_map()
+		_instruments.set_map_visible(_minimap_visible and _menu.is_empty())
 	_timer += delta
 	# 30 Hz text/layout; interaction progress remains continuous.
 	if _timer >= 1.0 / 30.0:
 		_timer = 0.0
 		_surface.queue_redraw()
+
+func _physics_process(_delta: float) -> void:
+	# After the actor tick, align scene projection before the render frame.
+	if _instruments != null: _instruments.update_live_scene_map()
 
 func _text(pos: Vector2, content: String, size: int = 16, color: Color = PAPER, latin := false) -> void:
 	var f: Font = _field_font if _scene_type and is_instance_valid(_field_font) else _latin
@@ -335,6 +348,7 @@ func _paint() -> void:
 	var origin := (viewport_size - Vector2(1280, 720) * scale_factor) * 0.5
 	_draw_origin = origin
 	_draw_scale = scale_factor
+	if _instruments != null: _instruments.update_live_scene_map()
 	_surface.draw_set_transform(origin, 0, Vector2.ONE * scale_factor)
 	for button in _buttons:
 		var index := _buttons.find(button)

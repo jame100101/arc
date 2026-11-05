@@ -5,8 +5,7 @@ const MAP_PANEL := Rect2(1048,30,192,224)
 const MAP_AREA := Rect2(1054,76,130,130)
 const STATUS_PANEL := Rect2(40,30,244,140)
 const MAP_RANGE_METERS := 26.0
-const PLAYER_EXAMPLE := preload("res://assets/ui/wenrexa/field-reference/player-stats-example.png")
-const TERRAIN_EXAMPLE := preload("res://assets/ui/wenrexa/field-reference/map-terrain-example.png")
+const PLAYER_PORTRAIT := preload("res://assets/ui/wenrexa/field-reference/player-portrait-reference.png")
 const SUPPLY_ICON := preload("res://assets/ui/wenrexa/field-reference/supply-red.png")
 const CONSOLE_ICON := preload("res://assets/ui/wenrexa/field-reference/console-white.png")
 const EXIT_ICON := preload("res://assets/ui/wenrexa/field-reference/exit-white.png")
@@ -17,6 +16,9 @@ var world_bounds := Rect2()
 var obstacles: Array[StaticBody3D] = []
 var map_ready := false
 var ground_height := 0.0
+var _map_viewport: SubViewport
+var _map_camera: Camera3D
+var _map_image: TextureRect
 
 func _init(host: CanvasLayer) -> void:
 	hud = host
@@ -34,6 +36,7 @@ func bind_world(world: Node, actor: Node) -> void:
 		if body != floor and body.get_child_count() > 0 and body.get_child(0) is MeshInstance3D:
 			obstacles.append(body)
 	map_ready = world_bounds.size.x > 0 and world_bounds.size.y > 0
+	if map_ready: create_live_scene_map()
 
 func _footprint(body: Node3D) -> Rect2:
 	var mesh := body.get_child(0) as MeshInstance3D
@@ -101,7 +104,7 @@ func motion_caption(data: Dictionary) -> String:
 	return "站立"
 
 func draw_map(state: Dictionary) -> void:
-	# Reuse the supplied circular terrain component, not the v3 rectangular map.
+	# Circular frame follows the reference; terrain is rendered from this actual world.
 	hud._scene_text(Vector2(1048,44),"MAP",12,UI.PAPER,true)
 	if not map_ready:
 		hud._scene_text(Vector2(1054,100),"地图未接入",12,UI.MUTED)
@@ -109,9 +112,9 @@ func draw_map(state: Dictionary) -> void:
 	var s: Control = hud._surface
 	var center := MAP_AREA.get_center()
 	var radius := MAP_AREA.size.x*0.5
-	s.draw_circle(center,radius+1,Color("050305"))
-	s.draw_texture_rect(TERRAIN_EXAMPLE,MAP_AREA,false)
-	# The supplied terrain art is explicitly an example. All these symbols are live.
+	update_live_scene_map()
+	s.draw_arc(center,radius+1,0,TAU,96,Color("050305"),1.8,true)
+	# Geometry is live through the shared World3D SubViewport; these task symbols are live too.
 	for marker in live_markers(state):
 		var icon: Texture2D = SUPPLY_ICON if marker.kind == "supply" else (EXIT_ICON if marker.kind == "exit" else CONSOLE_ICON)
 		s.draw_texture_rect(icon,Rect2(marker.position-Vector2(5,5),Vector2(10,10)),false)
@@ -129,16 +132,98 @@ func draw_map(state: Dictionary) -> void:
 		var p := Vector2(1198+i*10,141)
 		s.draw_circle(p,2.6,colors[i])
 		s.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-7),p+Vector2(-2,-4),p+Vector2(2,-4)]),colors[i])
-	hud._scene_text(Vector2(1054,225),"示例底图 · 实时任务标记",9,UI.MUTED)
+	hud._scene_text(Vector2(1054,225),"实时场景 · 实时任务标记",9,UI.MUTED)
 	hud._scene_text(Vector2(1054,242),"M 收起" if not hud._using_pad else "→ 收起",9,UI.MUTED)
 	hud._scene_text(Vector2(1144,242),"北向固定",9,UI.MUTED)
 
-func draw_status(state: Dictionary, data: Dictionary) -> void:
-	# Actual pixels from the user's chosen preview preserve portrait/bar/badge geometry.
-	# There is no gameplay HP/MP/level source: those exact reference values are examples.
+func bar_values(state: Dictionary) -> Dictionary:
+	var data: Dictionary = state.get("player_stats",{})
+	if data.is_empty():
+		return {"connected":false,"health_ratio":0.0,"energy_ratio":0.0,"health_text":"- / -","energy_text":"- / -","level_text":"-","alive":true}
+	var health_max := maxf(1,float(data.get("max_health",1)))
+	var energy_max := maxf(1,float(data.get("max_energy",1)))
+	return {"connected":true,"health_ratio":clampf(float(data.get("health",0))/health_max,0,1),"energy_ratio":clampf(float(data.get("energy",0))/energy_max,0,1),"health_text":"%d/%d" % [int(data.get("health",0)),int(health_max)],"energy_text":"%d/%d" % [ceili(float(data.get("energy",0))),int(energy_max)],"level_text":str(data.get("level",1)),"alive":bool(data.get("alive",true))}
+
+func _reference_bar(points: PackedVector2Array,ratio: float,color: Color,blue := false) -> void:
+	var s: Control = hud._surface
+	s.draw_colored_polygon(points,Color("646464"))
+	var left := points[0].x
+	var top := points[0].y
+	var right := left
+	var bottom := top
+	for p in points:
+		right = maxf(right,p.x)
+		bottom = maxf(bottom,p.y)
+	if ratio >= 1.0:
+		s.draw_colored_polygon(points,color)
+	elif ratio > 0:
+		var end := left+(right-left)*ratio
+		var bevel := minf(10,(end-left)*0.45)
+		var fill := PackedVector2Array([Vector2(left,top),Vector2(end,top),Vector2(end-bevel,bottom),Vector2(left,bottom)]) if blue else PackedVector2Array([Vector2(left,top),Vector2(end-bevel,top),Vector2(end,bottom),Vector2(left,bottom)])
+		for clipped in Geometry2D.intersect_polygons(points,fill):
+			s.draw_colored_polygon(clipped,color)
+	var rim := points.duplicate()
+	rim.append(points[0])
+	s.draw_polyline(rim,Color("050305"),1.6,true)
+
+func draw_status(state: Dictionary,data: Dictionary) -> void:
+	var bars := bar_values(state)
 	hud._scene_text(Vector2(40,43),"PLAYER STATS",12,UI.PAPER,true)
-	hud._surface.draw_texture_rect(PLAYER_EXAMPLE,Rect2(40,50,230,82.67),false)
-	hud._scene_text(Vector2(40,145),"头像 / 生命 / 魔力 / 等级：示例",10,UI.MUTED)
+	_reference_bar(PackedVector2Array([Vector2(110,67),Vector2(251,67),Vector2(256,68),Vector2(261,72),Vector2(267,86),Vector2(110,86)]),bars.health_ratio,Color("cc0100"))
+	_reference_bar(PackedVector2Array([Vector2(110,89),Vector2(252,89),Vector2(251,95),Vector2(248,102),Vector2(243,107),Vector2(110,107)]),bars.energy_ratio,Color("0093ce"),true)
+	hud._text(Vector2(164,80),bars.health_text,9,UI.PAPER,true)
+	hud._text(Vector2(158,102),bars.energy_text,9,UI.PAPER,true)
+	hud._surface.draw_texture_rect(PLAYER_PORTRAIT,Rect2(40,50,78.67,82.67),false)
+	hud._surface.draw_circle(Vector2(52,120),11.5,Color("050305"))
+	hud._text(Vector2(49,124),bars.level_text,10,UI.PAPER,true)
+	hud._scene_text(Vector2(40,145),"红：生命 · 蓝：体力 / 实时" if bars.connected else "人物数据未接入",10,UI.MUTED)
 	var battery := "已接入" if bool(state.get("powered",false)) else ("1/1" if bool(state.get("battery",false)) else "0/1")
-	var live := "%s %.1f m/s · 物资 %d/2 · 电池 %s" % [motion_caption(data),float(data.get("speed",0)),int(state.get("supplies",0)),battery]
+	var motion := motion_caption(data) if bars.alive else "无法行动"
+	var live := "%s %.1f m/s · 物资 %d/2 · 电池 %s" % [motion,float(data.get("speed",0)),int(state.get("supplies",0)),battery]
 	hud._scene_text(Vector2(40,164),live,10,UI.PAPER)
+
+func create_live_scene_map() -> void:
+	_map_viewport = SubViewport.new()
+	_map_viewport.name = "LiveSceneMinimap"
+	_map_viewport.size = Vector2i(384,384)
+	_map_viewport.world_3d = mission.get_world_3d()
+	_map_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_map_viewport.audio_listener_enable_2d = false
+	_map_viewport.audio_listener_enable_3d = false
+	hud.add_child(_map_viewport)
+	_map_camera = Camera3D.new()
+	_map_camera.name = "SceneMapCamera"
+	_map_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_map_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_map_camera.size = MAP_RANGE_METERS*2.0
+	_map_camera.near = 0.1
+	_map_camera.far = 120.0
+	_map_viewport.add_child(_map_camera)
+	_map_camera.current = true
+	_map_image = TextureRect.new()
+	_map_image.name = "CircularSceneMap"
+	_map_image.texture = _map_viewport.get_texture()
+	_map_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_image.stretch_mode = TextureRect.STRETCH_SCALE
+	_map_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_image.show_behind_parent = true
+	var shader := Shader.new()
+	shader.code = "shader_type canvas_item; void fragment(){if(length(UV-vec2(0.5))>0.5){discard;}COLOR=texture(TEXTURE,UV);}"
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	_map_image.material = material
+	hud._surface.add_child(_map_image)
+	update_live_scene_map()
+
+func set_map_visible(visible: bool) -> void:
+	if not is_instance_valid(_map_image): return
+	_map_image.visible = visible
+	_map_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
+
+func update_live_scene_map() -> void:
+	if not is_instance_valid(_map_camera) or player == null: return
+	var pos := player.global_position
+	_map_camera.global_position = Vector3(pos.x,60,pos.z)
+	_map_camera.look_at(Vector3(pos.x,0,pos.z),Vector3.FORWARD)
+	_map_image.position = hud._draw_origin+MAP_AREA.position*hud._draw_scale
+	_map_image.size = MAP_AREA.size*hud._draw_scale

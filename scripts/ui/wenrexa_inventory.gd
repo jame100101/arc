@@ -420,7 +420,9 @@ func set_field_state(state: Dictionary) -> void:
 		_sync_field_items(state.inventory_manifest)
 	var cargo := int(state.get("supplies",0))
 	var battery := "已接入" if bool(state.get("powered",false)) else ("1/1" if bool(state.get("battery",false)) else "0/1")
-	var text := "Tab / Esc 返回行动     ·     拖放移动物品     ·     右键快速转移          FIELD 07  实际物资 %d/2    电池 %s          其余属性 / 货币 / 装备仅为参考展示" % [cargo,battery]
+	var stats: Dictionary = state.get("player_stats",{})
+	var live_stats := "    生命 %d/%d    体力 %d/%d" % [int(stats.get("health",0)),int(stats.get("max_health",0)),ceili(float(stats.get("energy",0))),int(stats.get("max_energy",0))] if not stats.is_empty() else ""
+	var text := "Tab / Esc 返回行动     ·     拖放移动物品     ·     右键快速转移          FIELD 07  实际物资 %d/2    电池 %s%s          其余属性 / 货币 / 装备仅为参考展示" % [cargo,battery,live_stats]
 	if text != _last_field_text:
 		_last_field_text = text
 		status_line.text = text
