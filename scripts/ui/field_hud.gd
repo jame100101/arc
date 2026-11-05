@@ -1,0 +1,501 @@
+extends CanvasLayer
+## Lightweight, transparent field HUD. Wenrexa inventory/pause remain unchanged.
+## All interaction state comes from the existing real field mission.
+const UI = preload("res://scripts/ui/wenrexa_theme.gd")
+@export var player_path := NodePath("../Player")
+@export var mission_path := NodePath("..")
+const PAPER := UI.PAPER
+const MUTED := UI.MUTED
+const AMBER := UI.PROGRESS
+const INK := UI.INK
+const FIELD_PROMPT_SIZE := Vector2(184,42)
+const FIELD_WHITE := Color("f4f4ee")
+const FIELD_MUTED := Color("d4d6d3")
+var _draw_origin := Vector2.ZERO
+var _draw_scale := 1.0
+var _surface: Control
+var _font: Font
+var _latin: Font
+var _field_font: Font
+var _scene_type := false
+var _instruments: RefCounted
+var _minimap_visible := true
+var _status_visible := true
+var _player: Node
+var _mission: Node
+var _controls: Node
+var _state: Dictionary = {}
+var _debug := false
+var _guide := false
+var _using_pad := false
+var _menu := ""
+var _buttons: Array[Button] = []
+var _settings_controls: Array[Control] = []
+var _toast := ""
+var _toast_remaining := 0.0
+var _timer := 0.0
+var _completion_seen := false
+var _inventory: Control
+var _pause_backdrop: ColorRect
+var _previous_progress := 0.0
+var _interaction_phase := "navigation"
+var _committed_this_frame := false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 12
+	for child in get_children():
+		child.queue_free()
+	_font = load("res://assets/ui/NotoSansSC.otf")
+	_latin = UI.FONT
+	_latin.fallbacks = [_font]
+	# Separate semibold field face keeps the delivered pause/inventory face intact.
+	var field_cjk: Font = load("res://assets/ui/NotoSansSC-Bold.otf")
+	(field_cjk as FontFile).oversampling = 2.0
+	_field_font = UI.FONT_BOLD.duplicate()
+	_field_font.fallbacks = [field_cjk]
+	(_field_font as FontFile).oversampling = 2.0
+	# Rasterize above native resolution instead of magnifying low-resolution glyphs.
+	(_font as FontFile).oversampling = 2.0
+	(_latin as FontFile).oversampling = 2.0
+	_player = get_node_or_null(player_path)
+	_mission = get_node_or_null(mission_path)
+	_pause_backdrop = ColorRect.new()
+	_pause_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pause_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_backdrop.material = UI.backdrop()
+	_pause_backdrop.hide()
+	add_child(_pause_backdrop)
+	_surface = Control.new()
+	_surface.name = "FieldInstruments"
+	_surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_surface)
+	_surface.draw.connect(_paint)
+	_inventory = preload("res://scripts/ui/wenrexa_inventory.gd").new()
+	_inventory.name = "WenrexaInventory"
+	add_child(_inventory)
+	_inventory.hide()
+	_inventory.close_requested.connect(func(): _open_menu(""))
+	_instruments = preload("res://scripts/ui/field_instruments.gd").new(self)
+	call_deferred("_bind")
+
+func _bind() -> void:
+	var found := get_tree().get_first_node_in_group("mission")
+	if found != null:
+		_mission = found
+	if _mission != null and _mission.has_signal("interaction_committed"):
+		_mission.interaction_committed.connect(_on_interaction_committed)
+	_instruments.bind_world(_mission,_player)
+	_controls = get_tree().get_first_node_in_group("field_controls")
+	if _controls != null and _controls.has_signal("menu_changed"):
+		_controls.menu_changed.connect(_on_menu_changed)
+
+func _on_interaction_committed(id: String) -> void:
+	_committed_this_frame = true
+	_previous_progress = 0.0
+	var messages := {"supply_a": "物资 +1  /  已收纳", "supply_b": "物资 +1  /  已收纳", "battery": "动力电池  /  已收纳", "console": "供电已接入  /  撤离通道开启"}
+	_toast = messages.get(id, "")
+	_toast_remaining = 2.8 if not _toast.is_empty() else 0.0
+
+func _on_menu_changed(open: bool) -> void:
+	if open and _menu.is_empty():
+		_menu = "pause"
+	elif not open:
+		_menu = ""
+	_rebuild_buttons()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.25):
+		_using_pad = true
+	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 1.0):
+		_using_pad = false
+	if _menu.is_empty() and event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+		if event.button_index == JOY_BUTTON_DPAD_RIGHT: _minimap_visible = not _minimap_visible
+		else: _status_visible = not _status_visible
+		get_viewport().set_input_as_handled()
+		return
+	if _menu.is_empty() and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_DPAD_UP and event.pressed:
+		_guide = not _guide
+		get_viewport().set_input_as_handled()
+		return
+	if InputMap.has_action("field_inventory") and event.is_action_pressed("field_inventory") and not event.is_echo():
+		_open_menu("inventory" if _menu != "inventory" else "")
+		get_viewport().set_input_as_handled()
+		return
+	if not _menu.is_empty() and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B and event.pressed:
+		_open_menu("")
+		get_viewport().set_input_as_handled()
+		return
+	if InputMap.has_action("field_menu") and event.is_action_pressed("field_menu") and not event.is_echo():
+		_open_menu("pause" if _menu.is_empty() else "")
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	match event.physical_keycode:
+		KEY_ESCAPE:
+			_open_menu("pause" if _menu.is_empty() else "")
+		KEY_TAB:
+			_open_menu("inventory" if _menu != "inventory" else "")
+		KEY_M:
+			if _menu.is_empty(): _minimap_visible = not _minimap_visible
+		KEY_K:
+			if _menu.is_empty(): _status_visible = not _status_visible
+		KEY_H:
+			_guide = not _guide
+		KEY_F1:
+			_debug = not _debug
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+func _open_menu(kind: String) -> void:
+	# Re-latch on close too: pressing E/X for the first time inside a menu
+	# must not start gameplay interaction on the first resumed frame.
+	if _mission != null and _mission.has_method("cancel_interaction"):
+		_mission.cancel_interaction()
+		_previous_progress = 0.0
+	_menu = kind
+	if _controls != null and _controls.has_method("set_menu_open"):
+		_controls.set_menu_open(not kind.is_empty())
+	else:
+		get_tree().paused = not kind.is_empty()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if kind.is_empty() else Input.MOUSE_MODE_VISIBLE
+	_rebuild_buttons()
+
+func _restart() -> void:
+	_open_menu("")
+	_completion_seen = false
+	_toast = ""
+	_toast_remaining = 0.0
+	_previous_progress = 0.0
+	_committed_this_frame = false
+	_guide = false
+	if _mission != null and _mission.has_method("restart_run"):
+		_mission.restart_run()
+	else:
+		get_tree().reload_current_scene()
+
+func _rebuild_buttons() -> void:
+	for button in _buttons:
+		button.queue_free()
+	_buttons.clear()
+	for control in _settings_controls:
+		control.queue_free()
+	_settings_controls.clear()
+	_surface.mouse_filter = Control.MOUSE_FILTER_STOP if not _menu.is_empty() else Control.MOUSE_FILTER_IGNORE
+	_pause_backdrop.visible = _menu == "pause"
+	_inventory.visible = _menu == "inventory"
+	if _menu == "inventory":
+		_inventory.set_field_state(_state)
+		return
+	if _menu.is_empty():
+		return
+	_button("返回行动   /   RESUME", Vector2(92, 470), func(): _open_menu(""))
+	if _menu == "pause":
+		_button("重新部署   /   RESTART", Vector2(92, 528), _restart)
+		_build_settings()
+	if not _buttons.is_empty():
+		_buttons[0].grab_focus()
+
+func _build_settings() -> void:
+	if _controls == null or not _controls.has_method("get_settings"): return
+	var settings: Dictionary = _controls.get_settings()
+	var slider := HSlider.new()
+	slider.name = "Sensitivity"
+	slider.min_value = 0.0005
+	slider.max_value = 0.005
+	slider.step = 0.0001
+	slider.value = float(settings.get("mouse_sensitivity", 0.0022))
+	slider.custom_minimum_size = Vector2(300, 28)
+	slider.size = Vector2(300, 28)
+	slider.set_meta("design_position", Vector2(802, 498))
+	var track := UI.style(UI.TRACK, UI.TRACK, 0)
+	track.content_margin_top = 5
+	track.content_margin_bottom = 5
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_stylebox_override("focus", UI.style(Color.TRANSPARENT, UI.FOCUS,1))
+	slider.add_theme_stylebox_override("grabber_area", StyleBoxEmpty.new())
+	slider.add_theme_stylebox_override("grabber_area_highlight", StyleBoxEmpty.new())
+	slider.add_theme_icon_override("grabber", UI.slider_thumb())
+	slider.add_theme_icon_override("grabber_highlight", UI.slider_thumb(true))
+	slider.add_theme_icon_override("grabber_disabled", UI.slider_thumb())
+	slider.tick_count = 16
+	slider.ticks_on_borders = true
+	slider.value_changed.connect(_controls.set_mouse_sensitivity)
+	_surface.add_child(slider)
+	_settings_controls.append(slider)
+	var invert := CheckBox.new()
+	invert.name = "InvertY"
+	invert.text = "反转垂直视角 / INVERT Y"
+	invert.button_pressed = bool(settings.get("invert_y", false))
+	invert.set_meta("design_position", Vector2(796, 538))
+	invert.size = Vector2(330, 32)
+	invert.add_theme_icon_override("unchecked", _checkbox_icon(false))
+	invert.add_theme_icon_override("checked", _checkbox_icon(true))
+	invert.add_theme_font_override("font", _latin)
+	invert.add_theme_font_size_override("font_size", 13)
+	invert.add_theme_color_override("font_color", PAPER)
+	invert.add_theme_stylebox_override("focus", UI.style(Color(UI.ACTIVE,0.2), UI.FOCUS,1))
+	for state_name in ["normal", "hover", "pressed", "hover_pressed"]:
+		invert.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
+	invert.toggled.connect(_controls.set_invert_y)
+	_surface.add_child(invert)
+	_settings_controls.append(invert)
+
+func _checkbox_icon(checked: bool) -> Texture2D:
+	return UI.checkbox(checked)
+
+func _button(title: String, pos: Vector2, action: Callable) -> void:
+	var b := Button.new()
+	b.text = title
+	b.position = pos
+	b.size = Vector2(340, 44)
+	UI.apply_button(b, UI.NORMAL, 15)
+	b.pressed.connect(action)
+	_surface.add_child(b)
+	_buttons.append(b)
+
+func _process(delta: float) -> void:
+	if _mission != null and _mission.has_method("get_ui_state"):
+		_state = _mission.get_ui_state()
+	if is_instance_valid(_inventory):
+		_inventory.set_field_state(_state)
+	_completion_seen = bool(_state.get("completed", false))
+	var progress := float(_state.get("interaction_progress",0.0))
+	if _previous_progress > 0.0 and progress == 0.0 and not _committed_this_frame and _menu.is_empty():
+		_toast = "交互已取消 · 进度已清空"
+		_toast_remaining = 1.6
+	_previous_progress = progress
+	_committed_this_frame = false
+	_interaction_phase = "holding" if progress > 0 else ("ready" if bool(_state.get("interaction_ready",false)) else ("blocked" if _state.get("interaction_kind", "") == "console" else "navigation"))
+	if _interaction_phase == "ready" and bool(_state.get("interaction_requires_release",false)):
+		_interaction_phase = "waiting_release"
+
+	if not get_tree().paused:
+		_toast_remaining = maxf(0.0, _toast_remaining - delta)
+	_timer += delta
+	# 30 Hz text/layout; interaction progress remains continuous.
+	if _timer >= 1.0 / 30.0:
+		_timer = 0.0
+		_surface.queue_redraw()
+
+func _text(pos: Vector2, content: String, size: int = 16, color: Color = PAPER, latin := false) -> void:
+	var f: Font = _field_font if _scene_type and is_instance_valid(_field_font) else _latin
+	# Draw glyphs at final viewport pixel sizes. Scaling a 20px glyph cache by
+	# 1.5 via draw_set_transform made 1080p text soft, even with clear geometry.
+	var pixel_pos := (_draw_origin + pos * _draw_scale).round()
+	var pixel_size := maxi(1, roundi(size * _draw_scale))
+	_surface.draw_set_transform(Vector2.ZERO)
+	# A single solid glyph pass everywhere: no shadow, outline or offset duplicate.
+	_surface.draw_string(f, pixel_pos, content, HORIZONTAL_ALIGNMENT_LEFT, -1, pixel_size, color)
+	_surface.draw_set_transform(_draw_origin, 0, Vector2.ONE * _draw_scale)
+
+func _scene_text(pos: Vector2, content: String, size: int = 13, color: Color = FIELD_WHITE, latin := false) -> void:
+	# Filled semibold glyphs with a one-pixel contrast edge remain readable on
+	# the whitebox without putting a panel over the world. Menus are untouched.
+	if is_instance_valid(_surface) and is_instance_valid(_field_font):
+		var pixel_pos := (_draw_origin + pos * _draw_scale).round()
+		var pixel_size := maxi(1,roundi(size*_draw_scale))
+		_surface.draw_set_transform(Vector2.ZERO)
+		_surface.draw_string_outline(_field_font,pixel_pos,content,HORIZONTAL_ALIGNMENT_LEFT,-1,pixel_size,1,Color(0.025,0.035,0.035,0.92))
+		_surface.draw_set_transform(_draw_origin,0,Vector2.ONE*_draw_scale)
+	_scene_type = true
+	_text(pos,content,size,color,latin)
+	_scene_type = false
+
+func _field_key(pos: Vector2, label: String, compact := false, enabled := true) -> float:
+	var h := 15.0 if compact else 19.0
+	var width := maxf(h, label.length()*(6.0 if compact else 7.0)+8.0)
+	var box := UI.style(FIELD_WHITE if enabled else Color("b9bdba"),Color(0.06,0.07,0.07,0.45),1,2)
+	_surface.draw_style_box(box,Rect2(pos,Vector2(width,h)))
+	var font_size := 9 if compact else 12
+	var text_width := _latin.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	_text(pos+Vector2((width-text_width)*0.5,h-4),label,font_size,Color("1b2020"),true)
+	return width
+
+func _key(pos: Vector2, label: String, color: Color = PAPER, active := false) -> void:
+	var width := 50.0 if label.length() > 3 else (38.0 if label.length() > 1 else 28.0)
+	_surface.draw_style_box(UI.style(UI.ACTIVE if active else UI.HOVER, UI.BORDER, 1,14), Rect2(pos,Vector2(width,28)))
+	var font_size := 11 if label.length() > 1 else 16
+	var text_width := _latin.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	_text(pos + Vector2((width-text_width)*0.5,20),label,font_size,color,true)
+
+func _diamond(pos: Vector2, radius := 7.0, color: Color = AMBER) -> void:
+	var points := PackedVector2Array([pos + Vector2(0, -radius), pos + Vector2(radius, 0), pos + Vector2(0, radius), pos + Vector2(-radius, 0), pos + Vector2(0, -radius)])
+	_surface.draw_polyline(points, color, 1.4, true)
+
+func _paint() -> void:
+	if _menu == "inventory":
+		_inventory.set_field_state(_state)
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	var scale_factor := minf(viewport_size.x / 1280.0, viewport_size.y / 720.0)
+	var origin := (viewport_size - Vector2(1280, 720) * scale_factor) * 0.5
+	_draw_origin = origin
+	_draw_scale = scale_factor
+	_surface.draw_set_transform(origin, 0, Vector2.ONE * scale_factor)
+	for button in _buttons:
+		var index := _buttons.find(button)
+		button.position = origin + Vector2(92, 470 + index * 58) * scale_factor
+		button.scale = Vector2.ONE * scale_factor
+	for control in _settings_controls:
+		control.position = origin + Vector2(control.get_meta("design_position")) * scale_factor
+		control.scale = Vector2.ONE * scale_factor
+	var cargo := int(_state.get("supplies", 0))
+	var battery := bool(_state.get("battery", false)) and not bool(_state.get("powered", false))
+	var step := int(_state.get("step", 0))
+	if not _menu.is_empty():
+		_draw_menu(cargo, battery)
+		return
+	var data: Dictionary = _player.get_debug_info() if _player != null and _player.has_method("get_debug_info") else {}
+	if _player != null: data["speed"] = _player.move_velocity.length()
+	# One mission block replaces branding, compass, stance and duplicate inventory.
+	if not _completion_seen:
+		_draw_mission(cargo, battery, step)
+	if _minimap_visible: _instruments.draw_map(_state)
+	if _status_visible: _instruments.draw_status(_state,data)
+	_draw_footer()
+	_reticle(data)
+	_target(origin, scale_factor)
+	_draw_extraction()
+	if _guide:
+		_draw_guide()
+	if _debug:
+		_text(Vector2(42, 160), "DEV  /  %d FPS    %.2f m/s    %s" % [Engine.get_frames_per_second(), float(data.get("speed", 0)), str(data.get("state", ""))], 13, AMBER, true)
+	if _completion_seen:
+		_draw_completed()
+
+func _draw_mission(cargo: int, battery: bool, step: int) -> void:
+	var y := 196.0 if _status_visible else 44.0
+	_scene_text(Vector2(40,y),_objective(),14)
+	if _toast_remaining > 0.0:
+		_draw_toast()
+	elif not _status_visible:
+		var battery_status := "已接入" if step >= 2 else ("1/1" if battery else "0/1")
+		_scene_text(Vector2(40,y+19),"物资 %d/2    电池 %s" % [cargo,battery_status],11,FIELD_MUTED)
+
+func _objective() -> String:
+	var labels := ["搜集物资与动力电池", "接入电池，开启通道", "前往撤离区", "回收完成"]
+	return labels[clampi(int(_state.get("step", 0)), 0, 3)]
+
+func _reticle(data: Dictionary) -> void:
+	# Exploration does not need a permanent weapon-style crosshair.
+	if bool(data.get("aim", false)):
+		_surface.draw_circle(Vector2(640, 360), 2.0, PAPER)
+
+func _soft_backing(rect: Rect2) -> void:
+	var backing := UI.style(Color(INK,0.96), Color("414143"),1)
+	backing.shadow_size = 0
+	_surface.draw_style_box(backing,rect)
+	_surface.draw_rect(Rect2(rect.position,Vector2(rect.size.x,2)), UI.ACCENT)
+
+func _draw_footer() -> void:
+	var entries := [["VIEW" if _using_pad else "TAB","背包"],["UP" if _using_pad else "H","操作"],["START" if _using_pad else "ESC","暂停"],["RIGHT" if _using_pad else "M","地图"],["LEFT" if _using_pad else "K","状态"]]
+	var x := 40.0
+	for entry in entries:
+		var width := _field_key(Vector2(x,677),entry[0],true)
+		_scene_text(Vector2(x+width+7,689),entry[1],10,FIELD_MUTED)
+		x += width+53
+
+func _should_show_target() -> bool:
+	# Once inside the extraction zone, the countdown replaces its locator.
+	return bool(_state.get("target_visible", false)) and not bool(_state.get("completed", false)) and float(_state.get("extraction", 0.0)) <= 0.0
+
+func _target(origin: Vector2, scale_factor: float) -> void:
+	if not _should_show_target(): return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var world: Vector3 = _state.get("target_world",Vector3.ZERO)
+	if cam.is_position_behind(world): return
+	var p := (cam.unproject_position(world)-origin)/scale_factor
+	p.x = clampf(p.x,40,1280-FIELD_PROMPT_SIZE.x-30)
+	p.y = clampf(p.y,110,610)
+	p = _safe_prompt_position(p)
+	var ready := bool(_state.get("interaction_ready",false))
+	var blocked: bool = _state.get("interaction_kind", "") == "console" and not ready
+	var caption := str(_state.get("target_label","任务目标"))
+	var distance := float(_state.get("distance",0.0))
+	var progress := clampf(float(_state.get("interaction_progress",0.0)),0,1)
+	var requires_release := bool(_state.get("interaction_requires_release",false))
+	_surface.draw_circle(p,3.4,Color(0.06,0.07,0.07,0.45))
+	_surface.draw_circle(p,1.8,FIELD_WHITE)
+	if ready or blocked:
+		var anchor := p+Vector2(14,-14)
+		_field_key(anchor,"X" if _using_pad else "E",false,not blocked)
+		var text_pos := anchor+Vector2(27,14)
+		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else "拾取动力电池"
+		_scene_text(text_pos,caption if blocked else action,13)
+		if blocked:
+			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
+			_scene_text(text_pos+Vector2(0,16),"需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell],10,Color("e8d6b9"))
+		elif requires_release:
+			_scene_text(text_pos+Vector2(0,16),"松开后重新按住",10,FIELD_MUTED)
+		else:
+			_scene_text(text_pos+Vector2(0,16),"松开取消" if progress>0 else "按住交互",10,FIELD_MUTED)
+			if progress>0:
+				_field_progress(progress,628)
+	else:
+		_scene_text(p+Vector2(10,4),"%s · %.0f m" % [caption,distance],11,FIELD_MUTED)
+
+
+func _safe_prompt_position(candidate: Vector2) -> Vector2:
+	var pos := candidate
+	var prompt := Rect2(pos+Vector2(14,-14),FIELD_PROMPT_SIZE)
+	if _minimap_visible and prompt.intersects(_instruments.MAP_PANEL.grow(6)):
+		pos.x = _instruments.MAP_PANEL.position.x-FIELD_PROMPT_SIZE.x-26
+	prompt = Rect2(pos+Vector2(14,-14),FIELD_PROMPT_SIZE)
+	if _status_visible and prompt.intersects(_instruments.STATUS_PANEL.grow(6)):
+		pos.x = _instruments.STATUS_PANEL.end.x+12
+	return pos
+
+func _draw_toast() -> void:
+	# Pickup/cancel feedback replaces the status row; no extra notification card.
+	if _toast_remaining > 0.0:
+		_scene_text(Vector2(40,215 if _status_visible else 63),_toast,11,FIELD_WHITE)
+
+func _draw_extraction() -> void:
+	var progress := clampf(float(_state.get("extraction",0)),0,1)
+	if progress <= 0 or bool(_state.get("completed",false)): return
+	_scene_text(Vector2(553,547),"正在撤离  %d 秒" % ceili((1-progress)*4),15)
+	_scene_text(Vector2(553,566),"留在区域内 · 离开取消",10,FIELD_MUTED)
+	_field_progress(progress,576)
+
+func _field_progress(progress: float, y: float) -> void:
+	# Thin lower-screen bracketed progress, following observed in-game hierarchy.
+	_surface.draw_rect(Rect2(553,y,174,3),Color(0.025,0.035,0.035,0.75))
+	_surface.draw_rect(Rect2(554,y+1,172*progress,1.5),FIELD_WHITE)
+	for x in [550.0,730.0]:
+		_surface.draw_line(Vector2(x,y-2),Vector2(x,y+5),FIELD_WHITE,1.0,true)
+
+func _draw_guide() -> void:
+	_scene_text(Vector2(992,454),"操作 / CONTROLS",13)
+	var rows := [["WASD","移动"],["SHIFT","疾跑"],["SPACE","跳跃 / 翻越"],["C","蹲下 / 疾跑滑铲"],["V","翻滚"],["RMB","聚焦 · Q 换肩"],["E","交互 · H 收起"]]
+	if _using_pad:
+		rows = [["LS","移动 / RS 观察"],["L3","疾跑"],["A","跳跃 / 翻越"],["Y","蹲下 / 滑铲"],["B","翻滚"],["LT","聚焦 / R3 换肩"],["X","交互 / UP 收起"]]
+	for i in rows.size():
+		var y := 468.0+i*26
+		_field_key(Vector2(992,y),rows[i][0],true)
+		_scene_text(Vector2(1044,y+12),rows[i][1],11,FIELD_MUTED)
+
+func _draw_completed() -> void:
+	_scene_text(Vector2(575,180),"撤离成功",21)
+	_scene_text(Vector2(539,205),"Start 菜单 → 重新部署" if _using_pad else "物资已回收 · Enter 重新部署",11,FIELD_MUTED)
+
+func _draw_menu(cargo: int, battery: bool) -> void:
+	_soft_backing(Rect2(76,132,450,448))
+	_text(Vector2(92,173),"PAUSED / 已暂停",30,PAPER,true)
+	_text(Vector2(94,247),"当前目标",13,MUTED)
+	_text(Vector2(94,281),_objective(),22)
+	var cell := "已接入" if bool(_state.get("powered",false)) else ("1/1" if battery else "0/1")
+	_text(Vector2(94,319),"物资 %d/2     电池 %s" % [cargo,cell],15,MUTED)
+	_text(Vector2(94,366),"重新部署将清空本次任务进度。",13,MUTED)
+	_soft_backing(Rect2(766,402,420,178))
+	_text(Vector2(802,448),"SETTINGS / 视角设置",19,PAPER,true)
+	if _controls != null and _controls.has_method("get_settings"):
+		_text(Vector2(802,483),"鼠标灵敏度     %.1f" % (float(_controls.get_settings().get("mouse_sensitivity",0.0022))*1000),13,MUTED)
+	_key(Vector2(92,628),"START" if _using_pad else "ESC")
+	_text(Vector2(152,648),"返回行动",13,MUTED)
+	_key(Vector2(280,628),"VIEW" if _using_pad else "TAB")
+	_text(Vector2(340,648),"背包",13,MUTED)

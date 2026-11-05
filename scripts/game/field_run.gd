@@ -1,0 +1,208 @@
+extends Node3D
+## Small, deliberately legible whitebox retrieval/extraction mission.
+signal state_changed(state: Dictionary)
+signal mission_completed
+signal interaction_committed(id: String)
+
+const REACH := 2.25
+const HOLD_SECONDS := 1.25
+const EXTRACT_SECONDS := 4.0
+const SPAWN := Vector3(0, 0.04, 12)
+const EXIT_CENTER := Vector3(0, 0, -24)
+const Layout = preload("res://scripts/game/field_layout.gd")
+var cargo := 0
+var battery := false
+var powered := false
+var completed := false
+var extraction := 0.0
+var _hold := 0.0
+var _active_id := ""
+var _targets: Array[Dictionary] = []
+var _door: StaticBody3D
+var _door_y := 1.9
+var _exit_ring: MeshInstance3D
+var _push_crate: RigidBody3D
+var _status := "RECOVER THE MANIFEST"
+var _require_interact_release := false
+@onready var player: CharacterBody3D = $Player
+
+func _ready() -> void:
+	add_to_group("mission")
+	_ensure_action("interact", KEY_E)
+	_ensure_action("restart_run", KEY_ENTER)
+	var layout := Layout.new()
+	add_child(layout)
+	layout.build(self)
+	state_changed.emit(get_ui_state())
+
+func _ensure_action(action: String, key: Key) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		InputMap.action_add_event(action, event)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if completed and event.is_action_pressed("restart_run"):
+		restart_run()
+
+func _physics_process(delta: float) -> void:
+	var held := Input.is_action_pressed("interact")
+	if not held: _require_interact_release = false
+	advance_mission(delta, held and not _require_interact_release and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"))
+
+func cancel_interaction() -> void:
+	_hold = 0.0
+	_active_id = ""
+	_require_interact_release = Input.is_action_pressed("interact")
+	state_changed.emit(get_ui_state())
+
+## Kept independent from input sampling for deterministic mission regression tests.
+func advance_mission(delta: float, held: bool) -> void:
+	for item in _targets:
+		if is_instance_valid(item.get("lid")):
+			item["lid"].rotation.x = move_toward(item["lid"].rotation.x, deg_to_rad(-75.0) if item["taken"] else 0.0, delta * 4.0)
+	if powered:
+		_door_y = move_toward(_door_y, 6.0, delta * 2.5)
+		_door.position.y = _door_y
+	var target := _nearest_target()
+	var id := str(target.get("id", ""))
+	if id != _active_id or not held or not _can_use(target) or completed:
+		_hold = 0.0
+	_active_id = id
+	if held and _can_use(target) and not completed:
+		_hold += delta
+		if _hold >= HOLD_SECONDS:
+			_commit(target)
+			_hold = 0.0
+			_active_id = ""
+	if not completed:
+		if powered and _door_y >= 5.8 and _in_exit():
+			extraction = minf(1.0, extraction + delta / EXTRACT_SECONDS)
+			if extraction >= 1.0:
+				completed = true
+				_status = "EXTRACTION COMPLETE"
+				mission_completed.emit()
+		else:
+			extraction = 0.0
+	state_changed.emit(get_ui_state())
+
+func _in_exit() -> bool:
+	var p := player.global_position
+	return absf(p.x - EXIT_CENTER.x) <= 2.4 and absf(p.z - EXIT_CENTER.z) <= 2.4 and absf(p.y) < 0.6
+
+func _can_use(target: Dictionary) -> bool:
+	if target.is_empty() or bool(target.get("taken", false)):
+		return false
+	return target["kind"] != "console" or (cargo == 2 and battery and not powered)
+
+func _nearest_target() -> Dictionary:
+	var result: Dictionary = {}
+	var best := REACH
+	for target in _targets:
+		if target["taken"] or (target["kind"] == "console" and powered):
+			continue
+		var point: Vector3 = target["point"]
+		var distance := (player.global_position + Vector3.UP * 1.0).distance_to(point)
+		if distance < best and _line_of_sight(target):
+			best = distance
+			result = target
+	return result
+
+func _line_of_sight(target: Dictionary) -> bool:
+	var from := player.global_position + Vector3.UP * 1.35
+	var query := PhysicsRayQueryParameters3D.create(from, target["point"], 3, [player.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.is_empty() or hit.get("collider") == target["body"]
+
+func _commit(target: Dictionary) -> void:
+	# Commit is idempotent and revalidates reach + visibility at the final frame.
+	if not _can_use(target) or target != _nearest_target():
+		return
+	if target["kind"] == "console":
+		powered = true
+		target["indicator"].get_child(0).material_override.albedo_color = Color(0.36, 0.64, 0.57)
+		_status = "GATE POWERED · REACH EXTRACTION"
+		_exit_ring.material_override.albedo_color = Color(0.36, 0.64, 0.57)
+	else:
+		target["taken"] = true
+		if target["kind"] == "battery":
+			battery = true
+			_status = "POWER CELL SECURED"
+		else:
+			cargo += 1
+			_status = "SUPPLIES SECURED · %d / 2" % cargo
+		target["indicator"].visible = false
+		if target["kind"] == "battery":
+			target["visual"].visible = false
+			target["body"].collision_layer = 0
+	interaction_committed.emit(target["id"])
+
+func get_ui_state() -> Dictionary:
+	var target := _nearest_target() if is_instance_valid(player) else {}
+	var step := 0 if cargo < 2 or not battery else (1 if not powered else (3 if completed else 2))
+	var objectives := ["Recover 2 supply cases and a power cell", "Power the freight gate", "Reach extraction and hold the zone", "Extraction successful"]
+	var marker: Vector3 = EXIT_CENTER + Vector3.UP
+	var marker_label := "撤离区 / 04"
+	if not powered:
+		for candidate in _targets:
+			if not candidate["taken"] and (step == 1 or candidate["kind"] != "console"):
+				marker = candidate["point"]
+				marker_label = _target_label(candidate["id"])
+				break
+	if not target.is_empty():
+		marker = target["point"]
+		marker_label = _target_label(target["id"])
+	var label := str(target.get("label", ""))
+	if not target.is_empty() and target["kind"] == "console" and not _can_use(target):
+		label = "Requires 2 supplies + power cell"
+	return {"objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 2, "supplies": cargo, "battery": battery,
+		"interaction_name": label, "interaction_progress": clampf(_hold / HOLD_SECONDS, 0, 1),
+		"interaction_id": str(target.get("id", "")), "interaction_kind": str(target.get("kind", "")), "interaction_hold_seconds": HOLD_SECONDS,
+		"interaction_requires_release": _require_interact_release,
+		"interaction_ready": _can_use(target) and not completed, "target_world": marker,
+		"target_label": marker_label, "target_visible": not completed, "extraction": extraction, "completed": completed,
+		"distance": player.global_position.distance_to(marker) if is_instance_valid(player) else 0.0,
+		"status": _status, "powered": powered, "interaction_key": "E", "inventory_manifest": get_inventory_manifest()}
+
+func get_inventory_manifest() -> Array[Dictionary]:
+	# Read-only bridge: actual taken objects, with a consumed cell removed.
+	var manifest: Array[Dictionary] = []
+	for target in _targets:
+		if target.kind == "console" or not bool(target.taken): continue
+		if target.kind == "battery" and powered: continue
+		manifest.append({"field_id":str(target.id),"name":_target_label(str(target.id)),"kind":str(target.kind)})
+	return manifest
+
+func _target_label(id: String) -> String:
+	return {"supply_a": "物资箱 A", "supply_b": "物资箱 B", "battery": "电池", "console": "供电控制台"}.get(id, "撤离区 / 04")
+
+func restart_run() -> void:
+	# Move the player clear BEFORE closing the gate; never lower onto an actor.
+	player.teleport(SPAWN, 0.0)
+	_push_crate.global_position = Vector3(-2.8, 0.51, 7)
+	_push_crate.rotation = Vector3.ZERO
+	_push_crate.linear_velocity = Vector3.ZERO
+	_push_crate.angular_velocity = Vector3.ZERO
+	_push_crate.reset_physics_interpolation()
+	cargo = 0
+	battery = false
+	powered = false
+	completed = false
+	extraction = 0.0
+	_hold = 0.0
+	_active_id = ""
+	_require_interact_release = false
+	_door_y = 1.9
+	_door.position.y = _door_y
+	_status = "RECOVER THE MANIFEST"
+	for target in _targets:
+		target["taken"] = false
+		target["visual"].visible = true
+		target["body"].collision_layer = 1
+		target["indicator"].visible = true
+		target["indicator"].get_child(0).material_override.albedo_color = Color(0.78, 0.65, 0.39)
+		if is_instance_valid(target.get("lid")):
+			target["lid"].rotation.x = 0.0
+	_exit_ring.material_override.albedo_color = Color(0.38, 0.41, 0.41)
+	state_changed.emit(get_ui_state())

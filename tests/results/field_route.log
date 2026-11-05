@@ -1,0 +1,18 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+ROUTE|Supply A approach|(-5.385072, 0.000899, 5.391518)
+ROUTE|Central lane|(0.130534, 0.0009, 1.91779)
+ROUTE|Stair foot|(5.586726, 0.000899, 0.967478)
+ROUTE|Stair ascent|(5.394566, 1.5009, -4.633323)
+ROUTE|Supply B approach|(7.146866, 1.5009, -4.487804)
+ROUTE|Stair top|(5.249196, 1.5009, -4.505458)
+ROUTE|Stair descent|(5.40687, 0.0009, 1.168671)
+ROUTE|Return lane|(-0.127253, 0.0009, 0.994845)
+ROUTE|Battery lane|(0.007255, 0.0009, -9.578603)
+ROUTE|Battery approach|(-5.666718, 0.0009, -9.393241)
+ROUTE|Gate lane|(0.143503, 0.0009, -13.1058)
+ROUTE|Console approach|(4.674685, 0.0009, -14.34788)
+ROUTE|Gate approach|(-0.165356, 0.0009, -16.57612)
+ROUTE|Extraction zone|(0.005643, 0.000899, -24.13929)
+FIELD_ROUTE_RESULT|failures=0|completed=true

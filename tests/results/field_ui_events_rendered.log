@@ -1,0 +1,32 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:364)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+Movie Maker mode enabled, recording movie in 1280×720 @ 30 FPS...
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Escape opens pause|
+PASS|paused movement isolated|
+PASS|paused mouse look isolated|
+PASS|Escape closes pause|
+PASS|Tab opens inventory|
+PASS|Tab closes inventory|
+PASS|Resume has real intended hit area|
+PASS|mouse Resume resumes gameplay|
+PASS|settings laid out at designed positions|[P: (802.0, 498.0), S: (300.0, 28.0)]
+PASS|mouse slider changes camera sensitivity|0.0045
+PASS|mouse checkbox changes camera inversion|
+PASS|real keys reach supply case|(-5.219131, 0.000899, 5.308604)
+PASS|real E hold produces nonzero inventory before restart|1
+PASS|Restart has real intended hit area|
+PASS|mouse Restart returns to spawn|(0.0, 0.000078, 12.0)
+PASS|mouse Restart resets mission progress|
+PASS|mouse Restart restores searched case|
+FIELD_UI_EVENTS_RESULT|assertions=17|failures=0|display=X11
+--------------------------------------------------------------------------------
+Done recording movie at path: /workspace/scratch/0978ed273db2/third-person-pr1-polish-20261104/artifacts/field-run/ui-events/raw.avi
+333 frames at 30 FPS (movie length: 00:00:11:03), recorded in 00:00:58 (18% of real-time speed).
+CPU render time: 39.56 seconds (average: 118.81 ms/frame)
+GPU render time: 42.13 seconds (average: 126.53 ms/frame)
+Encoding time: 5.57 seconds (average: 16.72 ms/frame)
+--------------------------------------------------------------------------------

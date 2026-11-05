@@ -1,0 +1,11 @@
+# User-selected Wenrexa component preview
+
+Author: Wenrexa. Product/source page: https://wenrexa.itch.io/bigui . The author page currently labels the asset license CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . It also excludes some high-quality ability/item badges and sells them separately, so coverage of every illustration in the previews is not fully confirmed.
+
+The user supplied the 2048×1173 original BIG UI Minimalism author preview and explicitly selected its circular map and portrait/status components. These PNGs are derivatives of that supplied preview, not an acquired paid source-art pack.
+
+- player-stats-example.png: source rectangle (199,54)–(544,178), with an alpha silhouette around the original portrait, badge and red/blue bars. Opaque RGB pixels are preserved.
+- map-terrain-example.png: circular terrain crop with static example markers/cone removed, so runtime markers can come from real world data.
+- supply-red.png, console-white.png, exit-white.png: small marker silhouettes separated from the preview.
+
+Runtime labels explicitly mark the portrait, HP/MP/level and terrain as examples. Live movement/cargo and map markers use actual game data. This is a private reference-based prototype. Do not treat it as an official Wenrexa pack or proof that all preview imagery may be publicly redistributed. Retain attribution and obtain permission covering the exact images, or replace them, before public/commercial distribution. No paid PSD/source pack was downloaded.

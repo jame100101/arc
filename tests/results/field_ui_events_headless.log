@@ -1,0 +1,21 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Escape opens pause|
+PASS|paused movement isolated|
+PASS|paused mouse look isolated|
+PASS|Escape closes pause|
+PASS|Tab opens inventory|
+PASS|Tab closes inventory|
+PASS|Resume has real intended hit area|
+PASS|mouse Resume resumes gameplay|
+PASS|settings laid out at designed positions|[P: (802.0, 498.0), S: (300.0, 28.0)]
+PASS|mouse slider changes camera sensitivity|0.0045
+PASS|mouse checkbox changes camera inversion|
+PASS|real keys reach supply case|(-5.129238, 0.000899, 5.339876)
+PASS|real E hold produces nonzero inventory before restart|1
+PASS|Restart has real intended hit area|
+PASS|mouse Restart returns to spawn|(0.0, 0.000078, 12.0)
+PASS|mouse Restart resets mission progress|
+PASS|mouse Restart restores searched case|
+FIELD_UI_EVENTS_RESULT|assertions=17|failures=0|display=headless

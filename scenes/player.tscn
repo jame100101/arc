@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="1_pc"]
+[ext_resource type="Script" path="res://scripts/player/character_animator.gd" id="2_body"]
+[ext_resource type="Script" path="res://scripts/camera/camera_rig.gd" id="3_cam"]
+
+[sub_resource type="CylinderShape3D" id="Cyl_1"]
+radius = 0.35
+height = 1.8
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 3
+script = ExtResource("1_pc")
+camera_rig_path = NodePath("CameraRig")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("Cyl_1")
+
+[node name="Model" type="Node3D" parent="."]
+script = ExtResource("2_body")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("3_cam")
+target_path = NodePath("..")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+current = true
+fov = 72.0
+near = 0.05
