@@ -1,6 +1,6 @@
 class_name FieldVitals
 extends Node
-## Minimal live character data. No enemies, weapons or fabricated combat.
+## Live character data. Fall armor and melee guard are distinct damage paths.
 signal stats_changed(state: Dictionary)
 signal feedback(message: String)
 @export var player_path := NodePath("../Player")
@@ -69,9 +69,13 @@ func _on_state_changed(_old: int, current: int) -> void:
 func _on_landed(impact: float, severity: int) -> void:
 	# Landing-roll severity0 already represents the controller's impact mitigation.
 	if health <= 0 or severity <= 0 or impact <= fall_damage_threshold: return
-	var damage := mini(health,maxi(1,roundi((impact-fall_damage_threshold)*fall_damage_scale)))
+	var damage := maxi(1,roundi((impact-fall_damage_threshold)*fall_damage_scale))
+	var absorbed := 0
+	var equipment := get_parent().get_node_or_null("FieldArmor")
+	if equipment != null: absorbed = equipment.absorb_damage(damage)
+	damage = mini(health,damage-absorbed)
 	health = maxi(0,health-damage)
-	feedback.emit("跌落受伤 -%d" % damage)
+	feedback.emit(("跌落受伤 -%d · 护甲吸收 %d" % [damage,absorbed]) if absorbed > 0 else "跌落受伤 -%d" % damage)
 	if health == 0:
 		player.input_enabled = false
 		player.vitals_can_sprint = false
@@ -116,3 +120,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func get_state() -> Dictionary:
 	return {"health":health,"max_health":max_health,"energy":energy,"max_energy":max_energy,"level":profile_level,"alive":health>0,"exhausted":exhausted,"regenerating":regenerating}
+
+## Melee guard handles its own directional absorption. Current armor remains
+## fall protection only; do not silently invent localized combat armor.
+func apply_combat_damage(amount: int) -> int:
+	var applied := mini(health,maxi(0,amount))
+	health -= applied
+	if health <= 0:
+		player.input_enabled = false
+		var mission := get_tree().get_first_node_in_group("mission")
+		if mission != null:
+			mission.cancel_interaction()
+			mission.extraction = 0.0
+		feedback.emit("无法行动 · Esc 重新部署")
+	_sync_gates()
+	stats_changed.emit(get_state())
+	return applied

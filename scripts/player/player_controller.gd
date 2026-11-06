@@ -23,6 +23,8 @@ const STATE_NAMES := ["GROUND", "AIR", "SLIDE", "ROLL", "TRAVERSE"]
 @export var camera_rig_path: NodePath
 @export var input_enabled := true
 # Optional FIELD vitals gates; standalone movement trials retain normal behavior.
+var melee_busy := false
+var melee_speed_limit := 99.0
 var vitals_can_sprint := true
 var vitals_can_jump := true
 var vitals_can_roll := true
@@ -274,7 +276,7 @@ func _gather_input(dt: float) -> Dictionary:
 		crouch_buffer = jump_buffer_time
 	if e["walk_toggle"]:
 		walk_toggled = not walk_toggled
-	is_aiming = input_enabled and Input.is_action_pressed("aim")
+	is_aiming = input_enabled and (Input.is_action_pressed("aim") or melee_busy)
 	jump_buffer = maxf(jump_buffer - dt, 0.0)
 	roll_buffer = maxf(roll_buffer - dt, 0.0)
 	crouch_buffer = maxf(crouch_buffer - dt, 0.0)
@@ -491,6 +493,7 @@ func _target_speed() -> float:
 		else:
 			dir_scale = lerpf(strafe_factor, backpedal_factor, -c)
 		s = minf(s, aim_speed) * dir_scale
+	s = minf(s, melee_speed_limit)
 	s *= wish_strength
 	# Uphill slows you down (effort), downhill does not speed you up on foot.
 	if is_on_floor():
@@ -507,7 +510,7 @@ func _target_speed() -> float:
 
 
 func _update_sprint(hv: Vector3) -> void:
-	var want := input_enabled and vitals_can_sprint and Input.is_action_pressed("sprint") and wish_dir != Vector3.ZERO
+	var want := input_enabled and not melee_busy and vitals_can_sprint and Input.is_action_pressed("sprint") and wish_dir != Vector3.ZERO
 	if want and is_crouched:
 		if _can_stand():
 			crouch_toggled = false

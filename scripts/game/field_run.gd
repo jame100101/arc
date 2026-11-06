@@ -10,6 +10,8 @@ const EXTRACT_SECONDS := 4.0
 const SPAWN := Vector3(0, 0.04, 12)
 const EXIT_CENTER := Vector3(0, 0, -24)
 const Layout = preload("res://scripts/game/field_layout.gd")
+var armor: Node3D
+var melee: Node3D
 var cargo := 0
 var battery := false
 var powered := false
@@ -33,6 +35,12 @@ func _ready() -> void:
 	var layout := Layout.new()
 	add_child(layout)
 	layout.build(self)
+	armor = preload("res://scripts/game/armor_system.gd").new()
+	armor.name = "FieldArmor"
+	add_child(armor)
+	melee = preload("res://scripts/game/melee_system.gd").new()
+	melee.name = "FieldMelee"
+	add_child(melee)
 	state_changed.emit(get_ui_state())
 
 func _ensure_action(action: String, key: Key) -> void:
@@ -99,12 +107,17 @@ func _can_use(target: Dictionary) -> bool:
 	if not _character_can_act(): return false
 	if target.is_empty() or bool(target.get("taken", false)):
 		return false
+	if target["kind"] == "armor": return armor.can_equip(target)
+	if target["kind"] == "weapon": return melee.can_pickup(target)
 	return target["kind"] != "console" or (cargo == 2 and battery and not powered)
 
 func _nearest_target() -> Dictionary:
 	var result: Dictionary = {}
 	var best := REACH
-	for target in _targets:
+	var available: Array[Dictionary] = _targets.duplicate()
+	if is_instance_valid(armor): available.append_array(armor.targets)
+	if is_instance_valid(melee): available.append_array(melee.targets)
+	for target in available:
 		if target["taken"] or (target["kind"] == "console" and powered):
 			continue
 		var point: Vector3 = target["point"]
@@ -123,6 +136,12 @@ func _line_of_sight(target: Dictionary) -> bool:
 func _commit(target: Dictionary) -> void:
 	# Commit is idempotent and revalidates reach + visibility at the final frame.
 	if not _can_use(target) or target != _nearest_target():
+		return
+	if target["kind"] == "weapon":
+		if melee.pickup_from(target): interaction_committed.emit(target["id"])
+		return
+	if target["kind"] == "armor":
+		if armor.equip_from(target): interaction_committed.emit(target["id"])
 		return
 	if target["kind"] == "console":
 		powered = true
@@ -159,6 +178,8 @@ func get_ui_state() -> Dictionary:
 		marker = target["point"]
 		marker_label = _target_label(target["id"])
 	var label := str(target.get("label", ""))
+	if target.get("kind","") == "weapon" and not melee.can_pickup(target): label = "已持有该武器或背包空间不足"
+	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久更好 · G 卸下"
 	if not target.is_empty() and target["kind"] == "console" and not _can_use(target):
 		label = "Requires 2 supplies + power cell"
 	return {"objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 2, "supplies": cargo, "battery": battery,
@@ -168,7 +189,7 @@ func get_ui_state() -> Dictionary:
 		"interaction_ready": _can_use(target) and not completed, "target_world": marker,
 		"target_label": marker_label, "target_visible": not completed, "extraction": extraction, "completed": completed,
 		"distance": player.global_position.distance_to(marker) if is_instance_valid(player) else 0.0,
-		"status": _status, "powered": powered, "interaction_key": "E", "inventory_manifest": get_inventory_manifest(), "player_stats": get_player_stats()}
+		"melee": melee.get_state() if is_instance_valid(melee) else {}, "armor": armor.get_state() if is_instance_valid(armor) else {}, "status": _status, "powered": powered, "interaction_key": "E", "inventory_manifest": get_inventory_manifest(), "player_stats": get_player_stats()}
 
 func get_player_stats() -> Dictionary:
 	var vitals := get_node_or_null("FieldVitals")
@@ -184,6 +205,13 @@ func get_inventory_manifest() -> Array[Dictionary]:
 	return manifest
 
 func _target_label(id: String) -> String:
+	if id.begins_with("weapon_") and is_instance_valid(melee):
+		return str(melee.Catalog.DATA.get(id.trim_prefix("weapon_"), {}).get("name", "武器"))
+	if id.begins_with("armor_"):
+		if is_instance_valid(armor):
+			for item in armor.targets:
+				if item.id == id: return str(armor.Catalog.DATA[item.slot].name)
+		return "野战护甲"
 	return {"supply_a": "物资箱 A", "supply_b": "物资箱 B", "battery": "电池", "console": "供电控制台"}.get(id, "撤离区 / 04")
 
 func restart_run() -> void:
@@ -216,4 +244,6 @@ func restart_run() -> void:
 	_exit_ring.material_override.albedo_color = Color(0.38, 0.41, 0.41)
 	var vitals := get_node_or_null("FieldVitals")
 	if vitals != null: vitals.reset_for_run()
+	if is_instance_valid(armor): armor.reset_for_run()
+	if is_instance_valid(melee): melee.reset_for_run()
 	state_changed.emit(get_ui_state())

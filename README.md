@@ -1,3 +1,7 @@
+> 新增冷兵器系统：剑/斧单与双手、单手矛、盾牌；实际握持/攻击/格挡、背包占格、体力与训练靶。E 拾取，1/2/3 选武器，4 盾，左键攻击，右键格挡，X 换握，F 收起，T 开关格挡训练器。见 [MELEE_SYSTEM_REPORT.md](MELEE_SYSTEM_REPORT.md)。下方先前阶段说明保留作为历史记录。
+
+> 九部位护甲已完整接入原护甲栏：头盔、左右肩甲/护手、胸甲、腰带、护腿、战靴。地面按住 E 拾取，Tab 选槽，G 或按钮卸下选中件；全套 750 耐久，当前仅接现有跌落伤害。详见 [ARMOR_SYSTEM_REPORT.md](ARMOR_SYSTEM_REPORT.md)。本轮未推送或发布。
+
 > 最新版本 5：圆形小地图已接入真实场景渲染，红/蓝条已接真实生命与体力，含实际消耗/恢复、跌落受伤与重开复位，见 [LIVE_FIELD_DATA_REPORT.md](LIVE_FIELD_DATA_REPORT.md)。M/K 开关，Tab 背包；实机图和验收见 artifacts/live-field-data/。
 
 > 版本 4 阶段记录（示例地形/条值现已由版本 5 真实数据替换）：已按用户指定 BIG UI Minimalism 原图改为圆形小地图、橙发头像与红蓝状态条，见 [WENREXA_REFERENCE_HUD_REPORT.md](WENREXA_REFERENCE_HUD_REPORT.md)。M/K 分别开关，Tab 背包。实际运行图与验收见 artifacts/wenrexa-reference/。参考头像/HP/MP/等级及地形明确标为示例，真实位置、行动与任务背包数据正常接入。
@@ -23,7 +27,7 @@
 
 - 搜集两箱物资和动力电池；靠近物品按住 **E**，中途松开或离开会取消。
 - 集齐后到中继控制台按住 E 供电，等待实体闸门升起，进入撤离区停留 4 秒。
-- **Q** 换肩，右键聚焦观察（没有射击），**Tab** 背包，**Esc** 暂停，**H** 操作提示。
+- **Q** 换肩，空手右键聚焦、持武器右键格挡（没有射击），**Tab** 背包，**Esc** 暂停，**H** 操作提示。
 - 暂停菜单可调鼠标灵敏度、反转 Y 轴，支持恢复或重新部署。完成后 Enter 重新部署。
 - **WASD** 移动、**Shift** 疾跑、**Space** 跳跃/攀爬、**C** 蹲下/疾跑滑铲、**V** 翻滚。
 - 键鼠与手柄映射见 [FIELD_CAMERA_CONTROLS.md](FIELD_CAMERA_CONTROLS.md)。手柄映射经过合成事件验证，未做实体手柄验收。

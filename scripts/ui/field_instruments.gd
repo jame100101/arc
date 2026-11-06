@@ -181,6 +181,11 @@ func draw_status(state: Dictionary,data: Dictionary) -> void:
 	var motion := motion_caption(data) if bars.alive else "无法行动"
 	var live := "%s %.1f m/s · 物资 %d/2 · 电池 %s" % [motion,float(data.get("speed",0)),int(state.get("supplies",0)),battery]
 	hud._scene_text(Vector2(40,164),live,10,UI.PAPER)
+	var armor: Dictionary = state.get("armor",{})
+	var caption := "护甲  未装备 · 靠近地面护甲按住 E"
+	if int(armor.get("equipped_count",0))>0:
+		caption = "护甲 %d/9 · 耐久 %d/%d · 跌落吸收 %.0f%%" % [armor.equipped_count,armor.total_durability,armor.total_max_durability,float(armor.total_absorption)*100.0]
+	hud._scene_text(Vector2(40,181),caption,10,Color("9fc2b9"))
 
 func create_live_scene_map() -> void:
 	_map_viewport = SubViewport.new()

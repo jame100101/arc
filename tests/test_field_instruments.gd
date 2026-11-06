@@ -156,9 +156,10 @@ func run() -> void:
 	inventory.select_item(id)
 	check(inventory.selected_info.text.contains("任务物品") and not inventory.selected_info.text.contains("示例物品"),"Real cargo detail is explicitly distinguished from sample loot")
 	await capture("05-live-cargo-inventory")
-	await drag(Vector2(1303,310),Vector2(1712,310))
+	# Grid 3 is now the real weapon bag; task cargo retains native drag in grid 4.
+	await drag(Vector2(1303,310),Vector2(1712,818))
 	id = inventory.field_item_index("supply_b")
-	check(inventory.items[id].grid == 3 and inventory.items[id].cell == Vector2i.ZERO,"Native mouse drag moves the actual task item across existing grids")
+	check(inventory.items[id].grid == 4 and inventory.items[id].cell == Vector2i.ZERO,"Native mouse drag moves the actual task item across existing grids")
 	check(inventory.quick_transfer(id),"Actual task item uses existing quick-transfer path")
 	var saved_grid: int = inventory.items[id].grid
 	var saved_cell: Vector2i = inventory.items[id].cell

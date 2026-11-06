@@ -73,6 +73,7 @@ static func _add_authored(lib: AnimationLibrary) -> void:
 
 const BodyPoseModifierScript := preload("res://scripts/player/body_pose_modifier.gd")
 const FootIKScript := preload("res://scripts/player/foot_ik_modifier.gd")
+const MeleePoseScript := preload("res://scripts/player/melee_pose_modifier.gd")
 
 # --- clip data (measured on the UBC character, see tools/measure_clips.gd) ---
 const LEN_WALK := 1.3333
@@ -225,6 +226,7 @@ var _ik_tf_world := [Vector3.ZERO, Vector3.ZERO]
 var hand_contact := [false, false]    # hand IK fully on AND target on the plant
 var hand_w := [0.0, 0.0]            # per-hand IK weight [l, r]
 # Round 7: crate push pose (hands on the crate via the arm IK + lean)
+var melee_pose: MeleePoseModifier
 var push_hand_pose: SkeletonModifier3D
 var push_w := 0.0                   # 0..1 push pose blend
 var push_hand_t := [Vector3.ZERO, Vector3.ZERO]   # world hand targets on the crate
@@ -293,6 +295,9 @@ func _ready() -> void:
 	push_hand_pose.name = "PushHandContact"
 	push_hand_pose.hands_only = true
 	skeleton.add_child(push_hand_pose) # after both ArmIKs, before pose snapshot
+	melee_pose = MeleePoseScript.new()
+	melee_pose.name = "MeleePose"
+	skeleton.add_child(melee_pose)
 	clip_library()
 	has_extras = _lib_has_extras
 	_sample_traverse_clips()

@@ -112,9 +112,11 @@ func run() -> void:
 	check(inventory.selected == 0, "Native cell mouse click selects item")
 	await click(Vector2(636,809),MOUSE_BUTTON_RIGHT)
 	check(inventory.items[0].grid == 1 and inventory.item_at(0,Vector2i.ZERO) == -1, "Right-click transfers item and releases source cells")
-	check(inventory.can_place(16,3,Vector2i(2,1)), "Multi-cell pumpkin fits clear destination")
-	check(inventory.move_item(16,3,Vector2i(2,1)), "Multi-cell item moves across containers")
-	check(not inventory.move_item(16,3,Vector2i(9,5)), "Out-of-bounds move rejected")
+	# Grid 3 is intentionally reserved for the real melee inventory. Exercise
+	# the original sample drag and bounds behavior in the still-free 6x6 bag.
+	check(inventory.can_place(16,4,Vector2i(2,1)), "Multi-cell pumpkin fits clear destination")
+	check(inventory.move_item(16,4,Vector2i(2,1)), "Multi-cell item moves across containers")
+	check(not inventory.move_item(16,4,Vector2i(5,5)), "Out-of-bounds move rejected")
 	check(not inventory.move_item(16,0,Vector2i(1,0)), "Overlapping move rejected")
 	check(inventory.items[16].cell == Vector2i(2,1), "Rejected movement leaves item unchanged")
 	await drag(Vector2(876,929),Vector2(1712,818))

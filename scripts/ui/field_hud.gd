@@ -77,8 +77,39 @@ func _ready() -> void:
 	add_child(_inventory)
 	_inventory.hide()
 	_inventory.close_requested.connect(func(): _open_menu(""))
+	_inventory.armor_drop_requested.connect(func(slot: String):
+		_open_menu("")
+		var armor := _armor_system()
+		if armor != null: armor.drop_equipped(slot))
+	_inventory.armor_slot_selected.connect(func(slot: String):
+		var armor := _armor_system()
+		if armor != null: armor.set_selected_slot(slot))
+	_inventory.weapon_equip_requested.connect(func(kind: String):
+		var melee := _melee_system()
+		if melee != null: melee.equip_weapon(kind); _refresh_inventory_state())
+	_inventory.weapon_stow_requested.connect(func(hand: String):
+		var melee := _melee_system()
+		if melee != null: melee.stow_weapon(hand); _refresh_inventory_state())
+	_inventory.weapon_move_requested.connect(func(id: String, grid: int, cell: Vector2i):
+		var melee := _melee_system()
+		if melee != null: melee.move_item(id,grid,cell); _refresh_inventory_state())
+	_inventory.weapon_grip_requested.connect(func():
+		var melee := _melee_system()
+		if melee != null: melee.toggle_grip(); _refresh_inventory_state())
 	_instruments = preload("res://scripts/ui/field_instruments.gd").new(self)
 	call_deferred("_bind")
+
+func _armor_system() -> Node:
+	return _mission.get_node_or_null("FieldArmor") if is_instance_valid(_mission) else null
+
+func _melee_system() -> Node:
+	if not is_instance_valid(_mission): return null
+	return _mission.get("melee") as Node
+
+func _refresh_inventory_state() -> void:
+	if is_instance_valid(_mission) and _mission.has_method("get_ui_state"):
+		_state = _mission.get_ui_state()
+		_inventory.set_field_state(_state)
 
 func _bind() -> void:
 	var found := get_tree().get_first_node_in_group("mission")
@@ -87,6 +118,10 @@ func _bind() -> void:
 	if _mission != null and _mission.has_signal("interaction_committed"):
 		_mission.interaction_committed.connect(_on_interaction_committed)
 	_instruments.bind_world(_mission,_player)
+	var armor := _armor_system()
+	if armor != null: armor.feedback.connect(_on_vitals_feedback)
+	var melee := _melee_system()
+	if melee != null and melee.has_signal("feedback"): melee.feedback.connect(_on_melee_feedback)
 	var vitals := get_tree().get_first_node_in_group("field_vitals")
 	if vitals != null: vitals.feedback.connect(_on_vitals_feedback)
 	_controls = get_tree().get_first_node_in_group("field_controls")
@@ -97,8 +132,15 @@ func _on_interaction_committed(id: String) -> void:
 	_committed_this_frame = true
 	_previous_progress = 0.0
 	var messages := {"supply_a": "物资 +1  /  已收纳", "supply_b": "物资 +1  /  已收纳", "battery": "动力电池  /  已收纳", "console": "供电已接入  /  撤离通道开启"}
+	if id.begins_with("armor_") and is_instance_valid(_mission) and _mission.has_method("_target_label"): messages[id] = _mission._target_label(id)+"  /  已装备 · G 卸下"
+	if id.begins_with("weapon_") and is_instance_valid(_mission): messages[id] = _mission._target_label(id)+"  /  已拾取 · Tab 管理武器"
 	_toast = messages.get(id, "")
 	_toast_remaining = 2.8 if not _toast.is_empty() else 0.0
+
+func _on_melee_feedback(message: String) -> void:
+	_on_vitals_feedback(message)
+	if is_instance_valid(_inventory) and _inventory.visible:
+		_inventory.show_weapon_feedback(message)
 
 func _on_vitals_feedback(message: String) -> void:
 	_toast = message
@@ -428,7 +470,7 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 	p.y = clampf(p.y,110,610)
 	p = _safe_prompt_position(p)
 	var ready := bool(_state.get("interaction_ready",false))
-	var blocked: bool = _state.get("interaction_kind", "") == "console" and not ready
+	var blocked: bool = _state.get("interaction_kind", "") in ["console","armor"] and not ready
 	var caption := str(_state.get("target_label","任务目标"))
 	var distance := float(_state.get("distance",0.0))
 	var progress := clampf(float(_state.get("interaction_progress",0.0)),0,1)
@@ -439,11 +481,11 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		var anchor := p+Vector2(14,-14)
 		_field_key(anchor,"X" if _using_pad else "E",false,not blocked)
 		var text_pos := anchor+Vector2(27,14)
-		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else "拾取动力电池"
+		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else "拾取动力电池"
 		_scene_text(text_pos,caption if blocked else action,13)
 		if blocked:
 			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
-			_scene_text(text_pos+Vector2(0,16),"需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell],10,Color("e8d6b9"))
+			_scene_text(text_pos+Vector2(0,16),"当前部位耐久更好 · G 卸下" if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell],10,Color("e8d6b9"))
 		elif requires_release:
 			_scene_text(text_pos+Vector2(0,16),"松开后重新按住",10,FIELD_MUTED)
 		else:
@@ -485,9 +527,17 @@ func _field_progress(progress: float, y: float) -> void:
 
 func _draw_guide() -> void:
 	_scene_text(Vector2(992,454),"操作 / CONTROLS",13)
-	var rows := [["WASD","移动"],["SHIFT","疾跑"],["SPACE","跳跃 / 翻越"],["C","蹲下 / 疾跑滑铲"],["V","翻滚"],["RMB","聚焦 · Q 换肩"],["E","交互 · H 收起"]]
+	var rows := [["WASD","移动"],["SHIFT","疾跑"],["SPACE","跳跃 / 翻越"],["C","蹲下 / 疾跑滑铲"],["V","翻滚"],["RMB","空手聚焦 · Q 换肩"],["E","交互 · H 收起"]]
 	if _using_pad:
-		rows = [["LS","移动 / RS 观察"],["L3","疾跑"],["A","跳跃 / 翻越"],["Y","蹲下 / 滑铲"],["B","翻滚"],["LT","聚焦 / R3 换肩"],["X","交互 / UP 收起"]]
+		rows = [["LS","移动 / RS 观察"],["L3","疾跑"],["A","跳跃 / 翻越"],["Y","蹲下 / 滑铲"],["B","翻滚"],["LT","空手聚焦 / R3 换肩"],["X","交互 / UP 收起"]]
+	_scene_text(Vector2(710,454),"近战 / MELEE",13)
+	var melee_rows := [["LMB","攻击"],["RMB","持武器时格挡"],["1/2/3","选择剑 / 斧 / 矛"],["4","装备 / 收起盾牌"],["X","剑斧单 / 双手"],["F","收起主副手"],["T","训练器开 / 关"]]
+	if _using_pad:
+		melee_rows = [["RT","攻击"],["LT","持武器时格挡"],["VIEW","背包装备 / 换握"],["键鼠","数字键选武器"]]
+	for i in melee_rows.size():
+		var y := 468.0+i*26
+		_field_key(Vector2(710,y),melee_rows[i][0],true)
+		_scene_text(Vector2(774,y+12),melee_rows[i][1],11,FIELD_MUTED)
 	for i in rows.size():
 		var y := 468.0+i*26
 		_field_key(Vector2(992,y),rows[i][0],true)
