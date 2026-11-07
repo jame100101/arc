@@ -1,0 +1,56 @@
+{
+  "scope": "QA capture transport only; original 137 runtime files and v4 assertion fixtures are not edited. A rerender is not claimed.",
+  "origin": "Reviewed final 92dedccc native capture source set",
+  "captured_tool_manifest_sha256": "64c0d8037f9c62800c8ddedefec72f53dc94539e9c5e5756153bee2e13e63e2e",
+  "files": [
+    {
+      "original_path": "tools/record_dual_sword_inputs.gd",
+      "original_sha256": "e2fb88ab6a7677f24cbb153a03b03c4d01d23bede964dfe6b6f92546e146e13a",
+      "packaged_path": "tools/record_dual_sword_inputs_capture.gd",
+      "packaged_sha256": "b938d030a5a80915ddbd57d9771a3c16879c7f620e24e8a435e08975c8bc8ebf",
+      "change": "Literal QA filename references only"
+    },
+    {
+      "original_path": "tools/dual_sword_input_observer.gd",
+      "original_sha256": "d0f052667449e54834d0d90ee59fd5c3ba7341ea5bcf3d568343a8a22c84423f",
+      "packaged_path": "tools/dual_sword_input_observer_capture.gd",
+      "packaged_sha256": "34ae3adac6c8c0d8abd2f4c1051c0216d44962e5657459282d96e4072bcdcb28",
+      "change": "Literal QA filename references only"
+    },
+    {
+      "original_path": "tools/record_dual_sword_inputs.sh",
+      "original_sha256": "3bdb397435e4b21eace025d4e0aa9956b9a5d2c0be103ddfb20e415425afb96d",
+      "packaged_path": "tools/record_dual_sword_inputs_capture.sh",
+      "packaged_sha256": "b699e390df76cf0dcddce5210b1e760c7c2ad0c6ef5624c3667de1fe1a2941d5",
+      "change": "Capture filename references and explicit inactive-display-template setup guard/instructions"
+    },
+    {
+      "original_path": "tools/record_dual_sword_inputs.md",
+      "original_sha256": "41601023aaf246382410a4ccc6f87577d2dfc402a9f8716bcefa7a59a8617822",
+      "packaged_path": "tools/record_dual_sword_inputs_capture.md",
+      "packaged_sha256": "cdce0690a331b6a5024400d824f9969c6b94a04e05b2dfb4bddfcf2ba383b271",
+      "change": "Portable instructions updated to final capture names, inactive display template, exact freeze files and full-frame native PNG encoder; no runtime changes"
+    }
+  ],
+  "inactive_display_template": {
+    "path": "tools/capture_display_720.cfg",
+    "sha256": "7952743dff5129389aa7c4033696dc927338fa531febfd53f89a9ca80fcd67d3",
+    "captured_root_name": "override.cfg",
+    "automatic_application": false
+  },
+  "validation": {
+    "status": "PASS_EXACT_POSE_METADATA_AND_INPUT_TRANSPORT",
+    "original_rows": 953,
+    "mapped_rows": 953,
+    "input_events": 442,
+    "differences": [],
+    "difference_count": 0,
+    "ignored_fields": [
+      "source_sha256_at_start/end (separately validated against actual remapped files)",
+      "weapon instance_id (process-local only)"
+    ],
+    "source_hashes_correct_and_stable": true,
+    "runtime137_manifest_sha256": "16e08636a45c470c1b36228fa8b66444f42da841758b01376d5eb5dcdb13cbf9",
+    "limits": "Headless QA transport validation, not native movie approval or a rerender claim."
+  }
+}

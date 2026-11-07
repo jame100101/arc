@@ -103,3 +103,10 @@ Standard 包（UBC、UAL1 Standard、UAL2 Standard）的结论不变：CC0，直
 ## 本轮冷兵器系统
 
 `scripts/game/melee_*.gd` 与 `scripts/player/melee_pose_modifier.gd` 的四类武器几何、材质、轨迹和上半身握持/攻击动作均为本项目本轮独立编写。没有下载或重新分发新的第三方战斗模型/动作。继续使用上述已存在的 Quaternius CC0 基础角色和步行动画，未启用许可存疑的 optional extras。研究参考 KayKit 官方 CC0 武器与动画资源页面，但交付不包含其素材。详见 MELEE_SYSTEM_REPORT.md。
+
+
+## 2026-11-06：近战动作改进
+
+本轮实际下载、解析并试放了作者官方的Quaternius UAL1/UAL2 Standard和KayKit Character Animations Free1.1。原包许可证都为CC0。`assets/animations/melee_cc0.res` 是UAL旋转片段在UBC65骨上的60Hz重采样；`kaykit_melee_cc0.res` 是KayKit23骨到UBC65骨的显式映射重定向。原许可证与带SHA256的来源记录保留于 `assets/licenses/`，详情见 `MELEE_MOTION_REPORT.md`。
+
+只认可本次已核验原包的CC0文本及对应二进制，不延伸到Quaternius后续QAL内容、付费Source/Pro经未知来源重分发的版本，亦未引入Kevin/Mixamo动画。两手短柄修正、10关键帧武器曲线和握持/身体代理修正为本项目原创代码。

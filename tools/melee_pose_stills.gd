@@ -18,9 +18,17 @@ func run():
   var piece:Node3D=Visual.create_slot_equipped(model.skeleton,slot);piece.visible=true
  var camera:=Camera3D.new();world.add_child(camera);camera.current=true;camera.fov=40
  var caption:=Label.new();root.add_child(caption);caption.position=Vector2(22,18);caption.add_theme_font_size_override("font_size",19)
- var cases=[["sword_1h_idle","sword",false,false,"idle",0.0],["sword_2h_idle","sword",true,false,"idle",0.0],["sword_2h_wind","sword",true,false,"windup",1.0],["sword_2h_cut","sword",true,false,"attack",0.5],["sword_2h_finish","sword",true,false,"attack",1.0],["axe_1h_idle","axe",false,false,"idle",0.0],["axe_2h_wind","axe",true,false,"windup",1.0],["axe_2h_cut","axe",true,false,"attack",0.5],["spear_idle","spear",false,false,"idle",0.0],["spear_thrust","spear",false,false,"attack",0.8],["shield_block","sword",false,true,"block",0.0],["sword_2h_guard","sword",true,false,"block",0.0],["crouch_sword_2h_cut","sword",true,false,"attack",0.65,"crouch_walk"],["crouch_sword_2h_return","sword",true,false,"recovery",0.5,"crouch_walk"]]
+ var cases=[]
+ for k in ["sword","axe","spear"]:
+  for two in [false,true]:
+   if k=="spear" and two:continue
+   for ph in ["idle","windup","attack","recovery"]:
+    for v in [0.0,0.5,1.0]:
+     if ph=="idle" and v>0:continue
+     cases.append([k+("_2h_" if two else "_1h_")+ph+str(v),k,two,false,ph,v])
+ cases.append(["shield_block","sword",false,true,"block",0.0])
  for data in cases:
-  caption.text="GODOT 4.6.3 | ARMORED POSE FIXTURE | "+str(data[0])+"\nSoftware render (Mesa llvmpipe). Scripted pose, not live-input gameplay.\nOriginal procedural weapons and upper-body IK on Quaternius UBC."
+  caption.text="GODOT 4.6.3 | ARMORED POSE FIXTURE | "+str(data[0])+"\nSoftware render (Mesa llvmpipe). Scripted pose, not live-input gameplay.\nCC0 sampled combat plus grip correction on Quaternius UBC."
   if data.size()>6:
    model.anim_tree.active=false;model.anim_player.play(data[6])
   model.melee_pose.set_combat_state(data[1],data[2],data[3],data[4],data[5],true)

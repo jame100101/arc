@@ -58,10 +58,16 @@ func run() -> void:
 	var energy:float=vitals.energy
 	check(m.request_attack(),"Attack starts")
 	check(is_equal_approx(vitals.energy,energy-22.0),"Attack spends real stamina")
-	check(not m.request_attack(),"Repeated start during windup rejected")
+	check(m.request_attack(),"One follow-up press buffers during one-hand windup")
+	check(is_equal_approx(vitals.energy,energy-22.0),"Buffered attack has no prepaid stamina")
+	check(not m.request_attack(),"Full one-slot attack buffer rejects repeated starts")
 	check(not m.equip_weapon("axe") and not m.toggle_grip(),"Weapon/grip swap rejected mid attack")
 	check(not m.move_item("sword",3,Vector2i(9,0)),"Inventory move rejected mid attack")
-	await ticks(65);check(m.phase=="idle","Attack finishes windup/active/recovery")
+	# Recovery duration is authored in the catalog; allow phase-boundary tick
+	# rounding rather than assuming the superseded one-second sword attack.
+	var attack_seconds:float=m._attack_spec.windup+m._attack_spec.attack+m._attack_spec.recovery
+	await ticks(ceili(attack_seconds*2.0*Engine.physics_ticks_per_second)+4)
+	check(m.phase=="idle","Buffered pair finishes windup/active/recovery")
 	vitals.energy=1.0;check(not m.request_attack(),"Attack cannot start without stamina")
 	vitals.energy=275.0
 	# Actual animated/swept target hit, no direct damage injection.

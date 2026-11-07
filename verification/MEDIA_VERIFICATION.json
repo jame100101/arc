@@ -1,0 +1,81 @@
+{
+  "scope": "Verified delivered media, not embedded in this source package. Actual-input native counts are independent of headless953 preflight.",
+  "runtime_manifest_sha256": "16e08636a45c470c1b36228fa8b66444f42da841758b01376d5eb5dcdb13cbf9",
+  "helper_sha256": "92dedccc927171c4f1feb808ea4d000934346359bd74323b41acb51748cb5d34",
+  "native_geometry": {
+    "poses": 946,
+    "tested_mesh_pairs": 161138,
+    "real_visible_grips": 1066,
+    "retained_non_sword_observations": 215,
+    "weapon_or_cuff_observations": 0,
+    "absolute_temporal_flags_retained": 669
+  },
+  "media": {
+    "actual_input": {
+      "filename": "dual-sword-inputs-720p30.mp4",
+      "sha256": "22c3bc090d52eb53149a901d606c7918e26ee7dae2d5302a7bf633a2c3a23167",
+      "duration_seconds": 63.0,
+      "streams": [
+        {
+          "codec_type": "video",
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "nb_frames": "1890",
+          "r_frame_rate": "30/1"
+        }
+      ]
+    },
+    "multiview_reused": {
+      "filename": "dual-sword-multiview.mp4",
+      "sha256": "803650ec8088136cf95d88defe1d37b0d91c0f613ec1586150dffcba48e25e3a",
+      "duration_seconds": 19.833333,
+      "streams": [
+        {
+          "codec_type": "video",
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "nb_frames": "595",
+          "r_frame_rate": "30/1"
+        }
+      ],
+      "reuse_disclosure": {
+        "original_render_helper": "95154601cd435c588f15d01e98beb444e694042d906943312c3ad3553d1c7785",
+        "current_helper": "92dedccc927171c4f1feb808ea4d000934346359bd74323b41acb51748cb5d34",
+        "rows": 594,
+        "all_recorded_fixture_values_exact_ignoring_png": true,
+        "original_movie_sha256": "803650ec8088136cf95d88defe1d37b0d91c0f613ec1586150dffcba48e25e3a",
+        "claim_limit": "The movie was rendered on9515; current92 fixture outputs exactly match all stored594 rows. No claim of fresh native92 filming or unrecorded matrix equivalence beyond stored fields."
+      }
+    },
+    "held_residual_replay": {
+      "filename": "dual-sword-exact-grip-residual-review-20s.mp4",
+      "sha256": "95a6b205f5e45e59214c630d43b7c9f25629655b2ed6e89cbc2561b57bb49831",
+      "duration_seconds": 20.0,
+      "streams": [
+        {
+          "codec_type": "video",
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "nb_frames": "600",
+          "r_frame_rate": "30/1"
+        }
+      ],
+      "append_disclosure": {
+        "preserved_16_second_base_sha256": "a51c9a5fbd09e9bca703b1bfdf964d862095153450abae8b8ec343a1a4593db9",
+        "first_480_decoded_frames_identical": true,
+        "appended_seconds": 4,
+        "normal_fixture_rows": [
+          1176,
+          839,
+          843,
+          845
+        ],
+        "provenance": "Original9515 native PNGs, explicitly labeled current92-equivalent normal fixtures, held one second each; not gameplay. Existing exact normal-output equivalence is separate from the946-row actual-input capture."
+      }
+    }
+  },
+  "limitations": "One held exact-pose residual video is not gameplay. The multiview video is explicitly a prior9515 render with current92 exact594 recorded-value equivalence. Retained slide rim, mantle/head, source contacts, support endpoint transition and extreme wrist/fast-motion observations are disclosed in the delivery report; no universal naturalness or zero-clipping claim."
+}

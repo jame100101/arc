@@ -19,3 +19,7 @@ assets/animations/local/
 
 # Local review captures and logs
 artifacts/
+
+# Generated Python caches from QA tooling
+__pycache__/
+*.py[cod]

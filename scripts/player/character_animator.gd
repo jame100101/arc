@@ -227,6 +227,7 @@ var hand_contact := [false, false]    # hand IK fully on AND target on the plant
 var hand_w := [0.0, 0.0]            # per-hand IK weight [l, r]
 # Round 7: crate push pose (hands on the crate via the arm IK + lean)
 var melee_pose: MeleePoseModifier
+var melee_body: MeleeBodyModifier
 var push_hand_pose: SkeletonModifier3D
 var push_w := 0.0                   # 0..1 push pose blend
 var push_hand_t := [Vector3.ZERO, Vector3.ZERO]   # world hand targets on the crate
@@ -283,6 +284,9 @@ func _ready() -> void:
 	pose_mod = BodyPoseModifierScript.new()
 	pose_mod.name = "BodyPoseModifier"
 	skeleton.add_child(pose_mod)
+	melee_body=preload("res://scripts/player/melee_body_modifier.gd").new()
+	melee_body.name="MeleeBody";melee_body.animator=self
+	skeleton.add_child(melee_body)
 	foot_ik = FootIKScript.new()
 	foot_ik.name = "FootIK"
 	foot_ik.space_provider = self
@@ -297,6 +301,7 @@ func _ready() -> void:
 	skeleton.add_child(push_hand_pose) # after both ArmIKs, before pose snapshot
 	melee_pose = MeleePoseScript.new()
 	melee_pose.name = "MeleePose"
+	melee_pose.animator=self
 	skeleton.add_child(melee_pose)
 	clip_library()
 	has_extras = _lib_has_extras

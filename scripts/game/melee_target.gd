@@ -1,5 +1,6 @@
 extends StaticBody3D
 ## Explicit stationary training rig, not claimed as enemy AI.
+const RECOIL_DURATION := 0.22
 var combat: Node3D
 var health := 600
 var max_health := 600
@@ -13,20 +14,30 @@ var plate: MeshInstance3D
 var bar: Label3D
 var arm: Node3D
 var _recovering := false
+var _plate_root: Node3D
+var _contact_recoil := Vector3.ZERO
+var _recoil_elapsed := RECOIL_DURATION
 func _ready() -> void:
 	collision_layer=8;collision_mask=0
 	add_to_group("melee_targets")
-	var cs:=CollisionShape3D.new();var shape:=CapsuleShape3D.new()
-	shape.radius=0.36;shape.height=1.55;cs.shape=shape;cs.position.y=0.95;add_child(cs)
+	# Match contact geometry to visible plate, head and stem.
+	var cs:=CollisionShape3D.new();var shape:=BoxShape3D.new()
+	shape.size=Vector3(0.66,0.73,0.34);cs.shape=shape;cs.position.y=1.15;add_child(cs)
+	var head_cs:=CollisionShape3D.new();var head_shape:=SphereShape3D.new()
+	head_shape.radius=0.16;head_cs.shape=head_shape;head_cs.position.y=1.72;add_child(head_cs)
+	var stem_cs:=CollisionShape3D.new();var stem_shape:=CylinderShape3D.new()
+	stem_shape.radius=0.10;stem_shape.height=1.4;stem_cs.shape=stem_shape;stem_cs.position.y=0.8;add_child(stem_cs)
 	var floor_mesh:=CylinderMesh.new();floor_mesh.top_radius=0.65;floor_mesh.bottom_radius=0.65;floor_mesh.height=0.10
 	_add_mesh(floor_mesh,Vector3(0,0.05,0),Color("222f36"))
 	var stem:=CylinderMesh.new();stem.top_radius=0.085;stem.bottom_radius=0.10;stem.height=1.4
 	_add_mesh(stem,Vector3(0,0.8,0),Color("293f48"))
 	var body:=BoxMesh.new();body.size=Vector3(0.66,0.73,0.30)
+	_plate_root=Node3D.new();_plate_root.name="PlateContactResponse";add_child(_plate_root);_plate_root.position=Vector3(0,1.15,0)
 	plate=_add_mesh(body,Vector3(0,1.15,0),Color("7f9da6"))
+	plate.reparent(_plate_root)
 	for x in [-0.23,0.23]:
 		var strip:=BoxMesh.new();strip.size=Vector3(0.04,0.6,0.02)
-		_add_mesh(strip,Vector3(x,1.15,0.165),Color("25cfe7"))
+		_add_mesh(strip,Vector3(x,1.15,0.165),Color("25cfe7")).reparent(_plate_root)
 	var head:=SphereMesh.new();head.radius=0.16;head.height=0.32
 	_add_mesh(head,Vector3(0,1.72,0),Color("a0b0ad"))
 	arm=Node3D.new();arm.position=Vector3(0,1.2,0);add_child(arm)
@@ -45,10 +56,22 @@ func receive_hit(amount: int, attack_id: int, point: Vector3) -> bool:
 	if health<=0 or last_attack_id==attack_id: return false
 	last_attack_id=attack_id;hit_count+=1;health=maxi(0,health-amount)
 	plate.material_override.albedo_color=Color("e8b36e")
+	# The mounted plate and its strips shudder together. Keep the static body,
+	# all collision shapes, stem and striker arm fixed: this is not knockback.
+	var incoming:Vector3=global_basis.inverse()*(global_position-combat.player.global_position)
+	incoming.y=0.0;incoming=incoming.normalized()
+	var strength:=clampf(float(amount)/185.0,0.55,1.0)
+	var offset:=clampf(to_local(point).x/0.33,-1.0,1.0)
+	_contact_recoil=Vector3(incoming.z*0.065,-incoming.x*0.045,-offset*0.020)*strength
+	_recoil_elapsed=0.0
 	combat.impact(point,Color("7af6ff"))
 	if health<=0:respawn_time=4.0;collision_layer=0;plate.rotation.z=0.35
 	_update_label();return true
 func _physics_process(delta:float) -> void:
+	_recoil_elapsed=minf(RECOIL_DURATION,_recoil_elapsed+delta)
+	var recoil_t:=_recoil_elapsed/RECOIL_DURATION
+	var recoil:=sin(recoil_t*TAU*1.25)*exp(-recoil_t*4.0)*(1.0-smoothstep(0.65,1.0,recoil_t))
+	_plate_root.rotation=_contact_recoil*recoil
 	if health<=0:
 		respawn_time-=delta
 		if respawn_time<=0: reset_target()
@@ -91,4 +114,6 @@ func _update_label() -> void:
 	if striker:bar.text+="\n"+("STRIKE IN %.1f"%maxf(0.0,2.1-clock) if armed else "SAFE / OFF")
 	bar.modulate=Color("ffbc78") if armed and clock>1.4 else Color("e4eee8")
 func reset_target() -> void:
-	health=max_health;last_attack_id=-1;collision_layer=8;clock=0;_recovering=false;arm.rotation.y=1.3;plate.rotation=Vector3.ZERO;_update_label()
+	health=max_health;last_attack_id=-1;collision_layer=8;clock=0;_recovering=false;arm.rotation.y=1.3;plate.rotation=Vector3.ZERO
+	_contact_recoil=Vector3.ZERO;_recoil_elapsed=RECOIL_DURATION;_plate_root.rotation=Vector3.ZERO
+	plate.material_override.albedo_color=Color("7f9da6");_update_label()

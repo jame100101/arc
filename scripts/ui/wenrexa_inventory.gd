@@ -12,7 +12,7 @@ signal weapon_grip_requested
 const DESIGN := Vector2(2560, 1440)
 const CELL := 60
 const WEAPON_GRID := 3
-const WEAPON_NAMES := {"sword":"裂光剑", "axe":"断层斧", "spear":"脉冲长矛", "shield":"棱面盾"}
+const WEAPON_NAMES := {"sword":"裂光剑", "sword_off":"裂光剑 · 左手", "axe":"断层斧", "spear":"脉冲长矛", "shield":"棱面盾"}
 const INK := Color("100f14")
 const PAPER := Color("f4f4f4")
 const MUTED := Color("bebebf")
@@ -83,7 +83,7 @@ class WeaponSlot extends Button:
 		var id := int(data.inventory_item)
 		if id < 0 or id >= host.items.size(): return false
 		var item: Dictionary = host.items[id]
-		return item.has("weapon_id") and not bool(item.get("equipped",false)) and ((str(item.kind) == "shield") == (hand == "off"))
+		return item.has("weapon_id") and not bool(item.get("equipped",false)) and ((str(item.kind) in ["shield","sword_off"]) == (hand == "off"))
 	func _drop_data(_at: Vector2, data: Variant) -> void:
 		host.request_weapon_equip(int(data.inventory_item))
 
@@ -161,7 +161,7 @@ func _ready() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey or not event.pressed or event.echo: return
-	var choices := {KEY_1:"sword",KEY_2:"axe",KEY_3:"spear",KEY_4:"shield"}
+	var choices := {KEY_1:"sword",KEY_2:"axe",KEY_3:"spear",KEY_4:"shield",KEY_5:"sword_off"}
 	if choices.has(event.physical_keycode):
 		var kind: String = choices[event.physical_keycode]
 		var id := weapon_item_index(kind)
@@ -408,7 +408,7 @@ func _build_inventory() -> void:
 	armor_drop.disabled = true
 	weapon_action = button("装备武器",Rect2(2069,1260,393,45),_request_weapon_action,canvas,20)
 	weapon_action.hide()
-	weapon_grip = button("切换单手 / 双手",Rect2(2069,1312,393,34),func(): weapon_grip_requested.emit(),canvas,17)
+	weapon_grip = button("装备 / 收起副手剑",Rect2(2069,1312,393,34),func(): weapon_grip_requested.emit(),canvas,17)
 	weapon_grip.hide()
 	_add_grid("Inventory", Vector2(606,779), Vector2i(10,6))
 	_currency(Rect2(606,1145,602,30), true)
@@ -759,7 +759,7 @@ func set_field_state(state: Dictionary) -> void:
 	var live_stats := "    生命 %d/%d    体力 %d/%d" % [int(stats.get("health",0)),int(stats.get("max_health",0)),ceili(float(stats.get("energy",0))),int(stats.get("max_energy",0))] if not stats.is_empty() else ""
 	var text := "Tab / Esc 返回行动     ·     拖放移动物品     ·     右键快速转移          FIELD 07  实际物资 %d/2    电池 %s%s          9 个实际护甲槽 · 4 类实际武器 · 戒指/属性/货币为示例" % [cargo,battery,live_stats]
 	var has_feedback := not _weapon_feedback.is_empty() and Time.get_ticks_msec() < _weapon_feedback_until
-	if has_feedback: text = _weapon_feedback + "     ·     双击装备 / 右键收起     ·     X 单手 / 双手     ·     Tab / Esc 返回行动"
+	if has_feedback: text = _weapon_feedback + "     ·     双击装备 / 右键收起     ·     X 双剑     ·     Tab / Esc 返回行动"
 	if text != _last_field_text:
 		_last_field_text = text
 		status_line.text = text
@@ -854,7 +854,7 @@ func weapon_index_for_hand(hand: String) -> int:
 func _sync_weapon_items(melee: Dictionary) -> void:
 	# Mirror only the authoritative melee manifest. Equipped items keep their
 	# identity here, but grid=-1 means they occupy no backpack cells.
-	var snapshot := {"items":melee.get("items",[]),"main_hand":melee.get("main_hand",""),"off_hand":melee.get("off_hand",""),"two_handed":melee.get("two_handed",false)}
+	var snapshot := {"items":melee.get("items",[]),"main_hand":melee.get("main_hand",""),"off_hand":melee.get("off_hand",""),"dual_wield":melee.get("dual_wield",false)}
 	var signature := JSON.stringify(snapshot)
 	if signature == _melee_signature: return
 	_melee_signature = signature
@@ -877,7 +877,7 @@ func _sync_weapon_items(melee: Dictionary) -> void:
 
 func _refresh_weapon_slots() -> void:
 	var melee: Dictionary = field_state.get("melee", {})
-	var two_handed := bool(melee.get("two_handed",false))
+	var dual_wield := bool(melee.get("dual_wield",false))
 	var occupied := 0
 	for item in items:
 		if item.has("weapon_id") and int(item.grid) == WEAPON_GRID:
@@ -886,19 +886,17 @@ func _refresh_weapon_slots() -> void:
 		weapon_pack_label.text = "10 × 6 · 占用 %d/60 格 · 双击装备" % occupied
 	for hand in weapon_slots:
 		var kind := str(melee.get("off_hand" if hand == "off" else "main_hand", ""))
-		var assisting: bool = hand == "off" and two_handed
-		if assisting: kind = str(melee.get("main_hand",""))
 		var art: Control = weapon_slot_arts[hand]
 		art.set_meta("weapon_kind", kind)
 		art.visible = not kind.is_empty()
-		art.modulate = Color(0.62,0.78,0.77,0.6) if assisting else Color.WHITE
+		art.modulate = Color.WHITE
 		art.queue_redraw()
 		var state_label: Label = weapon_slot_labels[hand]
-		state_label.text = "协同握持" if assisting else (("双手" if two_handed else "已装备") if not kind.is_empty() else "空")
+		state_label.text = (("左手剑" if hand=="off" else "右手剑") if dual_wield else "已装备") if not kind.is_empty() else "空"
 		state_label.add_theme_color_override("font_color", Color("a3d6d3") if not kind.is_empty() else MUTED)
 		var slot: Button = weapon_slots[hand]
 		slot.add_theme_stylebox_override("normal", style(Color("1c2b2e") if not kind.is_empty() else INK, Color("81a9ac") if not kind.is_empty() else Color("293333"),2))
-		slot.tooltip_text = ("副手用于双手握持。X 切回单手后可装备盾牌。" if assisting else (str(WEAPON_NAMES.get(kind,"主手空槽" if hand == "main" else "副手空槽")) + "\n拖入武器装备；拖到武器背包或右键收起。"))
+		slot.tooltip_text = str(WEAPON_NAMES.get(kind,"主手空槽" if hand == "main" else "副手空槽")) + "\n拖入武器装备；拖到武器背包或右键收起。"
 
 func _refresh_action_visibility() -> void:
 	if not is_instance_valid(weapon_action): return
@@ -919,7 +917,7 @@ func request_weapon_equip(id: int) -> void:
 	if id < 0 or id >= items.size() or not items[id].has("weapon_id"): return
 	select_item(id)
 	if bool(items[id].get("equipped",false)):
-		weapon_stow_requested.emit("off" if str(items[id].kind) == "shield" else "main")
+		weapon_stow_requested.emit("off" if str(items[id].kind) in ["shield","sword_off"] else "main")
 	else:
 		weapon_equip_requested.emit(str(items[id].kind))
 
@@ -927,38 +925,36 @@ func _request_weapon_action() -> void:
 	var id := weapon_item_index(selected_weapon)
 	if id >= 0:
 		request_weapon_equip(id)
-	elif selected_weapon_hand == "off" and bool(field_state.get("melee",{}).get("two_handed",false)):
-		weapon_grip_requested.emit()
 
 func _show_weapon_details() -> void:
 	_refresh_action_visibility()
 	var melee: Dictionary = field_state.get("melee",{})
-	var two_handed := bool(melee.get("two_handed",false))
+	var dual_wield := bool(melee.get("dual_wield",false))
 	var main := str(melee.get("main_hand",""))
-	weapon_grip.disabled = not main in ["sword","axe"]
-	weapon_grip.text = "X · 切换为单手握持" if two_handed else "X · 切换为双手握持"
-	weapon_grip.tooltip_text = "剑、斧可切换握法。双手握持会将盾牌收回武器背包。" if not weapon_grip.disabled else "长矛只支持单手；请先装备剑或斧。"
+	weapon_grip.disabled = main!="sword" or weapon_item_index("sword_off")<0
+	weapon_grip.text = "X · 收起左手剑" if dual_wield else "X · 装备左手剑"
+	weapon_grip.tooltip_text = "双剑各占一只手；盾牌与左手剑互斥。" if not weapon_grip.disabled else "先拾取两把剑，再装备主手剑。"
 	var id := weapon_item_index(selected_weapon)
 	if id < 0:
 		selection_mark.hide()
-		var assisting := selected_weapon_hand == "off" and two_handed
-		weapon_action.disabled = not assisting
-		weapon_action.text = "释放副手 · 切回单手" if assisting else "当前武器槽为空"
-		selected_info.text = "副手 · 协同握持\n\n当前双手握持%s。\n切回单手后可以装备盾牌。\n\n双手剑 / 斧具有独立攻击与格挡动作。" % str(WEAPON_NAMES.get(main,main)) if assisting else "实际武器槽 · 空\n\n双击武器背包中的武器，或拖入对应槽位。\n剑 / 斧 / 矛使用主手，盾牌使用副手。\n\n1 剑 · 2 斧 · 3 矛 · 4 盾\nX 握法 · F 收起"
+		weapon_action.disabled = true
+		weapon_action.text = "当前武器槽为空"
+		selected_info.text = "实际武器槽 · 空\n\n剑 / 斧 / 矛使用主手。\n盾牌或独立的左手剑使用副手。\n\n1 剑 · 2 斧 · 3 矛 · 4 盾 · 5 左剑\nX 双剑 · F 收起"
 		return
 	var item: Dictionary = items[id]
 	selected = id
 	var equipped := bool(item.get("equipped",false))
 	var kind := str(item.kind)
-	var grip := "单手 / 双手" if kind in ["sword","axe"] else ("仅单手" if kind == "spear" else "副手格挡")
+	var grip := "独立左手剑" if kind=="sword_off" else ("副手格挡" if kind=="shield" else "单手武器")
 	weapon_action.disabled = false
 	weapon_action.text = ("收起 %s · STOW" if equipped else "装备 %s · EQUIP") % str(item.name)
-	weapon_action.tooltip_text = "收起至武器背包的连续空格。" if equipped else "主手替换会自动收纳原武器；装备盾牌会恢复单手握法。"
+	weapon_action.tooltip_text = "收起至武器背包的连续空格。" if equipped else "替换武器会收纳原武器；空间不足则保留当前装备。"
 	selection_mark.visible = not equipped and int(item.grid) >= 0
 	if selection_mark.visible:
 		selection_mark.position = grids[int(item.grid)].origin + Vector2(item.cell) * CELL
 		selection_mark.size = Vector2(item.span) * CELL
-	selected_info.text = "%s · %s\n%d × %d · %d 格 · %s\n\n左键攻击 · 右键格挡\n双击 / 右键：装备或收起\n拖放：移动 / 装备 / 收起\n%s" % [str(item.name),"已装备" if equipped else "武器背包",int(item.span.x),int(item.span.y),int(item.span.x)*int(item.span.y),grip,"双手握持会收起盾牌。" if kind in ["sword","axe"] else ("长矛固定单手握持，可搭配盾牌。" if kind == "spear" else "盾牌占用副手，可搭配单手武器。")]
+	var note := "盾牌与左手剑共用副手槽。" if kind=="shield" else ("双剑需分别拾取；左键交替，鼠标中键左剑。" if kind in ["sword","sword_off"] else "保持单手握持，可搭配盾牌。")
+	selected_info.text = "%s · %s\n%d × %d · %d 格 · %s\n\n左键连击 · 中键左剑 · 右键格挡\n双击 / 右键：装备或收起\n拖放：移动 / 装备 / 收起\n%s" % [str(item.name),"已装备" if equipped else "武器背包",int(item.span.x),int(item.span.y),int(item.span.x)*int(item.span.y),grip,note]
 
 func _weapon_icon(kind: String, rect: Rect2, parent: Control = null) -> Control:
 	var art := Control.new()
@@ -980,7 +976,7 @@ func weapon_item_art(item: Dictionary, rect: Rect2, parent: Control = null) -> C
 	var icon := _weapon_icon(str(item.kind),Rect2(Vector2(7,10),art.size-Vector2(14,40)),art)
 	icon.name = "WeaponIcon_" + str(item.kind)
 	var text_rect := Rect2(4,art.size.y-27,art.size.x-8,22)
-	var short_name := {"sword":"长剑", "axe":"战斧", "spear":"长矛", "shield":"盾牌"}
+	var short_name := {"sword":"长剑", "sword_off":"左手剑", "axe":"战斧", "spear":"长矛", "shield":"盾牌"}
 	var title := label(str(short_name.get(item.kind,item.name)),text_rect,15,Color("c9e9e4"),true,art)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.size = text_rect.size
@@ -991,6 +987,7 @@ func _draw_weapon_icon(art: Control, kind: String) -> void:
 	# Original vector silhouettes, never atlas crops. Long hafts and asymmetric
 	# axe / shield profiles remain recognizable even at inventory scale.
 	if kind.is_empty(): return
+	if kind=="sword_off":kind="sword"
 	var source := Rect2(0,0,100,180)
 	if kind == "sword": source = Rect2(25,0,50,180)
 	elif kind == "spear": source = Rect2(35,0,30,180)

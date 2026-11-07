@@ -1,0 +1,142 @@
+{
+  "scope": "当前已执行功能测试入口；不包含所有历史项目测试。只描述范围，不替代几何、画面或最终媒体验收。",
+  "runtime_helper_sha256": "92dedccc927171c4f1feb808ea4d000934346359bd74323b41acb51748cb5d34",
+  "runtime_manifest_sha256": "16e08636a45c470c1b36228fa8b66444f42da841758b01376d5eb5dcdb13cbf9",
+  "approved_test_manifest_sha256": "6302eaf82f26af262eb362710b7b2028dd6fdfc36f7f01189fa1ae7fdbe84ec8",
+  "unique_entry_point_count": 33,
+  "static_dependency_count": 90,
+  "entry_points": [
+    {
+      "path": "tests/test_retained_melee_motion.gd",
+      "sha256": "5f0ed84724fae8c3158e52eec365714160f06e96da22d4be00604d04e8685281"
+    },
+    {
+      "path": "tests/test_retained_melee_combo.gd",
+      "sha256": "5371b8146333a183a6d94e1e20ddb9061939589d7287babeeca5bad6dafd5ece"
+    },
+    {
+      "path": "tests/test_retained_melee_no_audio.gd",
+      "sha256": "cc8e38880a09bfe1894c0bbea877e3168fc0b973c8aa7dfe38c124e2c22e2745"
+    },
+    {
+      "path": "tests/test_retained_melee_impact_clock.gd",
+      "sha256": "7268220c9842a45950af6c9632f38035c5908caaa924f7ae694774da099beaa7"
+    },
+    {
+      "path": "tests/test_melee_body_combo.gd",
+      "sha256": "aa1676d8b67b4d6ccf64871f4ac4b882041616ed6478f51bdcf29fc3a94071e9"
+    },
+    {
+      "path": "tests/test_dual_sword_combat.gd",
+      "sha256": "300258a05a548dd187cc0d666c39f270d66ad1387eaf455d6fc2039b9b78447c"
+    },
+    {
+      "path": "tests/test_dual_sword_inventory.gd",
+      "sha256": "b0c39fff3f2fd56034844b45e0c1a9d85a4c453496d74c55a2a7c8aaea312b53"
+    },
+    {
+      "path": "tests/test_dual_sword_pose.gd",
+      "sha256": "0d0708f05a262c6aca8014fe601a9aa0c33bdfa366a18b2589425b67985aecdc"
+    },
+    {
+      "path": "tests/test_dual_sword_live_sweep.gd",
+      "sha256": "8f38c111533d0df8de5a010098e48327408a6af52aa0dc278b1489020eb8446b"
+    },
+    {
+      "path": "tests/test_melee_dual_body.gd",
+      "sha256": "debdb9a2c0a67624fc836a5d2d181b3f32aab1f92f4b3d4a0bace322f37c6960"
+    },
+    {
+      "path": "tests/test_dual_armed_traversal.gd",
+      "sha256": "440e19186cdf6acdd9c75277a97ef2dcb4ef54951c753e40d49223e283219345"
+    },
+    {
+      "path": "tests/test_armor_system.gd",
+      "sha256": "0d679629944c91599928775e75296707bcae48ec269e766142f31be60e4511ac"
+    },
+    {
+      "path": "tests/test_full_armor_system.gd",
+      "sha256": "ee729edabf27ae02d6c1f4920b4e3f03651a1cdd1f4470198258bcaa2b85cb38"
+    },
+    {
+      "path": "tests/test_armor_inventory_slots.gd",
+      "sha256": "7d42b346ab23010bac959985816f29fb85f30be3b82b396243501a131ec66b8e"
+    },
+    {
+      "path": "tests/test_armor_inventory_text_fit.gd",
+      "sha256": "f5a8cc498dec05cc4b9ecc25a78e59c94c3a63752be5b6fd926b43bd348989fa"
+    },
+    {
+      "path": "tests/test_wenrexa_inventory.gd",
+      "sha256": "41c460af73aff6f33af3ccb227c95c50554cdb042134c5f5b3b0c87d20bcf186"
+    },
+    {
+      "path": "tests/test_field_hud_minimal.gd",
+      "sha256": "6fcb39e6dde174d74b533d0402592165e5f78f9ffdf0facb4df8fa4995d3c8b8"
+    },
+    {
+      "path": "tests/test_field_mission.gd",
+      "sha256": "2f26f80d06ca7172e9536b38bf254d1fb9cbcbb00a787b75d8a0827cc6d52060"
+    },
+    {
+      "path": "tests/run_tests.gd",
+      "sha256": "123dff3e863791e99086e7e6dc03588977e5c6ff069db3c11bdd98562256f672"
+    },
+    {
+      "path": "tests/test_stair_jitter.gd",
+      "sha256": "f8623e52807a3e2866c7fb0ab5ef86d637e3e9504a6f594ff2cdccd228c8a138"
+    },
+    {
+      "path": "tests/test_camera_motion.gd",
+      "sha256": "f8a9a89b0402fc38ec4e784d9b37f7fbe7c4e96d8fada02f007f2fb888b9097f"
+    },
+    {
+      "path": "tests/collision_regressions.gd",
+      "sha256": "3ef50563434c8230bdc26250579dea765bfe1f3e71b8204e34e57eab298685f4"
+    },
+    {
+      "path": "tests/camera_clearance_regressions.gd",
+      "sha256": "72b28f4194dc56f26192786c2c1e02c27d5715813fbd49a66d030f1a825df0fc"
+    },
+    {
+      "path": "tests/test_push_hand_contact.gd",
+      "sha256": "62dcbd67884f89a4cb89f04e7daacef29ab352c15d11a5bae8422868802cfbd1"
+    },
+    {
+      "path": "tests/traverse_jitter_probe.gd",
+      "sha256": "56f51d058d0716301d7295907ad40eac10727447c6bcb4a1d49142d69a80d6da"
+    },
+    {
+      "path": "tests/test_dual_sword_readiness.gd",
+      "sha256": "ce7400a1dcb57d2a45fdbf6e2cc87cffa3151ddd28024f187cd4fe50d39ccf24"
+    },
+    {
+      "path": "tests/test_dual_natural_equipment_state.gd",
+      "sha256": "6c62582db32dcc3a4cb55d552d829cdb42f24ad47ab3d77f7d241b9070beadbd"
+    },
+    {
+      "path": "tests/test_dual_sword_draw_ownership.gd",
+      "sha256": "37b51fccd9ed48e7666bd6e7a6317882c43ec3bd93875b3ae62687a036410e49"
+    },
+    {
+      "path": "tests/test_dual_sword_handoff_transport.gd",
+      "sha256": "2386a8b5981b6be6d3c1dc96e5d2156b38033c2def3fb9fab58b033638919859"
+    },
+    {
+      "path": "tests/test_dual_sword_lane_continuity.gd",
+      "sha256": "668817fb1dac1dd390d940d28ae9cfcfc3b66f28ea0bdc578583ad3af77d0566"
+    },
+    {
+      "path": "tests/test_dual_sword_passive_timer_edge.gd",
+      "sha256": "3bd3d972d52d93413cef1c37cc7c83560f4395148f51199bfe5c46e2363a9673"
+    },
+    {
+      "path": "tests/test_dual_sword_pending_roll_basis.gd",
+      "sha256": "2637374b9aa1f05bcfebc0a952e1b8f35addaa62abfc66a3d0fc496e1f86c03c"
+    },
+    {
+      "path": "tools/export_singlehand_preservation.gd",
+      "sha256": "3521f664a4a4d55a4f64e81ad34f6f7e8d17a956828716b88415341b23a86ee5"
+    }
+  ]
+}

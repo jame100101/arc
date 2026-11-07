@@ -71,7 +71,10 @@ static func _forearm(side: float) -> Node3D:
 	root.name = "ArticulatedForearmCuff"
 	var m := _palette()
 	var rings: Array[PackedVector3Array] = []
-	for data in [[0.568, 0.060, 0.060, -0.080], [0.603, 0.055, 0.054, -0.077], [0.652, 0.045, 0.047, -0.071], [0.688, 0.039, 0.044, -0.065]]:
+	# Leave the wrist flexion envelope free. The distal edge ends 52 mm
+	# before the hand pivot, with its ellipse refitted to that forearm section.
+	# Shortening alone would drive the old narrow wrist rim into forearm skin.
+	for data in [[0.568, 0.062, 0.066, -0.080], [0.603, 0.055, 0.058, -0.077], [0.630, 0.049, 0.053, -0.076], [0.654, 0.044, 0.050, -0.074]]:
 		var ring := PackedVector3Array()
 		# Open underside and a free elbow; this is a fitted bracer, not a tube.
 		for i in 11:
@@ -81,15 +84,16 @@ static func _forearm(side: float) -> Node3D:
 	_surface(root, rings, m[0], false)
 	for ring_index in [0, 3]:
 		_ribbon(root, rings[ring_index], Vector3.RIGHT, 0.010, 0.006, m[1])
-	# Narrow flexible wrist closure stays on the forearm, clear of hand rotation.
+	# Closure remains wholly on the forearm; its inner surface also clears
+	# the actual forearm mesh, rather than just clearing the moving hand.
 	var closure := PackedVector3Array()
 	for i in 17:
 		var angle := TAU * float(i) / 16.0
-		closure.append(Vector3(side * 0.692, 1.447 + cos(angle) * 0.038, -0.065 + sin(angle) * 0.044))
+		closure.append(Vector3(side * 0.654, 1.447 + cos(angle) * 0.045, -0.074 + sin(angle) * 0.051))
 	_ribbon(root, closure, Vector3.RIGHT, 0.016, 0.006, m[2])
-	_box(root, Vector3(side * 0.690, 1.486, -0.065), Vector3(0.018, 0.007, 0.024), m[3])
+	_box(root, Vector3(side * 0.652, 1.497, -0.074), Vector3(0.018, 0.007, 0.024), m[3])
 	# Recessed top ridge and one restrained identifier match the chest carrier.
-	_panel(root, PackedVector2Array([Vector2(side * 0.584, -0.096), Vector2(side * 0.612, -0.098), Vector2(side * 0.660, -0.086), Vector2(side * 0.660, -0.054), Vector2(side * 0.612, -0.049), Vector2(side * 0.584, -0.053)]), Vector3(0, 1.496, 0), Vector3.RIGHT, Vector3.BACK, Vector3.UP, 0.006, 0.004, m[1], m[1])
+	_panel(root, PackedVector2Array([Vector2(side * 0.584, -0.096), Vector2(side * 0.612, -0.098), Vector2(side * 0.639, -0.086), Vector2(side * 0.639, -0.054), Vector2(side * 0.612, -0.049), Vector2(side * 0.584, -0.053)]), Vector3(0, 1.496, 0), Vector3.RIGHT, Vector3.BACK, Vector3.UP, 0.006, 0.004, m[1], m[1])
 	_box(root, Vector3(side * 0.613, 1.506, -0.074), Vector3(0.032, 0.005, 0.008), m[4])
 	return root
 

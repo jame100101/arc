@@ -6,7 +6,20 @@ const Catalog = preload("res://scripts/game/melee_catalog.gd")
 const WeaponVisual = preload("res://scripts/game/melee_visual.gd")
 const Trail = preload("res://scripts/game/melee_trail.gd")
 const Target = preload("res://scripts/game/melee_target.gd")
-const SPAWNS := {"sword":Vector3(-2.0,0,15.2),"axe":Vector3(-5.1,0,15.2),"spear":Vector3(-8.2,0,15.2),"shield":Vector3(-11.3,0,15.2)}
+const SPAWNS := {"sword":Vector3(-2.0,0,15.2),"sword_off":Vector3(-0.2,0,15.2),"axe":Vector3(-5.1,0,15.2),"spear":Vector3(-8.2,0,15.2),"shield":Vector3(-11.3,0,15.2)}
+# Seconds of local contact hold / release. Heavier cuts resist longer, while
+# the spear retains its crisp thrust. These never change the unopposed swing.
+const CONTACT_RESPONSE := {
+	"sword":Vector2(0.050,0.070),
+	"axe":Vector2(0.060,0.085),
+	"spear":Vector2(0.035,0.055)}
+const CONTACT_RELEASE_SPEED := 0.35
+# One input buys one following cut, never an unbounded attack queue. The
+# lifetime follows the same local clock as the swing, so contact cannot eat
+# a valid press while the visible attack is held.
+const ATTACK_BUFFER_SECONDS := 1.0
+const COMBO_RECOVERY_LINK := 0.18
+const COMBO_STROKES := 2
 var mission: Node3D
 var player: PlayerController
 var vitals: FieldVitals
@@ -15,11 +28,28 @@ var targets: Array[Dictionary] = []
 var items: Array[Dictionary] = []
 var main_hand := ""
 var off_hand := ""
-var two_handed := false
+# Retained for old integrations only. Shared-grip mode no longer exists.
+var two_handed: bool:
+	get: return false
+	set(_value): pass
+var dual_wield: bool:
+	get: return main_hand=="sword" and off_hand=="sword_off"
+var attack_hand := "r"
+var combo_from_index := 0
+var _buffered_hand := ""
 var phase := "idle"
 var progress := 0.0
 var phase_time := 0.0
 var attack_id := 0
+var combo_index := 0
+var combo_chained := false
+var combo_from_progress := 0.0
+var _attack_buffer_remaining := 0.0
+# One deliberate press may wait for real dual-hilt acquisition. It is not a
+# combo and owns neither an attack ID nor stamina until the arms are ready.
+var _draw_attack_pending := false
+var _draw_attack_hand := ""
+var _combo_interrupted := false
 var hit_count := 0
 var blocked_count := 0
 var guard_break_count := 0
@@ -34,20 +64,31 @@ var _sweep_valid := false
 var _guard_time := 0.0
 var _release_latch := false
 var _attack_held := false
+var _off_attack_held := false
+var _off_attack_press_pending := false
+var _attack_press_pending := false
 var trail: MeshInstance3D
 var training_targets: Array[StaticBody3D] = []
 var obstructed := false
+var _hitstop_remaining := 0.0
+var _contact_release_duration := 0.0
+var _contact_release_elapsed := 0.0
+var contact_feedback_count := 0
+var last_contact := Vector3.ZERO
 
 func _ready() -> void:
 	mission=get_parent();player=mission.player;vitals=mission.get_node("FieldVitals")
 	player.collision_mask |= 8
 	pose=player.get_node("Model").melee_pose
-	for action in [["weapon_sword",KEY_1],["weapon_axe",KEY_2],["weapon_spear",KEY_3],["weapon_shield",KEY_4],["weapon_grip",KEY_X],["weapon_stow",KEY_F],["training_toggle",KEY_T]]:
+	for action in [["weapon_sword",KEY_1],["weapon_axe",KEY_2],["weapon_spear",KEY_3],["weapon_shield",KEY_4],["weapon_sword_off",KEY_5],["weapon_grip",KEY_X],["weapon_stow",KEY_F],["training_toggle",KEY_T]]:
 		mission._ensure_action(action[0],action[1])
 	if not InputMap.has_action("melee_attack"):
 		InputMap.add_action("melee_attack")
 		var mouse:=InputEventMouseButton.new();mouse.button_index=MOUSE_BUTTON_LEFT;InputMap.action_add_event("melee_attack",mouse)
 		var pad:=InputEventJoypadMotion.new();pad.axis=JOY_AXIS_TRIGGER_RIGHT;pad.axis_value=1;InputMap.action_add_event("melee_attack",pad)
+	if not InputMap.has_action("melee_attack_left"):
+		InputMap.add_action("melee_attack_left")
+		var mouse:=InputEventMouseButton.new();mouse.button_index=MOUSE_BUTTON_MIDDLE;InputMap.action_add_event("melee_attack_left",mouse)
 	# Local worklights make material/hand contacts legible in the shadowed bay.
 	for x in [-7.0,5.0]:
 		var light:=OmniLight3D.new();light.name="ArmoryWorklight";light.position=Vector3(x,3.8,12.0)
@@ -65,7 +106,7 @@ func _ready() -> void:
 
 func _create_pickup(kind:String,pos:Vector3) -> void:
 	var body:=Node3D.new();body.name="weapon_"+kind;add_child(body);body.position=pos
-	var visual:Node3D=WeaponVisual.build_pickup(kind);body.add_child(visual)
+	var visual:Node3D=WeaponVisual.build_pickup("sword" if kind=="sword_off" else kind);body.add_child(visual)
 	var tag:=Label3D.new();tag.text=Catalog.DATA[kind].name+"\nE · "+str(Catalog.DATA[kind].span.x)+"×"+str(Catalog.DATA[kind].span.y)
 	tag.font=load("res://assets/ui/NotoSansSC.otf") if ResourceLoader.exists("res://assets/ui/NotoSansSC.otf") else null
 	tag.position=Vector3(0,1.0,0);tag.font_size=34;tag.pixel_size=0.005;tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED;body.add_child(tag)
@@ -73,6 +114,14 @@ func _create_pickup(kind:String,pos:Vector3) -> void:
 
 func _unhandled_input(event:InputEvent) -> void:
 	if event.is_echo() or not _can_act():return
+	# A press and release can both arrive between physics ticks. Preserve one
+	# physical press without treating that same held state as another press.
+	if event.is_action_pressed("melee_attack"):
+		if not _release_latch:_attack_press_pending=true
+		return
+	if event.is_action_pressed("melee_attack_left"):
+		if not _release_latch:_off_attack_press_pending=true
+		return
 	for kind in Catalog.KINDS:
 		if event.is_action_pressed("weapon_"+kind):equip_weapon(kind);return
 	if event.is_action_pressed("weapon_grip"):toggle_grip()
@@ -86,22 +135,47 @@ func _on_menu_changed(_open:bool) -> void:
 	cancel_combat()
 	_release_latch=true
 	_attack_held=Input.is_action_pressed("melee_attack")
+	_off_attack_held=Input.is_action_pressed("melee_attack_left")
 
 func _can_act() -> bool:
 	return player.input_enabled and vitals.health>0 and not mission.completed and player.state==PlayerController.State.GROUND and player.is_on_floor() and not player.is_pushing and not Input.is_action_pressed("interact")
 
+func _dual_combat_ready() -> bool:
+	if not dual_wield:return true
+	if not is_instance_valid(pose):return false
+	# Endpoint-only collision probes retain their isolated authority contract.
+	# The real modifier always supplies this accessor and fails closed after
+	# equipment reset, before the first rendered acquisition pose.
+	return not pose.has_method("is_dual_combat_ready") or pose.is_dual_combat_ready()
+
+func _clear_draw_attack() -> void:
+	_draw_attack_pending=false;_draw_attack_hand=""
+
 func _physics_process(delta:float) -> void:
 	var attack_down:=Input.is_action_pressed("melee_attack")
-	var attack_edge:=attack_down and not _attack_held
+	var attack_edge:=(attack_down and not _attack_held) or _attack_press_pending
+	var off_attack_down:=Input.is_action_pressed("melee_attack_left")
+	var off_attack_edge:=(off_attack_down and not _off_attack_held) or _off_attack_press_pending
+	_off_attack_held=off_attack_down
+	_off_attack_press_pending=false
+	_attack_press_pending=false
 	_attack_held=attack_down
 	if _release_latch:
-		if not attack_down and not Input.is_action_pressed("aim"):_release_latch=false
-		else:attack_edge=false
+		if not attack_down and not off_attack_down and not Input.is_action_pressed("aim"):_release_latch=false
+		else:attack_edge=false;off_attack_edge=false
 	if not _can_act():
 		cancel_combat();_update_pose();return
 	_update_clearance()
-	if phase=="idle" and attack_edge and not _release_latch:request_attack()
-	var wants_guard:=Input.is_action_pressed("aim") and not _release_latch and (main_hand!="" or off_hand!="")
+	if obstructed:_clear_draw_attack()
+	# Simultaneous presses resolve to one deliberate left stroke, never two
+	# stamina charges or an invisible second hitbox in the same frame.
+	if off_attack_edge and not _release_latch:request_attack("l")
+	elif attack_edge and not _release_latch:request_attack()
+	if _draw_attack_pending and _dual_combat_ready():
+		var requested_hand:=_draw_attack_hand
+		_clear_draw_attack()
+		if dual_wield and phase=="idle":_start_attack(1 if requested_hand=="l" else 0)
+	var wants_guard:=Input.is_action_pressed("aim") and not _release_latch and (main_hand!="" or off_hand!="") and _dual_combat_ready()
 	if phase in ["idle","block"]:
 		if wants_guard and vitals.energy>0:
 			if phase!="block":phase="block";phase_time=0.0;_guard_time=0.0
@@ -110,22 +184,33 @@ func _physics_process(delta:float) -> void:
 		else:
 			phase="idle";phase_time=0.0
 	else:
-		phase_time+=delta
+		# Body, arms and weapon all consume this one contact-aware phase clock.
+		# Player movement, physics and camera continue at their normal rate.
+		var animation_delta:=_contact_animation_delta(delta)
+		_attack_buffer_remaining=maxf(0.0,_attack_buffer_remaining-animation_delta)
+		phase_time+=animation_delta
 		var duration:=_phase_duration()
 		progress=clampf(phase_time/duration,0,1)
-		if phase_time>=duration:
+		var linked:=false
+		if phase=="recovery" and progress>=COMBO_RECOVERY_LINK and _attack_buffer_remaining>0.0:
+			# Recheck stamina/authority at consumption, not just at the press.
+			# Failure consumes the request and finishes this cut normally.
+			_attack_buffer_remaining=0.0
+			if _supports_combo():linked=_start_attack(_next_combo(_buffered_hand),true,progress)
+		if not linked and phase_time>=duration:
 			phase_time=0;progress=0
 			match phase:
 				"windup":phase="attack";_sweep_valid=false
 				"attack":phase="recovery";_sweep_valid=false
-				_:phase="idle"
+				_:
+					phase="idle";_clear_combo()
 	_update_pose()
 	player.melee_busy=phase in ["windup","attack","recovery","block","stagger"]
 	player.melee_speed_limit=1.25 if phase=="block" else (1.7 if player.melee_busy else 99.0)
 	if phase=="attack" and is_instance_valid(pose):
 		# Pose modifier updates once per rendered animation frame. Sweeps include
 		# previous pose and interpolate intermediate blade segments, never deal DPS.
-		_sweep(pose.get_weapon_base_world(),pose.get_weapon_tip_world())
+		_sweep(pose.get_weapon_base_world(attack_hand),pose.get_weapon_tip_world(attack_hand))
 	else:_sweep_valid=false
 
 func _phase_duration() -> float:
@@ -135,35 +220,93 @@ func _phase_duration() -> float:
 func _update_pose() -> void:
 	if not is_instance_valid(pose):return
 	var enabled:=vitals.health>0 and player.state==PlayerController.State.GROUND and not player.is_pushing
-	pose.set_combat_state(main_hand,two_handed,off_hand=="shield",phase,progress,enabled)
+	pose.set_combat_state(main_hand,false,off_hand=="shield",phase,progress,enabled,vitals.health>0,combo_index,combo_chained,combo_from_progress,dual_wield,attack_hand,combo_from_index)
 
 func _update_clearance() -> void:
-	if main_hand=="" or not is_instance_valid(pose):obstructed=false;return
+	if main_hand=="" or not is_instance_valid(pose):
+		obstructed=false
+		if is_instance_valid(pose):pose.blocked_pose=false
+		return
 	if phase not in ["idle","block"]:return
-	var segment:PackedVector3Array=pose.get_clearance_segment_world()
-	if segment.size()<2 or segment[0]==Vector3.ZERO:return
-	obstructed=not can_world_hit(player.global_position+Vector3.UP*1.3,segment[0]) or not can_world_hit(segment[0],segment[1])
+	var segments:Array=[]
+	if pose.has_method("get_clearance_segments_world"):
+		segments=pose.get_clearance_segments_world()
+	else:segments=[pose.get_clearance_segment_world()]
+	obstructed=false
+	for segment in segments:
+		if segment.size()<2 or segment[0]==Vector3.ZERO:continue
+		if not can_world_hit(player.global_position+Vector3.UP*1.3,segment[0]) or not can_world_hit(segment[0],segment[1]):
+			obstructed=true;break
 	pose.blocked_pose=obstructed
 
-func request_attack() -> bool:
-	if not _can_act() or main_hand=="" or phase!="idle" or _release_latch:return false
+func _supports_combo() -> bool:
+	return main_hand in ["sword","axe"]
+
+func _next_combo(requested_hand:="") -> int:
+	if not dual_wield:return (combo_index+1)%COMBO_STROKES
+	var next:=(combo_index+1)%4
+	# Explicit left/right input still alternates A/B for repeated same-hand
+	# requests. Empty input follows the authored R/L/R/L sequence.
+	if requested_hand=="l" and next%2==0:next=(next+1)%4
+	elif requested_hand=="r" and next%2==1:next=(next+1)%4
+	return next
+
+func request_attack(requested_hand:="") -> bool:
+	if requested_hand not in ["","r","l"]:return false
+	if requested_hand=="l" and not dual_wield:return false
+	if not _can_act() or main_hand=="" or _release_latch or _draw_attack_pending:return false
+	if phase=="idle" and not _dual_combat_ready():
+		if obstructed:feedback.emit("武器前方受阻 · 后退再攻击");return false
+		if vitals.energy<float(Catalog.DATA[main_hand].cost):
+			feedback.emit("体力不足 · 无法攻击");return false
+		_draw_attack_pending=true;_draw_attack_hand=requested_hand
+		return true
+	if phase!="idle":
+		if not _supports_combo() or _combo_interrupted or phase not in ["windup","attack","recovery"] or _attack_buffer_remaining>0.0:return false
+		if vitals.energy<float(Catalog.DATA[main_hand].cost):
+			feedback.emit("体力不足 · 无法衔接攻击");return false
+		_attack_buffer_remaining=ATTACK_BUFFER_SECONDS;_buffered_hand=requested_hand
+		return true
+	return _start_attack(1 if requested_hand=="l" else 0)
+
+func _start_attack(next_combo:=0,chained:=false,from_progress:=0.0) -> bool:
+	if not _can_act() or main_hand=="" or _release_latch or not _dual_combat_ready():return false
+	# The blade selected for a stroke must still be a separately owned item.
+	if dual_wield and (_find("sword")<0 or _find("sword_off")<0):return false
 	if obstructed:feedback.emit("武器前方受阻 · 后退再攻击");return false
 	var data:Dictionary=Catalog.DATA[main_hand]
-	var cost:=float(data.two_cost if two_handed else data.cost)
+	var cost:=float(data.cost)
 	if vitals.energy<cost:feedback.emit("体力不足 · 无法攻击");return false
 	vitals._spend(cost)
-	_attack_spec={"windup":data.two_windup if two_handed else data.windup,"attack":data.two_active if two_handed else data.active,"recovery":data.two_recovery if two_handed else data.recovery,"damage":data.two_damage if two_handed else data.damage}
+	_attack_spec={"windup":data.windup,"attack":data.active,"recovery":data.recovery,"damage":data.damage}
+	combo_from_index=combo_index
+	combo_index=next_combo%(4 if dual_wield else COMBO_STROKES)
+	attack_hand="l" if dual_wield and combo_index%2==1 else "r"
+	combo_chained=chained;combo_from_progress=from_progress;_combo_interrupted=false
+	_attack_buffer_remaining=0.0;_buffered_hand="";_clear_draw_attack()
 	attack_id+=1;_already_hit.clear();phase="windup";phase_time=0;progress=0;_sweep_valid=false
+	_hitstop_remaining=0.0;_contact_release_duration=0.0;_contact_release_elapsed=0.0
+	if is_instance_valid(trail):
+		trail.clear()
+		trail.color=Color(0.50,0.83,1.0,0.7) if attack_hand=="l" else Color(0.20,0.86,1.0,0.7)
 	mission.cancel_interaction()
-	_event("attack_started",{"weapon":main_hand,"two_handed":two_handed,"attack_id":attack_id,"cost":cost})
+	_event("attack_started",{"weapon":"sword_off" if attack_hand=="l" else main_hand,"two_handed":false,"dual_wield":dual_wield,"attack_hand":attack_hand,"attack_id":attack_id,"cost":cost,"combo_index":combo_index,"combo_from_index":combo_from_index,"chained":combo_chained})
 	return true
 
+func _clear_combo() -> void:
+	_attack_buffer_remaining=0.0;_buffered_hand="";combo_index=0;combo_from_index=0;attack_hand="r";combo_chained=false;combo_from_progress=0.0;_combo_interrupted=false
+
 func cancel_combat() -> void:
-	phase="idle";phase_time=0;progress=0;_sweep_valid=false
+	_attack_press_pending=false;_off_attack_press_pending=false
+	_clear_draw_attack()
+	_clear_combo()
+	phase="idle";phase_time=0;progress=0;_sweep_valid=false;_hitstop_remaining=0.0
+	_contact_release_duration=0.0;_contact_release_elapsed=0.0
 	player.melee_busy=false;player.melee_speed_limit=99.0
 	if is_instance_valid(trail):trail.clear()
 
 func _sweep(base:Vector3,tip:Vector3) -> void:
+	if not _dual_combat_ready():_sweep_valid=false;return
 	if not base.is_finite() or not tip.is_finite():return
 	if not _sweep_valid:_last_base=base;_last_tip=tip;_sweep_valid=true
 	var subdivisions:=clampi(ceili(maxf(tip.distance_to(_last_tip),base.distance_to(_last_base))/0.07),1,24)
@@ -178,11 +321,12 @@ func _sweep(base:Vector3,tip:Vector3) -> void:
 				if not _already_hit.has(id) and can_world_hit(player.global_position+Vector3.UP*1.3,hit.position):
 					if collider.receive_hit(int(_attack_spec.damage),attack_id,hit.position):
 						_already_hit.append(id);hit_count+=1
-						_event("hit",{"target":str(collider.name),"damage":_attack_spec.damage,"attack_id":attack_id})
+						_contact_feedback(hit.position)
+						_event("hit",{"target":str(collider.name),"damage":_attack_spec.damage,"attack_id":attack_id,"attack_hand":attack_hand,"weapon":"sword_off" if attack_hand=="l" else main_hand})
 						feedback.emit("%s 命中 · -%d"%[Catalog.DATA[main_hand].name,_attack_spec.damage])
 			else:
-				impact(hit.position,Color("ffb56a"));phase="recovery";phase_time=0;progress=0
-				_event("world_contact",{"attack_id":attack_id});break
+				impact(hit.position,Color("ffb56a"));phase="recovery";phase_time=0;progress=0;_attack_buffer_remaining=0.0;_combo_interrupted=true
+				_event("world_contact",{"attack_id":attack_id,"attack_hand":attack_hand});break
 		# Along the tip path catches thin targets between physics samples.
 		if i>0 and phase=="attack":
 			var previous_tip:=_last_tip.lerp(tip,float(i-1)/float(subdivisions))
@@ -191,9 +335,35 @@ func _sweep(base:Vector3,tip:Vector3) -> void:
 				var id:int=tip_hit.collider.get_instance_id()
 				if not _already_hit.has(id) and can_world_hit(player.global_position+Vector3.UP*1.3,tip_hit.position):
 					if tip_hit.collider.receive_hit(int(_attack_spec.damage),attack_id,tip_hit.position):
-						_already_hit.append(id);hit_count+=1;_event("hit",{"target":str(tip_hit.collider.name),"damage":_attack_spec.damage,"attack_id":attack_id})
+						_already_hit.append(id);hit_count+=1;_contact_feedback(tip_hit.position);_event("hit",{"target":str(tip_hit.collider.name),"damage":_attack_spec.damage,"attack_id":attack_id,"attack_hand":attack_hand,"weapon":"sword_off" if attack_hand=="l" else main_hand})
 	trail.add_sample(tip,base)
 	_last_base=base;_last_tip=tip
+
+func _contact_feedback(point:Vector3) -> void:
+	# Visual-only feedback after an accepted sweep. No sound per user request.
+	var response:Vector2=CONTACT_RESPONSE.get(main_hand,CONTACT_RESPONSE.sword)
+	_hitstop_remaining=maxf(_hitstop_remaining,response.x)
+	_contact_release_duration=response.y;_contact_release_elapsed=0.0
+	contact_feedback_count+=1;last_contact=point
+
+func _contact_animation_delta(delta:float) -> float:
+	var available:=maxf(0.0,delta)
+	var held:=minf(available,_hitstop_remaining)
+	_hitstop_remaining=maxf(0.0,_hitstop_remaining-held)
+	available-=held
+	if available<=0.0 or _contact_release_duration<=0.0:return available
+	# Integrate a smooth speed ramp exactly rather than multiplying by the
+	# end-of-frame speed. Contact duration is identical at 30/60/120 Hz.
+	var release_step:=minf(available,_contact_release_duration-_contact_release_elapsed)
+	var a:=clampf(_contact_release_elapsed/_contact_release_duration,0.0,1.0)
+	var b:=clampf((_contact_release_elapsed+release_step)/_contact_release_duration,0.0,1.0)
+	var integral_a:=a*a*a-0.5*a*a*a*a
+	var integral_b:=b*b*b-0.5*b*b*b*b
+	var released:=CONTACT_RELEASE_SPEED*release_step+(1.0-CONTACT_RELEASE_SPEED)*_contact_release_duration*(integral_b-integral_a)
+	_contact_release_elapsed+=release_step
+	if _contact_release_elapsed>=_contact_release_duration-0.000001:
+		_contact_release_duration=0.0;_contact_release_elapsed=0.0
+	return available-release_step+released
 
 func _ray(from:Vector3,to:Vector3,mask:int) -> Dictionary:
 	if from.distance_squared_to(to)<0.000001:return {}
@@ -207,22 +377,22 @@ func receive_attack(amount:int,source:Vector3,guard_force:=40.0) -> Dictionary:
 	if amount<=0 or vitals.health<=0 or not player.input_enabled:return {"damage":0,"absorbed":0,"blocked":false}
 	var toward:=source-player.global_position;toward.y=0
 	var frontal:=toward.length()>0.01 and player.get_facing_forward().dot(toward.normalized())>=cos(deg_to_rad(65.0))
-	var guarded:=phase=="block" and frontal and (main_hand!="" or off_hand=="shield")
+	var guarded:=phase=="block" and frontal and (main_hand!="" or off_hand=="shield") and _dual_combat_ready() and (not dual_wield or _can_act())
 	var absorbed:=0
 	if guarded:
-		var resistance:=0.65 if off_hand=="shield" else (0.8 if two_handed else 1.0)
+		var resistance:=0.65 if off_hand=="shield" else 1.0
 		var cost:=guard_force*resistance
 		if vitals.energy<cost:
 			vitals._spend(cost);guard_break_count+=1;phase="stagger";phase_time=0;progress=0
 			feedback.emit("防御崩解 · 体力耗尽");_event("guard_break",{})
 		else:
 			vitals._spend(cost)
-			var ratio:=1.0 if off_hand=="shield" else (0.82 if two_handed else 0.60)
-			if main_hand=="axe" and off_hand=="":ratio=0.72 if two_handed else 0.45
+			var ratio:=1.0 if off_hand=="shield" else 0.60
+			if main_hand=="axe" and off_hand=="":ratio=0.45
 			if main_hand=="spear" and off_hand=="":ratio=0.55
 			absorbed=mini(amount,roundi(amount*ratio));blocked_count+=1
 			impact(player.global_position+Vector3.UP*1.3+player.get_facing_forward()*0.55,Color("8efbff"))
-			feedback.emit("格挡 · 吸收 %d / %d"%[absorbed,amount]);_event("blocked",{"absorbed":absorbed,"incoming":amount,"shield":off_hand=="shield","two_handed":two_handed})
+			feedback.emit("格挡 · 吸收 %d / %d"%[absorbed,amount]);_event("blocked",{"absorbed":absorbed,"incoming":amount,"shield":off_hand=="shield","two_handed":false,"dual_wield":dual_wield})
 	var damage:=vitals.apply_combat_damage(amount-absorbed)
 	last_damage=damage;last_absorbed=absorbed
 	if not guarded:feedback.emit("训练命中 · -%d"%damage)
@@ -273,51 +443,86 @@ func pickup_from(item:Dictionary) -> bool:
 	items.append({"id":kind,"kind":kind,"name":data.name,"span":data.span,"grid":Catalog.GRID,"cell":_free_cell(data.span),"equipped":false})
 	item.taken=true;item.visual.visible=false
 	if kind=="shield":equip_weapon(kind)
-	elif main_hand=="":equip_weapon(kind)
+	elif kind!="sword_off" and main_hand=="":equip_weapon(kind)
 	feedback.emit("%s 已拾取 · 背包 %d×%d"%[data.name,data.span.x,data.span.y]);return true
+# Equipment changes plan against an isolated manifest. No partial stow,
+# duplicate equipped item or intermediate pose leaks when the bag is full.
+func _stow_record(kind:String) -> bool:
+	if kind=="":return true
+	var index:=_find(kind)
+	if index<0:return false
+	var cell:=_free_cell(items[index].span,kind)
+	if cell.x<0:return false
+	items[index].equipped=false;items[index].grid=Catalog.GRID;items[index].cell=cell
+	return true
+
+func _equipment_changed() -> void:
+	cancel_combat();obstructed=false
+	if is_instance_valid(pose):pose.blocked_pose=false
+	_update_pose()
+
 func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 	var index:=_find(id)
 	if index<0 or phase not in ["idle","block"] or not can_place(id,grid,cell):return false
-	if items[index].equipped:
-		if main_hand==id: main_hand="";two_handed=false
-		if off_hand==id: off_hand=""
-		items[index].equipped=false
-	items[index].grid=grid;items[index].cell=cell
-	cancel_combat();_update_pose();return true
+	var before:=items.duplicate(true)
+	# Reserve the requested cells before finding room for a dependent offhand.
+	items[index].equipped=false;items[index].grid=grid;items[index].cell=cell
+	if main_hand==id and off_hand=="sword_off":
+		if not _stow_record(off_hand):items=before;feedback.emit("武器背包空间不足");return false
+		off_hand=""
+	if main_hand==id:main_hand=""
+	if off_hand==id:off_hand=""
+	_equipment_changed();return true
+
 func equip_weapon(kind:String) -> bool:
 	if not Catalog.DATA.has(kind) or _find(kind)<0 or phase not in ["idle","block"] or vitals.health<=0:return false
-	if kind=="shield":
-		if off_hand=="shield":return stow_weapon("off")
-		two_handed=false;off_hand="shield";items[_find(kind)].equipped=true;items[_find(kind)].grid=-1
+	if kind=="sword_off" and main_hand!="sword":
+		feedback.emit("副手剑需搭配主手剑 · 先按 1 装备主手剑");return false
+	var to_off:=kind in ["shield","sword_off"]
+	if to_off and off_hand==kind:return stow_weapon("off")
+	if not to_off and main_hand==kind:return true
+	var before:=items.duplicate(true)
+	# Incoming item frees its actual footprint before outgoing items are packed.
+	items[_find(kind)].equipped=true;items[_find(kind)].grid=-1
+	var outgoing:Array[String]=[]
+	if to_off:outgoing.append(off_hand)
 	else:
-		if kind==main_hand:return true
-		# Transaction: new item frees its cells before old main weapon is stowed.
-		var before:=items.duplicate(true);var old:=main_hand
-		items[_find(kind)].equipped=true;items[_find(kind)].grid=-1
-		if main_hand!="" and not stow_weapon("main"):
-			items=before;main_hand=old;return false
-		main_hand=kind;two_handed=false
-	cancel_combat();_update_pose();feedback.emit(Catalog.DATA[kind].name+" · 已装备")
+		outgoing.append(main_hand)
+		if off_hand=="sword_off":outgoing.append(off_hand)
+	for old in outgoing:
+		if not _stow_record(old):
+			items=before;feedback.emit("武器背包空间不足");return false
+	if to_off:off_hand=kind
+	else:
+		main_hand=kind
+		if off_hand=="sword_off":off_hand=""
+	_equipment_changed();feedback.emit(Catalog.DATA[kind].name+" · 已装备")
 	return true
+
 func stow_weapon(hand:="main") -> bool:
-	if phase not in ["idle","block"]:return false
+	if hand not in ["main","off"] or phase not in ["idle","block"]:return false
 	var kind:=off_hand if hand=="off" else main_hand
 	if kind=="":return true
-	var index:=_find(kind);var cell:=_free_cell(items[index].span,kind)
-	if cell.x<0:feedback.emit("武器背包空间不足");return false
-	items[index].equipped=false;items[index].grid=Catalog.GRID;items[index].cell=cell
+	var before:=items.duplicate(true)
+	if not _stow_record(kind) or (hand=="main" and off_hand=="sword_off" and not _stow_record(off_hand)):
+		items=before;feedback.emit("武器背包空间不足");return false
 	if hand=="off":off_hand=""
-	else:main_hand="";two_handed=false
-	cancel_combat();_update_pose();return true
+	else:
+		main_hand=""
+		if off_hand=="sword_off":off_hand=""
+	_equipment_changed();return true
+
 func toggle_grip() -> bool:
-	if main_hand not in ["sword","axe"] or phase not in ["idle","block"]:
-		if main_hand=="spear":feedback.emit("长矛限定单手握持")
-		return false
-	if not two_handed and off_hand=="shield" and not stow_weapon("off"):return false
-	two_handed=not two_handed;cancel_combat();_update_pose()
-	feedback.emit(Catalog.DATA[main_hand].name+(" · 双手握持" if two_handed else " · 单手握持"));return true
+	# Legacy action name retained for UI signals/X bindings. It now toggles a
+	# real second sword, never changes the grip or stats of a single weapon.
+	if phase not in ["idle","block"] or vitals.health<=0:return false
+	if dual_wield:return stow_weapon("off")
+	if main_hand!="sword":feedback.emit("双剑需要先装备主手剑");return false
+	if _find("sword_off")<0:feedback.emit("尚未拾取副手剑 · 武器区另有一把剑");return false
+	return equip_weapon("sword_off")
+
 func get_state() -> Dictionary:
-	return {"items":items.duplicate(true),"main_hand":main_hand,"off_hand":off_hand,"two_handed":two_handed,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 攻击 · RMB 格挡 · X 单/双手 · 1/2/3 选武器 · 4 盾 · F 收起 · T 格挡训练"}
+	return {"items":items.duplicate(true),"main_hand":main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · MMB 左剑 · RMB 格挡 · X 双剑 · 1/2/3 主手 · 4 盾 · 5 副手剑 · F 收起 · T 训练"}
 func reset_for_run() -> void:
 	items.clear();main_hand="";off_hand="";two_handed=false;obstructed=false;pose.blocked_pose=false;attack_id=0;hit_count=0;blocked_count=0;guard_break_count=0
 	_release_latch=true;cancel_combat();_update_pose()

@@ -1,6 +1,27 @@
-> 新增冷兵器系统：剑/斧单与双手、单手矛、盾牌；实际握持/攻击/格挡、背包占格、体力与训练靶。E 拾取，1/2/3 选武器，4 盾，左键攻击，右键格挡，X 换握，F 收起，T 开关格挡训练器。见 [MELEE_SYSTEM_REPORT.md](MELEE_SYSTEM_REPORT.md)。下方先前阶段说明保留作为历史记录。
+# ARC 当前双剑版本
 
-> 九部位护甲已完整接入原护甲栏：头盔、左右肩甲/护手、胸甲、腰带、护腿、战靴。地面按住 E 拾取，Tab 选槽，G 或按钮卸下选中件；全套 750 耐久，当前仅接现有跌落伤害。详见 [ARMOR_SYSTEM_REPORT.md](ARMOR_SYSTEM_REPORT.md)。本轮未推送或发布。
+当前版本为一手一把独立剑，保留原单手武器、盾牌、控制器位移、坐姿滑铲和完整翻滚；不添加音效。Godot **4.6.3 stable**，运行验证使用 **UAL_EXTRAS=0**。打开本目录的 project.godot，按 F5 进入场景。
+
+- 操作、改动与保留问题：[双剑交付说明](DUAL_SWORDS_REPORT.md)。
+- 精确验证范围、显示过渡约定和残留：[技术说明](DUAL_SWORDS_TECHNICAL_NOTES.md)。
+- [功能验证](verification/FUNCTIONAL_VERIFICATION.md)、[源码冷导入范围](verification/COLD_SOURCE_VERIFICATION.md)、[运行源码清单](verification/RUNTIME_MANIFEST.json)。
+- 几何复查：[QA说明](tools/dual_sword_final_qa_README.md)；录像复现：[独立展示采集工具](tools/record_dual_sword_inputs_capture.md)。
+
+E 拾取；1 装备主手剑；已有主手剑时 X／5 装备或收起副手剑；左键连续点击按右 A→左 A→右 B→左 B 连招，中键请求左剑攻击，右键格挡。2／3 选斧／矛，4 操作盾，F 收起，Tab 背包。具体限制以交付说明为准。
+
+新剑只在准备好的真实手掌中显示，攀爬／支撑期间允许暂时收起显示。这是明确的装备显示约定，不是连续实体入鞘。当前采样中武器／腕甲检查通过，但仍有滑铲袖窿边缘、攀爬下颌／上颈、原动作接触及部分极端腕姿残留；不承诺全状态零穿插或所有动作自然。
+
+历史 test_melee_system.gd 含已取消共握和四物品假设，test_dual_sword_guard_continuity.gd 是旧观察导出器。它们保留为历史源码，不算当前通过项，也不声称当前测试逐条替代所有旧断言。下面保留此前功能迭代资料；与当前握法有关的行为以本轮交付说明为准。
+
+---
+
+> 当前武器版本已改为双剑（一手一把），旧的双手共握模式已移除。操作、验证和限制请先看 [DUAL_SWORDS_REPORT.md](DUAL_SWORDS_REPORT.md)。历史报告中的旧握法说明不适用于当前版本。
+
+早期近战素材与验证记录（历史版本）：见 [MELEE_MOTION_REPORT.md](MELEE_MOTION_REPORT.md)。当前双剑行为以 DUAL_SWORDS_REPORT.md 为准。
+
+> 历史系统加入记录（其中双手共握入口现已移除）：剑/斧单与双手、单手矛、盾牌；实际握持/攻击/格挡、背包占格、体力与训练靶。E 拾取，1/2/3 选武器，4 盾，左键攻击，右键格挡，X 换握，F 收起，T 开关格挡训练器。见 [MELEE_SYSTEM_REPORT.md](MELEE_SYSTEM_REPORT.md)。下方先前阶段说明保留作为历史记录。
+
+> 九部位护甲已完整接入原护甲栏：头盔、左右肩甲/护手、胸甲、腰带、护腿、战靴。地面按住 E 拾取，Tab 选槽，G 或按钮卸下选中件；全套 750 耐久，当前仅接现有跌落伤害。详见 [ARMOR_SYSTEM_REPORT.md](ARMOR_SYSTEM_REPORT.md)。该历史阶段未推送或发布；当前轮次提交结果另见交付说明。
 
 > 最新版本 5：圆形小地图已接入真实场景渲染，红/蓝条已接真实生命与体力，含实际消耗/恢复、跌落受伤与重开复位，见 [LIVE_FIELD_DATA_REPORT.md](LIVE_FIELD_DATA_REPORT.md)。M/K 开关，Tab 背包；实机图和验收见 artifacts/live-field-data/。
 

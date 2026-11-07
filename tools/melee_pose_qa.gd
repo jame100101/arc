@@ -12,6 +12,12 @@ func run():
  var world:=Node3D.new();root.add_child(world)
  model=CharacterAnimator.new();world.add_child(model);model.set_process(false)
  model.anim_tree.active=false
+ model.skeleton.modifier_callback_mode_process=Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+ model.anim_player.play("idle")
+ for warmup in 3:
+  model.anim_player.advance(0.016)
+  model.skeleton.advance(0.016)
+  await process_frame
  var rows:Array[Dictionary]=[]
  var total:=0;var bad_torso:=0;var bad_head:=0;var max_error:=0.0;var max_reach:=0.0;var min_torso:=99.0;var min_head:=99.0
  for clip in ["idle","walk","crouch_walk"]:
@@ -25,6 +31,7 @@ func run():
       model.melee_pose.blocked_pose=obstructed
       model.melee_pose.set_combat_state(kind,two,false,phase,float(sample)/20.0,true)
       model.anim_player.advance(0.037)
+      model.skeleton.advance(0.037)
       await process_frame
       var debug:=model.melee_pose.get_debug_state()
       var error:=maxf(float(debug.right_grip_error_m),float(debug.left_grip_error_m) if two else 0.0)

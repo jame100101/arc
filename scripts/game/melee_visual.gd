@@ -5,6 +5,12 @@ extends RefCounted
 ## The whole weapon is rigid: pose IK targets the markers, never stretches it.
 
 const LEFT_GRIP := -0.130
+const SWORD_LEFT_GRIP := -0.185
+# Two-hand contact only. Mesh, right hand and one-hand dimensions stay unchanged.
+const AXE_LEFT_GRIP := -0.200
+
+static func left_grip(kind: String) -> float:
+	return SWORD_LEFT_GRIP if kind=="sword" else (AXE_LEFT_GRIP if kind=="axe" else LEFT_GRIP)
 
 static func build(kind: String) -> Node3D:
 	var root := Node3D.new()
@@ -17,7 +23,7 @@ static func build(kind: String) -> Node3D:
 		"shield": _shield(root, p)
 		_: return root
 	_marker(root, "GripRight", Vector3.ZERO)
-	_marker(root, "GripLeft", Vector3(0, LEFT_GRIP, 0))
+	_marker(root, "GripLeft", Vector3(0, left_grip(kind), 0))
 	_marker(root, "Base", Vector3(0.27,0.52,0) if kind=="axe" else Vector3(0,0.96 if kind=="spear" else 0.13,0))
 	_marker(root, "Tip", Vector3(0.0 if kind != "axe" else 0.24, {"sword":1.03, "axe":0.82, "spear":1.27, "shield":0.34}.get(kind, 0.0), 0))
 	if kind=="axe": _marker(root,"EdgeMid",Vector3(0.32,0.67,0))
@@ -78,9 +84,9 @@ static func _grip(root: Node3D, p: Array[Material], from_y: float, to_y: float, 
 		_cylinder(root,"GripWrap%02d"%i,from_y+0.012+0.024*i,0.005,radius+0.002,p[0])
 
 static func _sword(root: Node3D, p: Array[Material]) -> void:
-	_grip(root,p,-0.185,0.075)
-	_cylinder(root,"Pommel",-0.21,0.032,0.031,p[0])
-	_cylinder(root,"CopperPommelBand",-0.19,0.013,0.027,p[3])
+	_grip(root,p,-0.240,0.075)
+	_cylinder(root,"Pommel",-0.265,0.032,0.031,p[0])
+	_cylinder(root,"CopperPommelBand",-0.245,0.013,0.027,p[3])
 	_box(root,"Quillon",Vector3(0,0.106,0),Vector3(0.255,0.037,0.065),p[0])
 	for side in [-1.0,1.0]:
 		var guard := _box(root,"SweptGuard",Vector3(side*0.11,0.12,0),Vector3(0.035,0.08,0.056),p[2])

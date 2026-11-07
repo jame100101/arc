@@ -87,16 +87,32 @@ static func _part(bone: String) -> Node3D:
 	var accent := _material(Color("d09a55"), 0.45)
 	var pale := _material(Color("9baea7"), 0.25)
 	if bone == "spine_03":
-		# Clipped shoulders and waist: no solid box across arm or neck joints.
-		var shape := PackedVector2Array([Vector2(-0.105,1.475),Vector2(0.105,1.475),Vector2(0.178,1.405),Vector2(0.158,1.265),Vector2(0.115,1.235),Vector2(-0.115,1.235),Vector2(-0.158,1.265),Vector2(-0.178,1.405)])
-		_panel(root, shape, 0.142, 0.027, 0.012, shell, edge, 0.36)
+		# Recessed armholes keep the rigid shell out of the biceps
+		# envelope during a two-hand follow-through, without hiding armor.
+		var shape := PackedVector2Array([Vector2(-0.105,1.475),Vector2(0.105,1.475),Vector2(0.125,1.405),Vector2(0.150,1.265),Vector2(0.115,1.235),Vector2(-0.115,1.235),Vector2(-0.150,1.265),Vector2(-0.125,1.405)])
+		# Fit the breastplate to the actual chest (front skin peaks at
+		# 0.120m), including its recessed armholes. The previous flat
+		# 0.184m facets left a 6cm gap and occupied the biceps' motion.
+		var front_shape:=shape.duplicate()
+		for i in front_shape.size():
+			# The folded abdomen reaches above the spine_03 pivot. End the
+			# rigid breastplate at 1.345 m; the overlapping spine_02 lame
+			# follows the lower torso instead of bridging that bending joint.
+			if front_shape[i].y<1.35:front_shape[i].y=1.345
+		# Preserve the curved lower rim midpoint.
+		front_shape.insert(5,Vector2(0.0,1.345))
+		# A short lower bevel clears the folded skin without moving the
+		# entire breastplate forward into the arms' swing envelope.
+		_panel(root, front_shape, 0.128, 0.022, 0.012, shell, edge, 0.90, 0.025)
 		_panel(root, shape, -0.179, -0.027, 0.012, shell, edge, -0.27)
 		# Two raised chest facets leave a dark center seam.
 		for s in [-1.0,1.0]:
-			var p := PackedVector2Array([Vector2(s*0.012,1.444),Vector2(s*0.092,1.444),Vector2(s*0.145,1.394),Vector2(s*0.131,1.325),Vector2(s*0.012,1.342)])
-			_panel(root,p,0.175,0.009,0.007,shell,edge,0.43)
+			var p := PackedVector2Array([Vector2(s*0.012,1.444),Vector2(s*0.092,1.444),Vector2(s*0.118,1.394),Vector2(s*0.122,1.345),Vector2(s*0.012,1.342)])
+			_panel(root,p,0.150,0.006,0.007,shell,edge,0.90)
 			_ribbon(root,PackedVector3Array([Vector3(s*0.105,1.452,0.151),Vector3(s*0.105,1.508,0.103),Vector3(s*0.105,1.549,0.025),Vector3(s*0.105,1.552,-0.065),Vector3(s*0.105,1.515,-0.148),Vector3(s*0.105,1.455,-0.194)]),Vector3.RIGHT,0.044,0.009,textile)
-			_box(root,Vector3(s*0.105,1.452,0.111),Vector3(0.039,0.036,0.016),accent)
+			# Buckle sits on the outer face of the front shoulder webbing,
+			# not 40mm behind it inside the animated clavicle skin.
+			_box(root,Vector3(s*0.105,1.452,0.160),Vector3(0.039,0.036,0.016),accent)
 			# Underarm flexible side bands are narrow and inset from arm sockets.
 			for y in [1.292,1.327]:
 				_ribbon(root,PackedVector3Array([Vector3(s*0.145,y,0.136),Vector3(s*0.178,y,0.105),Vector3(s*0.195,y,0.035),Vector3(s*0.195,y,-0.065),Vector3(s*0.179,y,-0.139),Vector3(s*0.145,y,-0.181)]),Vector3.UP,0.025,0.009,textile)
@@ -108,12 +124,17 @@ static func _part(bone: String) -> Node3D:
 		for y in [1.33,1.355,1.38]:
 			_box(root,Vector3(0,y,-0.228),Vector3(0.086,0.008,0.006),edge)
 		_box(root,Vector3(0,1.414,-0.229),Vector3(0.047,0.009,0.004),pale)
-		_box(root,Vector3(0,1.414,0.18),Vector3(0.038,0.01,0.006),accent)
+		_box(root,Vector3(0,1.414,0.157),Vector3(0.038,0.01,0.006),accent)
 	elif bone == "spine_02":
 		# Floating overlapping abdominal lame follows a lower spine joint.
 		for z in [0.132,-0.146]:
 			var s := 1.0 if z > 0 else -1.0
-			_panel(root,PackedVector2Array([Vector2(-0.133,1.265),Vector2(0.133,1.265),Vector2(0.122,1.19),Vector2(0.093,1.173),Vector2(-0.093,1.173),Vector2(-0.122,1.19)]),z,s*0.017,0.008,shell,edge,s*0.25)
+			# Extend only the front lame under the shortened breastplate.
+			# The narrowed upper corners clear moving pauldrons; its forward
+			# lip clears bent-chest skin in this lower-spine frame. The lower
+			# rim, back lame and attachment bones retain their original fit.
+			var top := 1.345 if z > 0 else 1.265
+			_panel(root,PackedVector2Array([Vector2(-0.088 if z > 0 else -0.133,top),Vector2(0.088 if z > 0 else 0.133,top),Vector2(0.122,1.19),Vector2(0.093,1.173),Vector2(-0.093,1.173),Vector2(-0.122,1.19)]),z,s*0.017,0.008,shell,edge,s*0.25,0.0,0.072 if z > 0 else 0.0)
 	else:
 		var s := 1.0 if bone == "upperarm_l" else -1.0
 		# Small rounded pauldron above the humerus; elbow remains wholly clear.
@@ -132,7 +153,7 @@ static func _box(root: Node3D, p: Vector3, size: Vector3, mat: Material) -> void
 	root.add_child(instance)
 
 ## Convex polygon with an inset raised face, bevel rim, and shallow curved fit.
-static func _panel(root: Node3D, outline: PackedVector2Array, z: float, depth: float, bevel: float, face: Material, rim: Material, curve: float) -> void:
+static func _panel(root: Node3D, outline: PackedVector2Array, z: float, depth: float, bevel: float, face: Material, rim: Material, curve: float, lower_flare: float = 0.0, upper_flare: float = 0.0) -> void:
 	# Godot front-face winding is clockwise. Mirror-safe and back-face-safe.
 	outline = outline.duplicate()
 	var signed_area := 0.0
@@ -148,14 +169,21 @@ static func _panel(root: Node3D, outline: PackedVector2Array, z: float, depth: f
 	var outer := PackedVector3Array()
 	var inner := PackedVector3Array()
 	for p in outline:
-		outer.append(Vector3(p.x,p.y,z-curve*p.x*p.x))
+		outer.append(Vector3(p.x,p.y,z-curve*p.x*p.x+lower_flare*(1.0-smoothstep(1.33,1.38,p.y))+upper_flare*smoothstep(1.25,1.30,p.y)))
 		var q := p.move_toward(center,bevel)
-		inner.append(Vector3(q.x,q.y,z+depth-curve*q.x*q.x))
+		inner.append(Vector3(q.x,q.y,z+depth-curve*q.x*q.x+lower_flare*(1.0-smoothstep(1.33,1.38,q.y))+upper_flare*smoothstep(1.25,1.30,q.y)))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(1,inner.size()-1):
-		for v in [inner[0],inner[i],inner[i+1]]:
-			st.add_vertex(v)
+	if absf(curve)>0.6:
+		# A boundary fan flattened a curved shell straight through the chest.
+		# An explicit raised center realizes the measured fitted surface.
+		var center3:=Vector3(center.x,center.y,z+depth-curve*center.x*center.x+lower_flare*(1.0-smoothstep(1.33,1.38,center.y))+upper_flare*smoothstep(1.25,1.30,center.y))
+		for i in inner.size():
+			for v in [center3,inner[i],inner[(i+1)%inner.size()]]:st.add_vertex(v)
+	else:
+		for i in range(1,inner.size()-1):
+			for v in [inner[0],inner[i],inner[i+1]]:
+				st.add_vertex(v)
 	st.generate_normals()
 	var mesh := st.commit()
 	var bevel_st := SurfaceTool.new()
