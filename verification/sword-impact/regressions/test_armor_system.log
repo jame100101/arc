@@ -1,0 +1,50 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Ten visible fixed spawns; no initial equipped armor
+PASS|Fixed spawn visible and full durability: armor_0
+PASS|Fixed spawn visible and full durability: armor_1
+PASS|Fixed spawn visible and full durability: armor_helmet
+PASS|Fixed spawn visible and full durability: armor_shoulder_l
+PASS|Fixed spawn visible and full durability: armor_shoulder_r
+PASS|Fixed spawn visible and full durability: armor_glove_l
+PASS|Fixed spawn visible and full durability: armor_glove_r
+PASS|Fixed spawn visible and full durability: armor_belt
+PASS|Fixed spawn visible and full durability: armor_legs
+PASS|Fixed spawn visible and full durability: armor_boots
+PASS|Far hold cannot equip
+PASS|Stale direct commit revalidates distance
+PASS|Nearest reachable armor owns contextual interaction
+PASS|Real E starts armor hold
+PASS|Release cancels armor hold
+PASS|Leaving armor reach cancels hold without equipment
+PASS|Pause cancels armor hold
+PASS|Held E cannot leak through menu resume
+PASS|Fixture wall blocks armor line of sight
+PASS|Blocked line of sight prevents equip
+PASS|Dead character cannot equip
+PASS|Live reachable E hold equips and consumes spawn
+PASS|Equipped visual is actually parented to character skeleton
+PASS|Chest has two articulated attachment groups; shoulders are separate
+PASS|Bone attachment resolves with visible geometry: Armor_spine_03
+PASS|Bone attachment resolves with visible geometry: Armor_spine_02
+PASS|Consumed pickup cannot double equip
+PASS|Same full armor is blocked
+PASS|100 damage absorbs exactly 40 with finite durability
+PASS|Worn armor allows better replacement
+PASS|Absorption capped by remaining durability
+PASS|Broken equipped armor absorbs nothing
+PASS|Spawn stays consumed before 25 seconds
+PASS|Ground armor respawns after 25 seconds at full durability
+PASS|Fresh hold replaces worn armor
+PASS|Pause freezes ground respawn countdown
+PASS|Real landing damage path applies 40% absorption to health
+PASS|Real G drops equipped armor and removes worn visual
+PASS|Drop preserves exact worn durability
+PASS|E re-picks drop once with preserved durability
+PASS|Restart removes equipment and all dropped objects
+PASS|Restart restores both fixed pickups
+PASS|Fatal-impact fixture starts with full health and full equipped armor
+PASS|Extreme fall still incapacitates despite full armor
+PASS|Extreme fall consumes only finite 180 armor durability
+ARMOR_SUMMARY|checks=46|failures=0

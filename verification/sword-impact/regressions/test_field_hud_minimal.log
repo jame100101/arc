@@ -1,0 +1,23 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PASS|Removed redundant display: func _compass(
+PASS|Removed redundant display: func _edge_shading(
+PASS|Removed redundant display: SECTOR
+PASS|Removed redundant display: OPERATOR
+PASS|Removed redundant display: GREYBOX
+PASS|Removed redundant display: 回收背包
+PASS|Removed redundant display: 行动路线
+PASS|Mission block avoids duplicate cargo row while person status is visible
+PASS|Compact mission block shows accurate initial objective
+PASS|Powered mission preserves actual supplies and spent-cell status
+PASS|Pickup confirmation replaces status instead of adding another popup
+PASS|Completion keeps outcome and restart control only
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Field scene has no audio source at startup
+PASS|Pickup, power, completion, landing and menu events do not create audio
+PASS|Simplified pause keeps both actions and real camera settings
+PASS|Inventory has dedicated close action without settings clutter
+PASS|Restart closes menus and resumes simulation
+PASS|Restart clears stale pickup confirmation and optional guide
+PASS|Restart does not recreate audio
+MINIMAL_UI_RESULT|assertions=19|failures=0

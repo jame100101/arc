@@ -24,6 +24,7 @@ var _chain_from_delta := {}
 var _last_onehand_kind := ""
 var _last_onehand_phase := ""
 var _last_onehand_index := 0
+var _sharp_sword_sample := false
 
 func _process_modification() -> void:
  active_pose = false
@@ -88,13 +89,14 @@ func _process_modification() -> void:
  _last_onehand_kind = pose.kind; _last_onehand_phase = pose.phase; _last_onehand_index = pose.combo_index
 
 func _apply_onehand_sample(sk: Skeleton3D, pose: Node, phase: String, p: float, index: int, crouched: bool) -> void:
- # First strike retains the exact accepted UAL samples, weights and filtering.
- # The alternating backhand shares the arm source clock and weighted bridge.
+ # Sword body/edge share a narrower source filter. Hips lead the chest
+ # and hand, while the existing weighted bridge carries A into B.
+ _sharp_sword_sample = pose.kind == "sword"
  var info: Dictionary = pose.get_one_hand_attack_sample(index, phase, p)
  current_clip = info.clip
  var a: Animation = ONE_HAND.get_animation(current_clip)
  sample_time = info.time
- hip_sample_time = pose.get_one_hand_attack_sample(index, phase, clampf(p + 0.08 * sin(p * PI), 0.0, 1.0)).time
+ hip_sample_time = pose.get_one_hand_attack_sample(index, phase, clampf(p + (0.13 if pose.kind == "sword" else 0.08) * sin(p * PI), 0.0, 1.0)).time
  var striking := phase in ["windup", "attack", "recovery"]
  var transition := 1.0
  if striking:
@@ -113,7 +115,7 @@ func _apply_onehand_sample(sk: Skeleton3D, pose: Node, phase: String, p: float, 
   if not pose.two_handed and not lower and not torso: continue
   var w: float = (full_weight if lower else 1.0) * layer_weight
   if not pose.two_handed:
-   w *= transition * (0.42 if lower else (0.36 if pose.kind == "spear" else 0.60))
+   w *= transition * ((0.46 if lower else 0.68) if pose.kind == "sword" else (0.42 if lower else (0.36 if pose.kind == "spear" else 0.60)))
   if a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
    if name == "pelvis": pelvis_track = t
    if w <= 0.0: continue
@@ -130,7 +132,7 @@ func _apply_onehand_sample(sk: Skeleton3D, pose: Node, phase: String, p: float, 
    sk.set_bone_pose_position(b, sk.get_bone_pose_position(b).lerp(at, w))
  if striking:
   _transfer_missing_hips(sk, a, pelvis_track, transition * layer_weight, crouched)
-  _load_and_follow_through(sk, pose.kind, pose.two_handed, phase, p, transition * layer_weight, crouched)
+  _load_and_follow_through(sk, pose.kind, pose.two_handed, phase, p, transition * layer_weight, crouched, index)
 
 func _reset_onehand_chain() -> void:
  _last_onehand_delta.clear(); _chain_from_delta.clear()
@@ -286,6 +288,8 @@ func _solve_stance_leg(sk: Skeleton3D, side: String, target: Transform3D, knee_h
  _set_global_basis(sk, foot, target.basis)
 
 func _sample_rotation(a: Animation, track: int, time: float) -> Quaternion:
+ if _sharp_sword_sample and current_clip in ["Sword_Attack", "Sword_Regular_B"]:
+  return Timing.sword_rotation(a, track, time)
  if current_clip != "Sword_Attack" and current_clip != "Sword_Regular_B":
   return a.rotation_track_interpolate(track, time)
  # Same 19-sample triangular filter as the matching one-hand arm source.
@@ -327,7 +331,7 @@ func _transfer_missing_hips(sk: Skeleton3D, a: Animation, track: int, weight: fl
   for i in 2: _set_global_basis(sk, sk.find_bone("thigh_" + ["l", "r"][i]), thigh_bases[i])
  _rotate_global(sk, sk.find_bone("spine_01"), Quaternion(Vector3.UP, yaw * (0.48 if crouched else 0.38) * missing))
 
-func _load_and_follow_through(sk: Skeleton3D, kind: String, two: bool, phase: String, p: float, weight: float, crouched: bool) -> void:
+func _load_and_follow_through(sk: Skeleton3D, kind: String, two: bool, phase: String, p: float, weight: float, crouched: bool, index := 0) -> void:
  # Load the rear leg, drive from the hips, then let the chest settle later.
  # Bounded skeletal offsets are presentation only; never move the capsule.
  var drive := 0.0
@@ -340,15 +344,17 @@ func _load_and_follow_through(sk: Skeleton3D, kind: String, two: bool, phase: St
  if not crouched:
   var shift := Vector3(0.0, -0.026 * load - 0.018 * drive, -0.025 * load + 0.045 * drive)
   if kind == "spear": shift.z *= 1.30
+  elif kind == "sword": shift *= Vector3(1.0,1.35,1.60)
   # Strongest at a planted stance. Keep moving footfalls on their gait.
   shift *= weight * lerpf(0.30, 1.0, full_weight)
   var parent := sk.get_bone_parent(pelvis)
   var frame := sk.get_bone_global_pose(parent).basis if parent >= 0 else Basis.IDENTITY
   sk.set_bone_pose_position(pelvis, sk.get_bone_pose_position(pelvis) + frame.inverse() * shift)
- var direction := -1.0 if two else 1.0
+ var direction := -1.0 if two or (kind == "sword" and index == 1) else 1.0
  var coil := direction * (-load * 0.10 + drive * 0.13) * weight
  var lean := (-0.045 * load + 0.085 * drive) * weight
  if kind == "spear": coil *= 0.45; lean *= 1.15
+ elif kind == "sword": coil *= 1.35; lean *= 1.15
  # Preserve the accepted one-handed elastic coil through both spine joints.
  _rotate_global(sk, sk.find_bone("spine_02"), Quaternion(Vector3.UP, coil * 0.55) * Quaternion(Vector3.RIGHT, lean * 0.55))
  _rotate_global(sk, sk.find_bone("spine_03"), Quaternion(Vector3.UP, coil * 0.45) * Quaternion(Vector3.RIGHT, lean * 0.45))

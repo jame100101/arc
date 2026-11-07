@@ -1,0 +1,102 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Melee modifier remains after foot IK|
+PASS|Fixture has source clip idle|
+PASS|Fixture has source clip walk|
+PASS|Fixture has source clip jog|
+PASS|Fixture has source clip sprint|
+PASS|Fixture has bone upperarm_l|
+PASS|Fixture has bone lowerarm_l|
+PASS|Fixture has bone hand_l|
+PASS|Identical seek restores source pose idle|max component error 0.000000000
+PASS|Identical seek restores source pose walk|max component error 0.000000000
+PASS|Identical seek restores source pose jog|max component error 0.000000000
+PASS|Identical seek restores source pose sprint|max component error 0.000000000
+PASS|Empty left arm equals unarmed source sword / idle|upperarm/lowerarm/hand max component error 0.000000000
+PASS|One-hand carry stays finite and attached sword / idle|palm-to-grip 0.000000m
+PASS|Empty left arm equals unarmed source sword / walk|upperarm/lowerarm/hand max component error 0.000000000
+PASS|One-hand carry stays finite and attached sword / walk|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing sword / walk|shoulder-relative wrist excursion 0.2876m
+PASS|Empty wrist preserves full stride excursion sword / walk|armed 0.2876m / unarmed 0.2876m
+PASS|Empty left arm equals unarmed source sword / jog|upperarm/lowerarm/hand max component error 0.000000000
+PASS|One-hand carry stays finite and attached sword / jog|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing sword / jog|shoulder-relative wrist excursion 0.5038m
+PASS|Empty wrist preserves full stride excursion sword / jog|armed 0.5038m / unarmed 0.5038m
+PASS|Empty left arm equals unarmed source sword / sprint|upperarm/lowerarm/hand max component error 0.000000000
+PASS|One-hand carry stays finite and attached sword / sprint|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing sword / sprint|shoulder-relative wrist excursion 0.4499m
+PASS|Empty wrist preserves full stride excursion sword / sprint|armed 0.4499m / unarmed 0.4499m
+PASS|Empty left arm equals unarmed source axe / idle|upperarm/lowerarm/hand max component error 0.000000000
+PASS|One-hand carry stays finite and attached axe / idle|palm-to-grip 0.000000m
+PASS|Empty left arm equals unarmed source axe / walk|upperarm/lowerarm/hand max component error 0.000000000
+PASS|One-hand carry stays finite and attached axe / walk|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing axe / walk|shoulder-relative wrist excursion 0.2876m
+PASS|Empty wrist preserves full stride excursion axe / walk|armed 0.2876m / unarmed 0.2876m
+PASS|Empty left arm equals unarmed source axe / jog|upperarm/lowerarm/hand max component error 0.000000000
+PASS|One-hand carry stays finite and attached axe / jog|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing axe / jog|shoulder-relative wrist excursion 0.5038m
+PASS|Empty wrist preserves full stride excursion axe / jog|armed 0.5038m / unarmed 0.5038m
+PASS|Empty left arm equals unarmed source axe / sprint|upperarm/lowerarm/hand max component error 0.000000000
+PASS|One-hand carry stays finite and attached axe / sprint|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing axe / sprint|shoulder-relative wrist excursion 0.4499m
+PASS|Empty wrist preserves full stride excursion axe / sprint|armed 0.4499m / unarmed 0.4499m
+PASS|Empty left arm equals unarmed source spear / idle|upperarm/lowerarm/hand max component error 0.000000182
+PASS|One-hand carry stays finite and attached spear / idle|palm-to-grip 0.000000m
+PASS|Empty left arm equals unarmed source spear / walk|upperarm/lowerarm/hand max component error 0.000000188
+PASS|One-hand carry stays finite and attached spear / walk|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing spear / walk|shoulder-relative wrist excursion 0.2876m
+PASS|Empty wrist preserves full stride excursion spear / walk|armed 0.2876m / unarmed 0.2876m
+PASS|Empty left arm equals unarmed source spear / jog|upperarm/lowerarm/hand max component error 0.000000358
+PASS|One-hand carry stays finite and attached spear / jog|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing spear / jog|shoulder-relative wrist excursion 0.5038m
+PASS|Empty wrist preserves full stride excursion spear / jog|armed 0.5038m / unarmed 0.5038m
+PASS|Empty left arm equals unarmed source spear / sprint|upperarm/lowerarm/hand max component error 0.000000377
+PASS|One-hand carry stays finite and attached spear / sprint|palm-to-grip 0.000000m
+PASS|Source stride has meaningful arm swing spear / sprint|shoulder-relative wrist excursion 0.4499m
+PASS|Empty wrist preserves full stride excursion spear / sprint|armed 0.4499m / unarmed 0.4499m
+PASS|All phases have finite rigid poses sword / 1h / idle|
+PASS|Right palm follows actual grip marker sword / 1h / idle|max 0.000000m at stagger p=0.58333 source_t=1.31250 reach_clamp=0.000000m
+PASS|All phases have finite rigid poses sword / 1h / sprint|
+PASS|Right palm follows actual grip marker sword / 1h / sprint|max 0.000000m at recovery p=0.83333 source_t=0.50000 reach_clamp=0.000000m
+PASS|All phases have finite rigid poses sword / 1h / crouch_walk|
+PASS|Right palm follows actual grip marker sword / 1h / crouch_walk|max 0.000000m at attack p=0.33333 source_t=0.60000 reach_clamp=0.000000m
+PASS|All phases have finite rigid poses axe / 1h / idle|
+PASS|Right palm follows actual grip marker axe / 1h / idle|max 0.000000m at idle p=0.83333 source_t=1.87500 reach_clamp=0.000000m
+PASS|All phases have finite rigid poses axe / 1h / sprint|
+PASS|Right palm follows actual grip marker axe / 1h / sprint|max 0.000000m at attack p=0.33333 source_t=0.20000 reach_clamp=0.000000m
+PASS|All phases have finite rigid poses axe / 1h / crouch_walk|
+PASS|Right palm follows actual grip marker axe / 1h / crouch_walk|max 0.000000m at attack p=0.16667 source_t=0.30000 reach_clamp=0.000000m
+PASS|All phases have finite rigid poses spear / 1h / idle|
+PASS|Right palm follows actual grip marker spear / 1h / idle|max 0.000000m at windup p=0.58333 source_t=1.31250 reach_clamp=0.000000m
+PASS|All phases have finite rigid poses spear / 1h / sprint|
+PASS|Right palm follows actual grip marker spear / 1h / sprint|max 0.000000m at block p=0.58333 source_t=0.35000 reach_clamp=0.000000m
+PASS|All phases have finite rigid poses spear / 1h / crouch_walk|
+PASS|Right palm follows actual grip marker spear / 1h / crouch_walk|max 0.000000m at idle p=0.16667 source_t=0.30000 reach_clamp=0.000000m
+PASS|Attack phase seam sword / 1h / windup to attack|weapon 0.000000m / hand 0.000000m / 0.0000deg
+PASS|Attack phase seam sword / 1h / attack to recovery|weapon 0.000000m / hand 0.000000m / 0.0000deg
+PASS|Continuous attack trajectory sword / 1h|max 60Hz tip 0.3784m / wrist 0.1588m / 15.67deg
+TRAJECTORY_DIAGNOSTIC|sword / 1h|tip=attack 0.46875 -> attack 0.52083 (source Sword_Attack 0.41719 -> Sword_Attack 0.43021)|wrist=attack 0.36458 -> attack 0.41667 (source Sword_Attack 0.39115 -> Sword_Attack 0.40417)
+PASS|Attack phase seam axe / 1h / windup to attack|weapon 0.000000m / hand 0.000000m / 0.0000deg
+PASS|Attack phase seam axe / 1h / attack to recovery|weapon 0.000000m / hand 0.000000m / 0.0000deg
+PASS|Continuous attack trajectory axe / 1h|max 60Hz tip 0.3518m / wrist 0.1525m / 16.29deg
+TRAJECTORY_DIAGNOSTIC|axe / 1h|tip=attack 0.39216 -> attack 0.44118 (source Sword_Attack 0.42941 -> Sword_Attack 0.44559)|wrist=attack 0.24510 -> attack 0.29412 (source Sword_Attack 0.38088 -> Sword_Attack 0.39706)
+PASS|Attack phase seam spear / 1h / windup to attack|weapon 0.000000m / hand 0.000000m / 0.0000deg
+PASS|Attack phase seam spear / 1h / attack to recovery|weapon 0.000000m / hand 0.000000m / 0.0396deg
+PASS|Continuous attack trajectory spear / 1h|max 60Hz tip 0.0659m / wrist 0.0650m / 1.98deg
+TRAJECTORY_DIAGNOSTIC|spear / 1h|tip=attack 0.27778 -> attack 0.34722 (source Melee_1H_Attack_Stab 0.72533 -> Melee_1H_Attack_Stab 0.75867)|wrist=attack 0.27778 -> attack 0.34722 (source Melee_1H_Attack_Stab 0.72533 -> Melee_1H_Attack_Stab 0.75867)
+PASS|Repeated guard transitions remain smooth 1h / shield=false|max 60Hz weapon-tip movement 0.1107m
+GUARD_DIAGNOSTIC|1h / shield=false|block to block sample 11|max_right_wrist_m=0.04002838209271|max_left_wrist_m=0.01115065999329|max_chest_deg=0.90741314951611
+PASS|Repeated guard transitions remain smooth 1h / shield=true|max 60Hz weapon-tip movement 0.0913m
+GUARD_DIAGNOSTIC|1h / shield=true|block to block sample 11|max_right_wrist_m=0.01021976210177|max_left_wrist_m=0.04444612562656|max_chest_deg=0.0
+PASS|Shield keeps real left-hand grip|max 0.000000m
+PASS|Released off hand resumes exact stride after ["sword", false, false]|
+PASS|Released off hand resumes exact stride after ["axe", false, false]|
+PASS|Released off hand resumes exact stride after ["sword", false, true]|
+PASS|Disabled combat returns entire skeleton to source and hides weapon|max component error 0.000000000
+PASS|Gameplay still rejects two-handed spear|
+PASS|Presentation clamps invalid two-handed spear|
+PASS|Invalid spear two-hand request still leaves empty arm on source stride|
+PASS|Every sample observes fresh finalised poses|missing finalisations 0
+PASS|Exactly one modifier advance per sampled frame|duplicate finalisations 0
+RESULT|MELEE_MOTION|passed=93|failed=0|sampled_frames=1693

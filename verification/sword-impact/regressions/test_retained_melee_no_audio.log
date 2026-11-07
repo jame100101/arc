@@ -1,0 +1,55 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|No audio nodes at startup|
+PASS|Runtime attack starts sword/1h|
+PASS|Actual animated sweep accepts one target hit sword/1h|
+PASS|One accepted contact creates exactly one feedback with no sound sword/1h|feedback=1 audio=0 events=1
+PASS|Contact schedules correct local hold without audio sword/1h|hold=0.06500s audio_created=0
+PASS|Contact pauses only attack phase time sword/1h|
+PASS|Player physics advances during local hitstop sword/1h|movement=0.00316003m time_scale=1.00
+PASS|Confirmed hit gives mounted plate a bounded silent recoil sword/1h|rotation=0.09363rad
+PASS|Target body stays fixed and plate collision follows visible recoil sword/1h|
+PASS|Repeated-sweep fixture still intersects real target sword/1h|
+PASS|Repeat contact cannot duplicate hit/hold or create audio sword/1h|
+PASS|Attack, hold and eased release finish sword/1h|
+PASS|Target plate settles exactly to rest sword/1h|
+PASS|Runtime attack starts axe/1h|
+PASS|Actual animated sweep accepts one target hit axe/1h|
+PASS|One accepted contact creates exactly one feedback with no sound axe/1h|feedback=1 audio=0 events=1
+PASS|Contact schedules correct local hold without audio axe/1h|hold=0.06000s audio_created=0
+PASS|Contact pauses only attack phase time axe/1h|
+PASS|Player physics advances during local hitstop axe/1h|movement=0.00316003m time_scale=1.00
+PASS|Confirmed hit gives mounted plate a bounded silent recoil axe/1h|rotation=0.08704rad
+PASS|Target body stays fixed and plate collision follows visible recoil axe/1h|
+PASS|Repeated-sweep fixture still intersects real target axe/1h|
+PASS|Repeat contact cannot duplicate hit/hold or create audio axe/1h|
+PASS|Attack, hold and eased release finish axe/1h|
+PASS|Target plate settles exactly to rest axe/1h|
+PASS|Runtime attack starts spear/1h|
+PASS|Actual animated sweep accepts one target hit spear/1h|
+PASS|One accepted contact creates exactly one feedback with no sound spear/1h|feedback=1 audio=0 events=1
+PASS|Contact schedules correct local hold without audio spear/1h|hold=0.03500s audio_created=0
+PASS|Contact pauses only attack phase time spear/1h|
+PASS|Player physics advances during local hitstop spear/1h|movement=0.00316003m time_scale=1.00
+PASS|Confirmed hit gives mounted plate a bounded silent recoil spear/1h|rotation=0.11641rad
+PASS|Target body stays fixed and plate collision follows visible recoil spear/1h|
+PASS|Repeated-sweep fixture still intersects real target spear/1h|
+PASS|Repeat contact cannot duplicate hit/hold or create audio spear/1h|
+PASS|Attack, hold and eased release finish spear/1h|
+PASS|Target plate settles exactly to rest spear/1h|
+PASS|Miss fixture starts real attack|
+PASS|Miss produces no target hit, contact sound, hold, or recoil|
+PASS|Rejected-hit fixture starts real attack|
+PASS|Rejected-hit fixture actually intersects target collider|frames=6
+PASS|Target-rejected hit produces no damage, sound, hold, or recoil|
+PASS|Wall-gated or wall-contact attack produces no target contact sound, hold, or recoil|started=false
+PASS|Late obstacle fixture starts unobstructed attack|
+PASS|Actual swept world contact stops swing without fake confirmed-hit response|
+PASS|Contact cancellation fixture starts attack|
+PASS|Cancellation fixture reaches confirmed hit response|
+PASS|Menu cancels pending contact hold and release immediately|
+PASS|Resume and target reset leave no residual contact response|
+PASS|No audio source across all real-hit and negative cases|
+PASS|Scene restart creates no audio source|
+RESULT|MELEE_NO_AUDIO|passed=51|failed=0|audio_created=0|accepted_events=4

@@ -1,0 +1,28 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+INFO|hand_contact_hz=30|raw=false
+RESULT|PASS|original_rig_preserved|
+METRIC|Crate2_finger_clearance_min_m|0.0046
+METRIC|Crate2_finger_clearance_max_m|0.0492
+METRIC|Crate2_finger_open_error_deg|0.0396
+METRIC|Crate2_palm_tangent_error|0.0228
+METRIC|Crate2_wrist_target_error_m|0.0187
+RESULT|PASS|Crate2_open_contact|samples=39 finger gap=0.0046..0.0492m curl=0.04deg tangent=0.023 wrist=0.0187m
+METRIC|Crate5_finger_clearance_min_m|0.0146
+METRIC|Crate5_finger_clearance_max_m|0.0596
+METRIC|Crate5_finger_open_error_deg|0.0396
+METRIC|Crate5_palm_tangent_error|0.0229
+METRIC|Crate5_wrist_target_error_m|0.0166
+RESULT|PASS|Crate5_open_contact|samples=39 finger gap=0.0146..0.0596m curl=0.04deg tangent=0.023 wrist=0.0166m
+METRIC|Crate1_finger_clearance_min_m|0.0146
+METRIC|Crate1_finger_clearance_max_m|0.0446
+METRIC|Crate1_finger_open_error_deg|0.0396
+METRIC|Crate1_palm_tangent_error|0.0229
+METRIC|Crate1_wrist_target_error_m|0.0000
+RESULT|PASS|Crate1_open_contact|samples=39 finger gap=0.0146..0.0446m curl=0.04deg tangent=0.023 wrist=0.0000m
+RESULT|PASS|push_hand_release|contact weight=0.00000
+RESULT|PASS|source_hand_pose_restored|source index curl=77.09deg
+RESULT|PASS|teleport_push_precondition|push weight=1.000
+RESULT|PASS|teleport_clears_hand_contact|push=0.000 palm=0.000 arm=0.000
+SUMMARY|hz=30|pass=8|fail=0

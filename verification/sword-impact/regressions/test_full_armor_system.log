@@ -1,0 +1,408 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Exactly nine independent real armor slots
+PASS|Ten fixed spawns include two chests and eight other slots
+PASS|Mission targets and initial objective remain unchanged
+PASS|Empty aggregate state exposes all nine slots
+PASS|State explicitly limits protection to shared fall damage
+PASS|Full visible fixed pickup: helmet
+PASS|Distinct hidden skeleton-mounted visual: helmet
+PASS|Expected independent articulation count: helmet
+PASS|Resolved bone with real geometry: helmet/Armor_Head
+PASS|Required actual character bone: helmet/Head
+PASS|Armor adds no movement-blocking collider: helmet
+PASS|Full visible fixed pickup: shoulder_l
+PASS|Distinct hidden skeleton-mounted visual: shoulder_l
+PASS|Expected independent articulation count: shoulder_l
+PASS|Resolved bone with real geometry: shoulder_l/Armor_upperarm_l
+PASS|Required actual character bone: shoulder_l/upperarm_l
+PASS|Armor adds no movement-blocking collider: shoulder_l
+PASS|Full visible fixed pickup: shoulder_r
+PASS|Distinct hidden skeleton-mounted visual: shoulder_r
+PASS|Expected independent articulation count: shoulder_r
+PASS|Resolved bone with real geometry: shoulder_r/Armor_upperarm_r
+PASS|Required actual character bone: shoulder_r/upperarm_r
+PASS|Armor adds no movement-blocking collider: shoulder_r
+PASS|Full visible fixed pickup: chest
+PASS|Distinct hidden skeleton-mounted visual: chest
+PASS|Expected independent articulation count: chest
+PASS|Resolved bone with real geometry: chest/Armor_spine_03
+PASS|Resolved bone with real geometry: chest/Armor_spine_02
+PASS|Required actual character bone: chest/spine_03
+PASS|Required actual character bone: chest/spine_02
+PASS|Armor adds no movement-blocking collider: chest
+PASS|Full visible fixed pickup: glove_l
+PASS|Distinct hidden skeleton-mounted visual: glove_l
+PASS|Expected independent articulation count: glove_l
+PASS|Resolved bone with real geometry: glove_l/Armor_lowerarm_l
+PASS|Resolved bone with real geometry: glove_l/Armor_hand_l
+PASS|Resolved bone with real geometry: glove_l/Armor_index_01_l
+PASS|Resolved bone with real geometry: glove_l/Armor_middle_01_l
+PASS|Resolved bone with real geometry: glove_l/Armor_ring_01_l
+PASS|Resolved bone with real geometry: glove_l/Armor_pinky_01_l
+PASS|Required actual character bone: glove_l/lowerarm_l
+PASS|Required actual character bone: glove_l/hand_l
+PASS|Required actual character bone: glove_l/index_01_l
+PASS|Required actual character bone: glove_l/middle_01_l
+PASS|Required actual character bone: glove_l/ring_01_l
+PASS|Required actual character bone: glove_l/pinky_01_l
+PASS|Armor adds no movement-blocking collider: glove_l
+PASS|Full visible fixed pickup: glove_r
+PASS|Distinct hidden skeleton-mounted visual: glove_r
+PASS|Expected independent articulation count: glove_r
+PASS|Resolved bone with real geometry: glove_r/Armor_lowerarm_r
+PASS|Resolved bone with real geometry: glove_r/Armor_hand_r
+PASS|Resolved bone with real geometry: glove_r/Armor_index_01_r
+PASS|Resolved bone with real geometry: glove_r/Armor_middle_01_r
+PASS|Resolved bone with real geometry: glove_r/Armor_ring_01_r
+PASS|Resolved bone with real geometry: glove_r/Armor_pinky_01_r
+PASS|Required actual character bone: glove_r/lowerarm_r
+PASS|Required actual character bone: glove_r/hand_r
+PASS|Required actual character bone: glove_r/index_01_r
+PASS|Required actual character bone: glove_r/middle_01_r
+PASS|Required actual character bone: glove_r/ring_01_r
+PASS|Required actual character bone: glove_r/pinky_01_r
+PASS|Armor adds no movement-blocking collider: glove_r
+PASS|Full visible fixed pickup: belt
+PASS|Distinct hidden skeleton-mounted visual: belt
+PASS|Expected independent articulation count: belt
+PASS|Resolved bone with real geometry: belt/Armor_pelvis
+PASS|Required actual character bone: belt/pelvis
+PASS|Armor adds no movement-blocking collider: belt
+PASS|Full visible fixed pickup: legs
+PASS|Distinct hidden skeleton-mounted visual: legs
+PASS|Expected independent articulation count: legs
+PASS|Resolved bone with real geometry: legs/Armor_thigh_l
+PASS|Resolved bone with real geometry: legs/Armor_calf_l
+PASS|Resolved bone with real geometry: legs/Armor_thigh_r
+PASS|Resolved bone with real geometry: legs/Armor_calf_r
+PASS|Required actual character bone: legs/thigh_l
+PASS|Required actual character bone: legs/calf_l
+PASS|Required actual character bone: legs/thigh_r
+PASS|Required actual character bone: legs/calf_r
+PASS|Armor adds no movement-blocking collider: legs
+PASS|Full visible fixed pickup: boots
+PASS|Distinct hidden skeleton-mounted visual: boots
+PASS|Expected independent articulation count: boots
+PASS|Resolved bone with real geometry: boots/Armor_foot_l
+PASS|Resolved bone with real geometry: boots/Armor_ball_l
+PASS|Resolved bone with real geometry: boots/Armor_calf_l
+PASS|Resolved bone with real geometry: boots/Armor_foot_r
+PASS|Resolved bone with real geometry: boots/Armor_ball_r
+PASS|Resolved bone with real geometry: boots/Armor_calf_r
+PASS|Required actual character bone: boots/foot_l
+PASS|Required actual character bone: boots/ball_l
+PASS|Required actual character bone: boots/calf_l
+PASS|Required actual character bone: boots/foot_r
+PASS|Required actual character bone: boots/ball_r
+PASS|Required actual character bone: boots/calf_r
+PASS|Armor adds no movement-blocking collider: boots
+PASS|Catalog totals 750 finite durability and nominal 70% protection
+PASS|Legacy chest visual alias is retained without shoulder attachments
+PASS|Normal nearest-target interaction reaches helmet
+PASS|Real E auto-equips full helmet
+PASS|Pickup consumed once and selected: helmet
+PASS|Consumed pickup rejects duplicate equip: helmet
+PASS|Duplicate full piece cannot replace same full slot: helmet
+PASS|Equipping helmet preserves previous independent equipment
+PASS|Normal nearest-target interaction reaches shoulder_l
+PASS|Real E auto-equips full shoulder_l
+PASS|Pickup consumed once and selected: shoulder_l
+PASS|Consumed pickup rejects duplicate equip: shoulder_l
+PASS|Duplicate full piece cannot replace same full slot: shoulder_l
+PASS|Equipping shoulder_l preserves previous independent equipment
+PASS|Normal nearest-target interaction reaches shoulder_r
+PASS|Real E auto-equips full shoulder_r
+PASS|Pickup consumed once and selected: shoulder_r
+PASS|Consumed pickup rejects duplicate equip: shoulder_r
+PASS|Duplicate full piece cannot replace same full slot: shoulder_r
+PASS|Equipping shoulder_r preserves previous independent equipment
+PASS|Normal nearest-target interaction reaches chest
+PASS|Real E auto-equips full chest
+PASS|Pickup consumed once and selected: chest
+PASS|Consumed pickup rejects duplicate equip: chest
+PASS|Duplicate full piece cannot replace same full slot: chest
+PASS|Equipping chest preserves previous independent equipment
+PASS|Normal nearest-target interaction reaches glove_l
+PASS|Real E auto-equips full glove_l
+PASS|Pickup consumed once and selected: glove_l
+PASS|Consumed pickup rejects duplicate equip: glove_l
+PASS|Duplicate full piece cannot replace same full slot: glove_l
+PASS|Equipping glove_l preserves previous independent equipment
+PASS|Normal nearest-target interaction reaches glove_r
+PASS|Real E auto-equips full glove_r
+PASS|Pickup consumed once and selected: glove_r
+PASS|Consumed pickup rejects duplicate equip: glove_r
+PASS|Duplicate full piece cannot replace same full slot: glove_r
+PASS|Equipping glove_r preserves previous independent equipment
+PASS|Normal nearest-target interaction reaches belt
+PASS|Real E auto-equips full belt
+PASS|Pickup consumed once and selected: belt
+PASS|Consumed pickup rejects duplicate equip: belt
+PASS|Duplicate full piece cannot replace same full slot: belt
+PASS|Equipping belt preserves previous independent equipment
+PASS|Normal nearest-target interaction reaches legs
+PASS|Real E auto-equips full legs
+PASS|Pickup consumed once and selected: legs
+PASS|Consumed pickup rejects duplicate equip: legs
+PASS|Duplicate full piece cannot replace same full slot: legs
+PASS|Equipping legs preserves previous independent equipment
+PASS|Normal nearest-target interaction reaches boots
+PASS|Real E auto-equips full boots
+PASS|Pickup consumed once and selected: boots
+PASS|Consumed pickup rejects duplicate equip: boots
+PASS|Duplicate full piece cannot replace same full slot: boots
+PASS|Equipping boots preserves previous independent equipment
+PASS|Armor does not count as mission cargo or mutate gate state
+PASS|Map objective remains unchanged: supply_a
+PASS|Map objective remains unchanged: supply_b
+PASS|Map objective remains unchanged: battery
+PASS|Map objective remains unchanged: console
+PASS|Full-set aggregate accurately reflects all pieces
+PASS|Invalid slot selection leaves current selection intact
+PASS|Unknown slot cannot create a ground drop
+PASS|Backpack opens with pause and isolated player input
+PASS|Backpack provides nine actual interactive armor slots
+PASS|Synthetic backpack click selects helmet
+PASS|Backpack shows equipped icon and real durability: helmet
+PASS|Selected equipped slot enables drop: helmet
+PASS|Synthetic backpack click selects shoulder_l
+PASS|Backpack shows equipped icon and real durability: shoulder_l
+PASS|Selected equipped slot enables drop: shoulder_l
+PASS|Synthetic backpack click selects shoulder_r
+PASS|Backpack shows equipped icon and real durability: shoulder_r
+PASS|Selected equipped slot enables drop: shoulder_r
+PASS|Synthetic backpack click selects chest
+PASS|Backpack shows equipped icon and real durability: chest
+PASS|Selected equipped slot enables drop: chest
+PASS|Synthetic backpack click selects glove_l
+PASS|Backpack shows equipped icon and real durability: glove_l
+PASS|Selected equipped slot enables drop: glove_l
+PASS|Synthetic backpack click selects glove_r
+PASS|Backpack shows equipped icon and real durability: glove_r
+PASS|Selected equipped slot enables drop: glove_r
+PASS|Synthetic backpack click selects belt
+PASS|Backpack shows equipped icon and real durability: belt
+PASS|Selected equipped slot enables drop: belt
+PASS|Synthetic backpack click selects legs
+PASS|Backpack shows equipped icon and real durability: legs
+PASS|Selected equipped slot enables drop: legs
+PASS|Synthetic backpack click selects boots
+PASS|Backpack shows equipped icon and real durability: boots
+PASS|Selected equipped slot enables drop: boots
+PASS|Inventory pause freezes respawn countdown
+PASS|Successful backpack drop closes menu and resumes coherently
+PASS|Drop preserves helmet while removing boots
+PASS|Drop preserves shoulder_l while removing boots
+PASS|Drop preserves shoulder_r while removing boots
+PASS|Drop preserves chest while removing boots
+PASS|Drop preserves glove_l while removing boots
+PASS|Drop preserves glove_r while removing boots
+PASS|Drop preserves belt while removing boots
+PASS|Drop preserves legs while removing boots
+PASS|Drop hides only requested slot: boots
+PASS|Backpack drop creates selected boots, not chest
+PASS|Real E re-picks backpack-dropped boots
+PASS|Drop hides only requested slot: helmet
+PASS|Drop preserves shoulder_l while removing helmet
+PASS|Drop preserves shoulder_r while removing helmet
+PASS|Drop preserves chest while removing helmet
+PASS|Drop preserves glove_l while removing helmet
+PASS|Drop preserves glove_r while removing helmet
+PASS|Drop preserves belt while removing helmet
+PASS|Drop preserves legs while removing helmet
+PASS|Drop preserves boots while removing helmet
+PASS|G drop preserves exact slot and wear: helmet
+PASS|Real E re-picks worn helmet
+PASS|Picked-up transient drop removed exactly once: helmet
+PASS|Drop preserves helmet while removing shoulder_l
+PASS|Drop hides only requested slot: shoulder_l
+PASS|Drop preserves shoulder_r while removing shoulder_l
+PASS|Drop preserves chest while removing shoulder_l
+PASS|Drop preserves glove_l while removing shoulder_l
+PASS|Drop preserves glove_r while removing shoulder_l
+PASS|Drop preserves belt while removing shoulder_l
+PASS|Drop preserves legs while removing shoulder_l
+PASS|Drop preserves boots while removing shoulder_l
+PASS|G drop preserves exact slot and wear: shoulder_l
+PASS|Real E re-picks worn shoulder_l
+PASS|Picked-up transient drop removed exactly once: shoulder_l
+PASS|Drop preserves helmet while removing shoulder_r
+PASS|Drop preserves shoulder_l while removing shoulder_r
+PASS|Drop hides only requested slot: shoulder_r
+PASS|Drop preserves chest while removing shoulder_r
+PASS|Drop preserves glove_l while removing shoulder_r
+PASS|Drop preserves glove_r while removing shoulder_r
+PASS|Drop preserves belt while removing shoulder_r
+PASS|Drop preserves legs while removing shoulder_r
+PASS|Drop preserves boots while removing shoulder_r
+PASS|G drop preserves exact slot and wear: shoulder_r
+PASS|Real E re-picks worn shoulder_r
+PASS|Picked-up transient drop removed exactly once: shoulder_r
+PASS|Drop preserves helmet while removing chest
+PASS|Drop preserves shoulder_l while removing chest
+PASS|Drop preserves shoulder_r while removing chest
+PASS|Drop hides only requested slot: chest
+PASS|Drop preserves glove_l while removing chest
+PASS|Drop preserves glove_r while removing chest
+PASS|Drop preserves belt while removing chest
+PASS|Drop preserves legs while removing chest
+PASS|Drop preserves boots while removing chest
+PASS|G drop preserves exact slot and wear: chest
+PASS|Real E re-picks worn chest
+PASS|Picked-up transient drop removed exactly once: chest
+PASS|Drop preserves helmet while removing glove_l
+PASS|Drop preserves shoulder_l while removing glove_l
+PASS|Drop preserves shoulder_r while removing glove_l
+PASS|Drop preserves chest while removing glove_l
+PASS|Drop hides only requested slot: glove_l
+PASS|Drop preserves glove_r while removing glove_l
+PASS|Drop preserves belt while removing glove_l
+PASS|Drop preserves legs while removing glove_l
+PASS|Drop preserves boots while removing glove_l
+PASS|G drop preserves exact slot and wear: glove_l
+PASS|Real E re-picks worn glove_l
+PASS|Picked-up transient drop removed exactly once: glove_l
+PASS|Drop preserves helmet while removing glove_r
+PASS|Drop preserves shoulder_l while removing glove_r
+PASS|Drop preserves shoulder_r while removing glove_r
+PASS|Drop preserves chest while removing glove_r
+PASS|Drop preserves glove_l while removing glove_r
+PASS|Drop hides only requested slot: glove_r
+PASS|Drop preserves belt while removing glove_r
+PASS|Drop preserves legs while removing glove_r
+PASS|Drop preserves boots while removing glove_r
+PASS|G drop preserves exact slot and wear: glove_r
+PASS|Real E re-picks worn glove_r
+PASS|Picked-up transient drop removed exactly once: glove_r
+PASS|Drop preserves helmet while removing belt
+PASS|Drop preserves shoulder_l while removing belt
+PASS|Drop preserves shoulder_r while removing belt
+PASS|Drop preserves chest while removing belt
+PASS|Drop preserves glove_l while removing belt
+PASS|Drop preserves glove_r while removing belt
+PASS|Drop hides only requested slot: belt
+PASS|Drop preserves legs while removing belt
+PASS|Drop preserves boots while removing belt
+PASS|G drop preserves exact slot and wear: belt
+PASS|Real E re-picks worn belt
+PASS|Picked-up transient drop removed exactly once: belt
+PASS|Drop preserves helmet while removing legs
+PASS|Drop preserves shoulder_l while removing legs
+PASS|Drop preserves shoulder_r while removing legs
+PASS|Drop preserves chest while removing legs
+PASS|Drop preserves glove_l while removing legs
+PASS|Drop preserves glove_r while removing legs
+PASS|Drop preserves belt while removing legs
+PASS|Drop hides only requested slot: legs
+PASS|Drop preserves boots while removing legs
+PASS|G drop preserves exact slot and wear: legs
+PASS|Real E re-picks worn legs
+PASS|Picked-up transient drop removed exactly once: legs
+PASS|Drop preserves helmet while removing boots
+PASS|Drop preserves shoulder_l while removing boots
+PASS|Drop preserves shoulder_r while removing boots
+PASS|Drop preserves chest while removing boots
+PASS|Drop preserves glove_l while removing boots
+PASS|Drop preserves glove_r while removing boots
+PASS|Drop preserves belt while removing boots
+PASS|Drop preserves legs while removing boots
+PASS|Drop hides only requested slot: boots
+PASS|G drop preserves exact slot and wear: boots
+PASS|Real E re-picks worn boots
+PASS|Picked-up transient drop removed exactly once: boots
+PASS|Midair backpack drop fails without destroying or duplicating armor
+PASS|Failed midair drop leaves a coherent menu, pause and input state
+PASS|Midair failure gives ground-required feedback
+PASS|Fixed spawn stays consumed before 25 active seconds
+PASS|Fixed spawn restores correct per-slot durability after 25 active seconds
+PASS|Better piece replaces worn same-slot equipment: helmet
+PASS|Replacement restores correct capacity and selects helmet
+PASS|Replacing helmet leaves all other slots unchanged
+PASS|Better piece replaces worn same-slot equipment: shoulder_l
+PASS|Replacement restores correct capacity and selects shoulder_l
+PASS|Replacing shoulder_l leaves all other slots unchanged
+PASS|Better piece replaces worn same-slot equipment: shoulder_r
+PASS|Replacement restores correct capacity and selects shoulder_r
+PASS|Replacing shoulder_r leaves all other slots unchanged
+PASS|Better piece replaces worn same-slot equipment: chest
+PASS|Replacement restores correct capacity and selects chest
+PASS|Replacing chest leaves all other slots unchanged
+PASS|Better piece replaces worn same-slot equipment: glove_l
+PASS|Replacement restores correct capacity and selects glove_l
+PASS|Replacing glove_l leaves all other slots unchanged
+PASS|Better piece replaces worn same-slot equipment: glove_r
+PASS|Replacement restores correct capacity and selects glove_r
+PASS|Replacing glove_r leaves all other slots unchanged
+PASS|Better piece replaces worn same-slot equipment: belt
+PASS|Replacement restores correct capacity and selects belt
+PASS|Replacing belt leaves all other slots unchanged
+PASS|Better piece replaces worn same-slot equipment: legs
+PASS|Replacement restores correct capacity and selects legs
+PASS|Replacing legs leaves all other slots unchanged
+PASS|Better piece replaces worn same-slot equipment: boots
+PASS|Replacement restores correct capacity and selects boots
+PASS|Replacing boots leaves all other slots unchanged
+PASS|Zero and negative damage never repair or consume armor
+PASS|200 damage consumes exactly 140 across full nominal 70% set
+PASS|Independent finite damage share: helmet
+PASS|Independent finite damage share: shoulder_l
+PASS|Independent finite damage share: shoulder_r
+PASS|Independent finite damage share: chest
+PASS|Independent finite damage share: glove_l
+PASS|Independent finite damage share: glove_r
+PASS|Independent finite damage share: belt
+PASS|Independent finite damage share: legs
+PASS|Independent finite damage share: boots
+PASS|Actual landing path applies full-set 70% absorption for 100 damage
+PASS|Extreme damage absorption caps at 750 total remaining durability
+PASS|Completely broken set provides zero further protection
+PASS|Broken piece remains visibly equipped: helmet
+PASS|Broken piece remains visibly equipped: shoulder_l
+PASS|Broken piece remains visibly equipped: shoulder_r
+PASS|Broken piece remains visibly equipped: chest
+PASS|Broken piece remains visibly equipped: glove_l
+PASS|Broken piece remains visibly equipped: glove_r
+PASS|Broken piece remains visibly equipped: belt
+PASS|Broken piece remains visibly equipped: legs
+PASS|Broken piece remains visibly equipped: boots
+PASS|Backpack exposes broken armor and zero active protection
+PASS|Extreme fall remains fatal with complete armor
+PASS|Fatal fall consumes only available finite durability
+PASS|Incapacitated player cannot drop helmet
+PASS|Incapacitated player cannot drop shoulder_l
+PASS|Incapacitated player cannot drop shoulder_r
+PASS|Incapacitated player cannot drop chest
+PASS|Incapacitated player cannot drop glove_l
+PASS|Incapacitated player cannot drop glove_r
+PASS|Incapacitated player cannot drop belt
+PASS|Incapacitated player cannot drop legs
+PASS|Incapacitated player cannot drop boots
+PASS|Incapacitated player cannot restore armor through E pickup
+PASS|Restart resets complete equipment and selection
+PASS|Restart restores health and player control
+PASS|Restart restores full fixed pickup: armor_0
+PASS|Restart restores full fixed pickup: armor_1
+PASS|Restart restores full fixed pickup: armor_helmet
+PASS|Restart restores full fixed pickup: armor_shoulder_l
+PASS|Restart restores full fixed pickup: armor_shoulder_r
+PASS|Restart restores full fixed pickup: armor_glove_l
+PASS|Restart restores full fixed pickup: armor_glove_r
+PASS|Restart restores full fixed pickup: armor_belt
+PASS|Restart restores full fixed pickup: armor_legs
+PASS|Restart restores full fixed pickup: armor_boots
+PASS|Restart hides worn visual: helmet
+PASS|Restart hides worn visual: shoulder_l
+PASS|Restart hides worn visual: shoulder_r
+PASS|Restart hides worn visual: chest
+PASS|Restart hides worn visual: glove_l
+PASS|Restart hides worn visual: glove_r
+PASS|Restart hides worn visual: belt
+PASS|Restart hides worn visual: legs
+PASS|Restart hides worn visual: boots
+PASS|Helmet begins a normal hold
+PASS|Leaving pickup scope cancels hold without equipping
+PASS|Transient pickup exists before restart purge
+PASS|Restart purges uncollected dropped equipment
+FULL_ARMOR_SUMMARY|checks=404|failures=0

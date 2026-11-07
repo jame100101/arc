@@ -1,0 +1,109 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|sword initial attack starts|
+PASS|sword second press buffers in windup|
+PASS|sword queue spends no stamina and creates no hit ID|
+PASS|sword rapid requests cannot stack or refresh one-slot queue|
+PASS|sword recovery links directly into a second windup|
+PASS|sword second stroke carries source recovery progress|
+PASS|sword next cut pays its full stamina only when it starts|
+PASS|sword successful link consumes queued press|
+PASS|sword finite pair ends without hidden third swing|
+PASS|sword whiff pair never invents hitstop or damage|
+PASS|axe initial attack starts|
+PASS|axe second press buffers in windup|
+PASS|axe queue spends no stamina and creates no hit ID|
+PASS|axe rapid requests cannot stack or refresh one-slot queue|
+PASS|axe recovery links directly into a second windup|
+PASS|axe second stroke carries source recovery progress|
+PASS|axe next cut pays its full stamina only when it starts|
+PASS|axe successful link consumes queued press|
+PASS|axe finite pair ends without hidden third swing|
+PASS|axe whiff pair never invents hitstop or damage|
+PASS|Press-release between physics ticks preserves the attack edge|
+PASS|Fast same-tick click during swing buffers exactly one follow-up|
+PASS|Captured physical edge does not duplicate polled held input|
+PASS|Held initial attack remains a single swing|
+PASS|Holding queued press gives exactly one follow-up, not auto-fire|
+PASS|Rapid real mouse edges produce one follow-up|
+PASS|Rapid input edges leave no hidden backlog|
+PASS|Alternating fixture reaches second swing|
+PASS|A fresh press on second swing chains a third|
+PASS|Singlehand chain alternates authored first and second strokes|
+PASS|Three deliberate presses produce exactly three swings|
+PASS|sword local hold preserves buffered intent @30|
+PASS|sword buffered pair completes exactly twice @30|
+PASS|sword local hold preserves buffered intent @60|
+PASS|sword buffered pair completes exactly twice @60|
+PASS|sword local hold preserves buffered intent @120|
+PASS|sword buffered pair completes exactly twice @120|
+PASS|axe local hold preserves buffered intent @30|
+PASS|axe buffered pair completes exactly twice @30|
+PASS|axe local hold preserves buffered intent @60|
+PASS|axe buffered pair completes exactly twice @60|
+PASS|axe local hold preserves buffered intent @120|
+PASS|axe buffered pair completes exactly twice @120|
+PASS|Empty remaining stamina rejects follow-up without overdraft|
+PASS|Empty stamina never produces a free follow-up|
+PASS|Stamina recheck fixture queues follow-up|
+PASS|Stamina lost before consume drops queue and finishes original recovery|
+PASS|Later stamina recovery cannot revive a discarded request|
+PASS|Explicit cancellation clears pending follow-up|
+PASS|Weapon swap succeeds after cancellation|
+PASS|Weapon swap cannot inherit previous weapon's queue|
+PASS|Buffered attack preserves mid-swing equipment restrictions|
+PASS|Opening menu immediately drops swing and queued input|
+PASS|Held menu input never leaks buffered attack on resume|
+PASS|Fresh post-menu press is usable after button release|
+PASS|roll cancels swing and buffered continuation together|
+PASS|roll resume does not revive cancelled continuation|
+PASS|push cancels swing and buffered continuation together|
+PASS|push resume does not revive cancelled continuation|
+PASS|interact cancels swing and buffered continuation together|
+PASS|interact resume does not revive cancelled continuation|
+PASS|disabled cancels swing and buffered continuation together|
+PASS|disabled resume does not revive cancelled continuation|
+PASS|["spear", false] retains single-swing rejection contract|
+PASS|["spear", false] never enters onehand combo|
+PASS|sword live pair starts and buffers|
+PASS|sword arms and body use the same authored source clock|
+PASS|sword chained recovery does not snap back to an idle pose|base=0.03790m tip=0.08175m
+FAIL|sword chained loading has no doubled carry-fade acceleration|base=0.18526m tip=0.67932m
+PASS|sword live animated chain lands exactly once per stroke|expected=2 hits=2 events=2
+PASS|sword contacts apply exactly the canonical damage per stroke|
+PASS|sword separate accepted IDs each receive one contact response|
+PASS|sword second swing uses a genuinely distinct source animation|{ 0: "Sword_Attack", 1: "Sword_Regular_B" }
+PASS|sword live pair starts and buffers|
+PASS|sword third deliberate press queues return cut|
+PASS|sword arms and body use the same authored source clock|
+PASS|sword chained recovery does not snap back to an idle pose|base=0.03790m tip=0.08175m
+FAIL|sword chained loading has no doubled carry-fade acceleration|base=0.18526m tip=0.67932m
+PASS|sword live animated chain lands exactly once per stroke|expected=3 hits=3 events=3
+PASS|sword contacts apply exactly the canonical damage per stroke|
+PASS|sword separate accepted IDs each receive one contact response|
+PASS|sword second swing uses a genuinely distinct source animation|{ 0: "Sword_Attack", 1: "Sword_Regular_B" }
+PASS|axe live pair starts and buffers|
+PASS|axe arms and body use the same authored source clock|
+FAIL|axe chained recovery does not snap back to an idle pose|base=0.09329m tip=0.11831m
+FAIL|axe chained loading has no doubled carry-fade acceleration|base=0.29411m tip=0.41720m
+PASS|axe live animated chain lands exactly once per stroke|expected=2 hits=2 events=2
+PASS|axe contacts apply exactly the canonical damage per stroke|
+PASS|axe separate accepted IDs each receive one contact response|
+PASS|axe second swing uses a genuinely distinct source animation|{ 0: "Sword_Attack", 1: "Sword_Regular_B" }
+PASS|axe live pair starts and buffers|
+PASS|axe third deliberate press queues return cut|
+PASS|axe arms and body use the same authored source clock|
+FAIL|axe chained recovery does not snap back to an idle pose|base=0.09329m tip=0.11831m
+FAIL|axe chained loading has no doubled carry-fade acceleration|base=0.29411m tip=0.41720m
+PASS|axe live animated chain lands exactly once per stroke|expected=3 hits=3 events=3
+PASS|axe contacts apply exactly the canonical damage per stroke|
+PASS|axe separate accepted IDs each receive one contact response|
+PASS|axe second swing uses a genuinely distinct source animation|{ 0: "Sword_Attack", 1: "Sword_Regular_B" }
+PASS|World collision cannot buffer another cut during its interrupted recovery|
+PASS|Actual swept wall contact discards queued continuation|
+PASS|World collision blocks damage and never chains through the obstacle|
+PASS|Death clears queued attacks and rejects new attacks|
+PASS|Redeploy resets inventory, IDs and combo state|
+PASS|No audio sources across chained hits, misses, wall or cancellation|
+RESULT|MELEE_COMBO|passed=99|failed=6

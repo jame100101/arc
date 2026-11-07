@@ -1,0 +1,22 @@
+{
+  "exit_code": 0,
+  "pass_assertions": 112,
+  "warnings": [],
+  "errors": [],
+  "log_sha256": "ae3a6d97b5074c2ac9481f6efdb10240c7736b65f6174eecd8fa965754196bed",
+  "runtime_pin_mismatches": [],
+  "command": [
+    "godot",
+    "--headless",
+    "--path",
+    "/workspace/scratch/0978ed273db2/arc_motion_recovery/polish_20261107/natural_motion_review/removal_project",
+    "--fixed-fps",
+    "120",
+    "--script",
+    "res://tests/run_tests.gd",
+    "--",
+    "--hz=120"
+  ],
+  "scope": "Separate exact 120 Hz job rerun, not a replacement or clean rerun of the complete strict aggregate.",
+  "accepted": true
+}

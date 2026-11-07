@@ -10,7 +10,7 @@ const SPAWNS := {"sword":Vector3(-2.0,0,15.2),"axe":Vector3(-5.1,0,15.2),"spear"
 # Seconds of local contact hold / release. Heavier cuts resist longer, while
 # the spear retains its crisp thrust. These never change the unopposed swing.
 const CONTACT_RESPONSE := {
-	"sword":Vector2(0.050,0.070),
+	"sword":Vector2(0.065,0.055),
 	"axe":Vector2(0.060,0.085),
 	"spear":Vector2(0.035,0.055)}
 const CONTACT_RELEASE_SPEED := 0.35
@@ -281,7 +281,9 @@ func _start_attack(next_combo:=0,chained:=false,from_progress:=0.0) -> bool:
 	_hitstop_remaining=0.0;_contact_release_duration=0.0;_contact_release_elapsed=0.0
 	if is_instance_valid(trail):
 		trail.clear()
-		trail.color=Color(0.50,0.83,1.0,0.7) if attack_hand=="l" else Color(0.20,0.86,1.0,0.7)
+		trail.color=Color(0.78,0.90,1.0,0.52) if main_hand=="sword" else Color(0.20,0.86,1.0,0.7)
+		trail.lifetime=0.10 if main_hand=="sword" else 0.18
+		trail.width_fraction=0.16 if main_hand=="sword" else 0.22
 	mission.cancel_interaction()
 	_event("attack_started",{"weapon":"sword_off" if attack_hand=="l" else main_hand,"two_handed":false,"dual_wield":dual_wield,"attack_hand":attack_hand,"attack_id":attack_id,"cost":cost,"combo_index":combo_index,"combo_from_index":combo_from_index,"chained":combo_chained})
 	return true

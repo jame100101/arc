@@ -1,0 +1,7 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+RESULT|PASS|camera_riser_velocity_continuity|max vertical second difference 0.01445m at 30Hz
+RESULT|PASS|camera_riser_settles|height error 0.00038m
+RESULT|PASS|camera_reset_clears_vertical_momentum|height 2.0000 velocity 0.0000
+SUMMARY|hz=30|pass=3|fail=0

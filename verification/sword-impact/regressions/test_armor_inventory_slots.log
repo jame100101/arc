@@ -1,0 +1,57 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PASS|Nine real armor buttons and original icon controls
+PASS|Chest compatibility aliases point to chest only
+PASS|Existing demo inventory layout and 23 items unchanged
+PASS|Empty state safe and drop disabled
+PASS|Summary uses authoritative aggregate state
+PASS|Equipped status and durability: helmet
+PASS|Native click selects real slot and exact details: helmet
+PASS|Drop button names only selected item: helmet
+PASS|Drop button emits exact selected slot: helmet
+PASS|Equipped status and durability: shoulder_l
+PASS|Native click selects real slot and exact details: shoulder_l
+PASS|Drop button names only selected item: shoulder_l
+PASS|Drop button emits exact selected slot: shoulder_l
+PASS|Equipped status and durability: shoulder_r
+PASS|Native click selects real slot and exact details: shoulder_r
+PASS|Drop button names only selected item: shoulder_r
+PASS|Drop button emits exact selected slot: shoulder_r
+PASS|Equipped status and durability: chest
+PASS|Native click selects real slot and exact details: chest
+PASS|Drop button names only selected item: chest
+PASS|Drop button emits exact selected slot: chest
+PASS|Equipped status and durability: glove_l
+PASS|Native click selects real slot and exact details: glove_l
+PASS|Drop button names only selected item: glove_l
+PASS|Drop button emits exact selected slot: glove_l
+PASS|Equipped status and durability: glove_r
+PASS|Native click selects real slot and exact details: glove_r
+PASS|Drop button names only selected item: glove_r
+PASS|Drop button emits exact selected slot: glove_r
+PASS|Equipped status and durability: belt
+PASS|Native click selects real slot and exact details: belt
+PASS|Drop button names only selected item: belt
+PASS|Drop button emits exact selected slot: belt
+PASS|Equipped status and durability: legs
+PASS|Native click selects real slot and exact details: legs
+PASS|Drop button names only selected item: legs
+PASS|Drop button emits exact selected slot: legs
+PASS|Equipped status and durability: boots
+PASS|Native click selects real slot and exact details: boots
+PASS|Drop button names only selected item: boots
+PASS|Drop button emits exact selected slot: boots
+PASS|Broken armor remains visibly equipped and droppable
+PASS|Selected details track durability and total reduction changes
+PASS|Selected slot immediately clears after drop
+PASS|Empty slot cannot emit drop even through repeated action
+PASS|Ring click explicitly identifies sample equipment
+PASS|Live armor refresh does not overwrite sample details
+PASS|Live armor refresh does not overwrite selected inventory item
+PASS|Live armor refresh does not overwrite ability guide
+PASS|Manifest changes preserve real armor selection details
+PASS|Close and reopen restores selected armor details
+PASS|Legacy chest-only state remains supported
+PASS|Returning to completely empty state clears stale equipment
+PASS|Footer distinguishes all nine real slots from samples
+ARMOR_UI_RESULT|checks=54|failures=0

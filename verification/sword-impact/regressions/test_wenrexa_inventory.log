@@ -1,0 +1,28 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Inventory starts closed
+PASS|Tab opens inventory and pauses gameplay
+PASS|Six native grids, 252 interactive cells
+PASS|All 23 reference inventory items populated
+PASS|Player input isolated while inventory is open
+PASS|Attribute panel supports native wheel scrolling
+PASS|Native cell mouse click selects item
+PASS|Right-click transfers item and releases source cells
+PASS|Multi-cell pumpkin fits clear destination
+PASS|Multi-cell item moves across containers
+PASS|Out-of-bounds move rejected
+PASS|Overlapping move rejected
+PASS|Rejected movement leaves item unchanged
+PASS|Native mouse drag moves multi-cell axe
+PASS|Native invalid drag rolls back without losing item
+PASS|Details button hides attribute body
+PASS|Details button restores attribute body
+PASS|Abilities button opens action guide
+PASS|Field state reflected separately from reference sample statistics
+PASS|Tab closes inventory and restores player input
+PASS|Closing and reopening preserves inventory arrangement
+PASS|Escape closes inventory
+PASS|Close button restores gameplay
+PASS|No audio nodes were introduced
+WENREXA_RESULT|assertions=24|failures=0

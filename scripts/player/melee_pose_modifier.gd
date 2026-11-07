@@ -475,7 +475,9 @@ func _body_owns_strike() -> bool:
 
 func get_one_hand_attack_sample(index:int, sample_phase:String, p:float) -> Dictionary:
 	# Deterministic shared clock for the body modifier (which runs first)
-	# and the later arm/weapon modifier. Preserve the original first cut.
+	# and the later arm/weapon modifier. Sword anticipation and acceleration
+	# are shared; axe source timing remains unchanged.
+	if kind=="sword":p=AttackTiming.sword_progress(index,sample_phase,p)
 	var clip:="Sword_Regular_B" if index==1 else "Sword_Attack"
 	var time:=0.0
 	if index==1:
@@ -486,8 +488,8 @@ func get_one_hand_attack_sample(index:int, sample_phase:String, p:float) -> Dict
 	else:
 		match sample_phase:
 			"windup":time=lerpf(0.0,0.30,p)
-			"attack":time=lerpf(0.30,0.63,p)
-			_:time=lerpf(0.63,0.74,smoothstep(0.0,0.28,p))
+			"attack":time=lerpf(0.30,0.55 if kind=="sword" else 0.63,p)
+			_:time=lerpf(0.55 if kind=="sword" else 0.63,0.74,smoothstep(0.0,0.48 if kind=="sword" else 0.28,p))
 	return {"clip":clip,"time":time}
 
 func get_one_hand_chain_blend(p:float) -> float:
@@ -604,6 +606,8 @@ func _apply_adapted_motion(sk: Skeleton3D) -> bool:
 	return true
 
 func _sample_smooth_rotation(anim: Animation, track: int, time: float) -> Quaternion:
+	if kind=="sword" and source_clip in ["Sword_Attack","Sword_Regular_B"]:
+		return AttackTiming.sword_rotation(anim,track,time)
 	# Preserve the recorded arc while spreading a very sharp 30Hz source cut
 	# over neighbouring samples. This is temporal quaternion filtering, not
 	# an interpolation between three fixed weapon transforms.

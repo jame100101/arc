@@ -13,7 +13,7 @@ func check(ok:bool,label:String,detail:="") -> void:
 func _initialize() -> void:
 	var combat:=Combat.new()
 	combat.player=PlayerController.new()
-	for config in [["sword",false,0.050,0.070],["axe",false,0.060,0.085],["spear",false,0.035,0.055]]:
+	for config in [["sword",false,0.065,0.055],["axe",false,0.060,0.085],["spear",false,0.035,0.055]]:
 		combat.main_hand=config[0];combat.two_handed=config[1]
 		var label:="%s/%dh"%[config[0],2 if config[1] else 1]
 		for hz in [30,60,120]:

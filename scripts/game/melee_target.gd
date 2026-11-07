@@ -1,6 +1,9 @@
 extends StaticBody3D
 ## Explicit stationary training rig, not claimed as enemy AI.
-const RECOIL_DURATION := 0.22
+const RECOIL_DURATION := 0.38
+const PLATE_REST := Vector3(0, 1.15, 0)
+const PLATE_COLOR := Color("7f9da6")
+const CONTACT_COLOR := Color("ffdda0")
 var combat: Node3D
 var health := 600
 var max_health := 600
@@ -15,14 +18,16 @@ var bar: Label3D
 var arm: Node3D
 var _recovering := false
 var _plate_root: Node3D
+var _plate_collision: CollisionShape3D
 var _contact_recoil := Vector3.ZERO
+var _contact_translation := Vector3.ZERO
 var _recoil_elapsed := RECOIL_DURATION
 func _ready() -> void:
 	collision_layer=8;collision_mask=0
 	add_to_group("melee_targets")
 	# Match contact geometry to visible plate, head and stem.
 	var cs:=CollisionShape3D.new();var shape:=BoxShape3D.new()
-	shape.size=Vector3(0.66,0.73,0.34);cs.shape=shape;cs.position.y=1.15;add_child(cs)
+	shape.size=Vector3(0.66,0.73,0.34);cs.shape=shape;cs.position.y=1.15;add_child(cs);_plate_collision=cs
 	var head_cs:=CollisionShape3D.new();var head_shape:=SphereShape3D.new()
 	head_shape.radius=0.16;head_cs.shape=head_shape;head_cs.position.y=1.72;add_child(head_cs)
 	var stem_cs:=CollisionShape3D.new();var stem_shape:=CylinderShape3D.new()
@@ -53,30 +58,32 @@ func _add_mesh(mesh: Mesh, pos: Vector3, color: Color) -> MeshInstance3D:
 	var mat:=StandardMaterial3D.new();mat.albedo_color=color;mat.metallic=0.6;mat.roughness=0.4
 	m.material_override=mat;add_child(m);return m
 func receive_hit(amount: int, attack_id: int, point: Vector3) -> bool:
-	if health<=0 or last_attack_id==attack_id: return false
+	if amount<=0 or health<=0 or last_attack_id==attack_id: return false
 	last_attack_id=attack_id;hit_count+=1;health=maxi(0,health-amount)
-	plate.material_override.albedo_color=Color("e8b36e")
-	# The mounted plate and its strips shudder together. Keep the static body,
-	# all collision shapes, stem and striker arm fixed: this is not knockback.
+	# Contact bends the mounted plate, not the stationary training-rig body.
+	# Its collider follows the same small transform so subsequent blade sweeps
+	# still strike visible geometry, including during rapid repeated attacks.
 	var incoming:Vector3=global_basis.inverse()*(global_position-combat.player.global_position)
 	incoming.y=0.0;incoming=incoming.normalized()
-	var strength:=clampf(float(amount)/185.0,0.55,1.0)
-	var offset:=clampf(to_local(point).x/0.33,-1.0,1.0)
-	_contact_recoil=Vector3(incoming.z*0.065,-incoming.x*0.045,-offset*0.020)*strength
+	if incoming.is_zero_approx():incoming=Vector3.FORWARD
+	var strength:=clampf(float(amount)/185.0,0.65,1.0)
+	var contact:=to_local(point)-PLATE_REST
+	contact=Vector3(clampf(contact.x,-0.33,0.33),clampf(contact.y,-0.365,0.365),clampf(contact.z,-0.17,0.17))
+	var torque:=contact.cross(incoming)
+	_contact_recoil=(Vector3(incoming.z*0.15,0.0,-incoming.x*0.15)+torque*0.16)*strength
+	_contact_translation=incoming*0.018*strength
 	_recoil_elapsed=0.0
+	_apply_contact_response()
 	combat.impact(point,Color("7af6ff"))
 	if health<=0:respawn_time=4.0;collision_layer=0;plate.rotation.z=0.35
 	_update_label();return true
 func _physics_process(delta:float) -> void:
-	_recoil_elapsed=minf(RECOIL_DURATION,_recoil_elapsed+delta)
-	var recoil_t:=_recoil_elapsed/RECOIL_DURATION
-	var recoil:=sin(recoil_t*TAU*1.25)*exp(-recoil_t*4.0)*(1.0-smoothstep(0.65,1.0,recoil_t))
-	_plate_root.rotation=_contact_recoil*recoil
+	_recoil_elapsed=minf(RECOIL_DURATION,_recoil_elapsed+maxf(delta,0.0))
+	_apply_contact_response()
 	if health<=0:
 		respawn_time-=delta
 		if respawn_time<=0: reset_target()
 		return
-	plate.material_override.albedo_color=plate.material_override.albedo_color.lerp(Color("7f9da6"),delta*7)
 	if not striker:return
 	if not armed:
 		arm.rotation.y=move_toward(arm.rotation.y,1.3,delta*8.0);_recovering=false
@@ -99,6 +106,22 @@ func _physics_process(delta:float) -> void:
 		arm.rotation.y=0.0
 		strike_player()
 		clock=0.0;_recovering=true
+func _apply_contact_response() -> void:
+	# An immediate dent-like kick reads on the contact frame, reaches maximum
+	# deflection in 30 ms, then makes one small damped rebound before settling.
+	var recoil:=0.0
+	if _recoil_elapsed<0.03:
+		recoil=lerpf(0.65,1.0,smoothstep(0.0,0.03,_recoil_elapsed))
+	elif _recoil_elapsed<RECOIL_DURATION:
+		var recovery:=_recoil_elapsed-0.03
+		recoil=cos(recovery*23.0)*exp(-recovery*11.0)*(1.0-smoothstep(0.25,0.35,recovery))
+	_plate_root.rotation=_contact_recoil*recoil
+	_plate_root.position=PLATE_REST+_contact_translation*recoil
+	_plate_collision.transform=_plate_root.transform
+	# A brief contact flash, not a lingering damage tint or an added light.
+	var flash:=1.0-smoothstep(0.035,0.14,_recoil_elapsed)
+	plate.material_override.albedo_color=PLATE_COLOR.lerp(CONTACT_COLOR,flash)
+
 func strike_player() -> bool:
 	var from:=arm.to_global(Vector3(0.10,0,0.10))
 	var tip:=arm.to_global(Vector3(0.10,0,-1.20))
@@ -115,5 +138,5 @@ func _update_label() -> void:
 	bar.modulate=Color("ffbc78") if armed and clock>1.4 else Color("e4eee8")
 func reset_target() -> void:
 	health=max_health;last_attack_id=-1;collision_layer=8;clock=0;_recovering=false;arm.rotation.y=1.3;plate.rotation=Vector3.ZERO
-	_contact_recoil=Vector3.ZERO;_recoil_elapsed=RECOIL_DURATION;_plate_root.rotation=Vector3.ZERO
-	plate.material_override.albedo_color=Color("7f9da6");_update_label()
+	_contact_recoil=Vector3.ZERO;_contact_translation=Vector3.ZERO;_recoil_elapsed=RECOIL_DURATION
+	respawn_time=0.0;_apply_contact_response();_update_label()

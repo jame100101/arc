@@ -1,0 +1,70 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PASS|Accept contact @30 (0.0, 0.0, -1.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 30 Hz
+PASS|Exact settled pose and color
+PASS|Accept contact @30 (0.0, 0.0, 1.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 30 Hz
+PASS|Exact settled pose and color
+PASS|Accept contact @30 (1.0, 0.0, 0.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 30 Hz
+PASS|Exact settled pose and color
+PASS|Accept contact @60 (0.0, 0.0, -1.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 60 Hz
+PASS|Exact settled pose and color
+PASS|Accept contact @60 (0.0, 0.0, 1.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 60 Hz
+PASS|Exact settled pose and color
+PASS|Accept contact @60 (1.0, 0.0, 0.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 60 Hz
+PASS|Exact settled pose and color
+PASS|Accept contact @120 (0.0, 0.0, -1.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 120 Hz
+PASS|Exact settled pose and color
+PASS|Accept contact @120 (0.0, 0.0, 1.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 120 Hz
+PASS|Exact settled pose and color
+PASS|Accept contact @120 (1.0, 0.0, 0.0)
+PASS|Immediate visible contact recoil
+PASS|Immediate brief contact flash
+PASS|Duplicate cannot reset recoil or create damage/impact
+PASS|Plate collision aligned; body/head/stem stationary throughout recoil
+PASS|Legible bounded recoil at 120 Hz
+PASS|Exact settled pose and color
+PASS|Opposite contact positions twist plate in opposite directions
+PASS|Reset clears active response and restores alignment immediately
+PASS|Zero damage cannot trigger feedback
+PASS|Disabled target rejects feedback
+RESULT|TARGET_RESPONSE|passed=67|failed=0

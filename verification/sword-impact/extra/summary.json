@@ -1,0 +1,65 @@
+{
+  "results": [
+    {
+      "fixture": "target_response",
+      "summary": [
+        "RESULT|TARGET_RESPONSE|passed=67|failed=0"
+      ],
+      "failures": [],
+      "errors_or_warnings": [],
+      "sha256": "f5956b824dc5c5741069420b1254153ee5eff7f76730571c61f14b4c04ae97f4"
+    },
+    {
+      "fixture": "combo_30",
+      "summary": [
+        "RESULT|MELEE_COMBO|passed=99|failed=6"
+      ],
+      "failures": [
+        "FAIL|sword chained loading has no doubled carry-fade acceleration|base=0.19717m tip=0.73044m",
+        "FAIL|sword chained loading has no doubled carry-fade acceleration|base=0.19717m tip=0.73044m",
+        "FAIL|axe chained recovery does not snap back to an idle pose|base=0.09329m tip=0.11831m",
+        "FAIL|axe chained loading has no doubled carry-fade acceleration|base=0.29411m tip=0.41720m",
+        "FAIL|axe chained recovery does not snap back to an idle pose|base=0.09329m tip=0.11831m",
+        "FAIL|axe chained loading has no doubled carry-fade acceleration|base=0.29411m tip=0.41720m"
+      ],
+      "errors_or_warnings": [],
+      "sha256": "746241c8932eede55b665c445cb688d76044277ae643693f6f3965f94b14a37f"
+    },
+    {
+      "fixture": "combo_60",
+      "summary": [
+        "RESULT|MELEE_COMBO|passed=105|failed=0"
+      ],
+      "failures": [],
+      "errors_or_warnings": [],
+      "sha256": "8abcd90ef36d02bf79a434c0da878850df982d22ed152bcacf71ddfaf57beae5"
+    },
+    {
+      "fixture": "combo_120",
+      "summary": [
+        "RESULT|MELEE_COMBO|passed=105|failed=0"
+      ],
+      "failures": [],
+      "errors_or_warnings": [],
+      "sha256": "ecad1d8461059730ba61b53c62c43dbab0149f00d152b8ca46b116e6dbeea504"
+    },
+    {
+      "fixture": "baseline_combo_30",
+      "summary": [
+        "RESULT|MELEE_COMBO|passed=99|failed=6"
+      ],
+      "failures": [
+        "FAIL|sword chained loading has no doubled carry-fade acceleration|base=0.18526m tip=0.67932m",
+        "FAIL|sword chained loading has no doubled carry-fade acceleration|base=0.18526m tip=0.67932m",
+        "FAIL|axe chained recovery does not snap back to an idle pose|base=0.09329m tip=0.11831m",
+        "FAIL|axe chained loading has no doubled carry-fade acceleration|base=0.29411m tip=0.41720m",
+        "FAIL|axe chained recovery does not snap back to an idle pose|base=0.09329m tip=0.11831m",
+        "FAIL|axe chained loading has no doubled carry-fade acceleration|base=0.29411m tip=0.41720m"
+      ],
+      "errors_or_warnings": [],
+      "sha256": "1260fff75404400b1e5fc1da04f5b355f2a18bb3a2bf3aa3540f711a12d0ba37"
+    }
+  ],
+  "rate_scope": "Combo uses 60 Hz physics; --fixed-fps sets presentation rate, and its built-in numerical contact-clock fixtures separately test 30/60/120 Hz. Target response fixture directly tests 30/60/120 Hz.",
+  "baseline_comparison": "Same six combo30 failing assertions already occur in preserved baseline, identical test SHA256. Sword loading sampled displacement increased from base 0.18526m / tip 0.67932m to 0.19717m / 0.73044m; axe values unchanged."
+}

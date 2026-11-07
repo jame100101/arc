@@ -1,0 +1,52 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Queued body begins at previous recovery sword/idle/0|max 0.000000298
+PASS|Direct seek reconstructs weighted previous recovery sword/idle/0|max 0.000000298
+PASS|Body bridge ends with current clip sword/idle/0|
+PASS|Body and arms share clip/time sword/idle/0|
+PASS|Queued body begins at previous recovery sword/idle/1|max 0.000000335
+PASS|Direct seek reconstructs weighted previous recovery sword/idle/1|max 0.000000335
+PASS|Body bridge ends with current clip sword/idle/1|
+PASS|Body and arms share clip/time sword/idle/1|
+PASS|Queued body begins at previous recovery sword/jog/0|max 0.000000275
+PASS|Direct seek reconstructs weighted previous recovery sword/jog/0|max 0.000000275
+PASS|Body bridge ends with current clip sword/jog/0|
+PASS|Body and arms share clip/time sword/jog/0|
+PASS|Queued body begins at previous recovery sword/jog/1|max 0.000000362
+PASS|Direct seek reconstructs weighted previous recovery sword/jog/1|max 0.000000275
+PASS|Body bridge ends with current clip sword/jog/1|
+PASS|Body and arms share clip/time sword/jog/1|
+PASS|Queued body begins at previous recovery sword/crouch_walk/0|max 0.000000401
+PASS|Direct seek reconstructs weighted previous recovery sword/crouch_walk/0|max 0.000000401
+PASS|Body bridge ends with current clip sword/crouch_walk/0|
+PASS|Body and arms share clip/time sword/crouch_walk/0|
+PASS|Queued body begins at previous recovery sword/crouch_walk/1|max 0.000000401
+PASS|Direct seek reconstructs weighted previous recovery sword/crouch_walk/1|max 0.000000401
+PASS|Body bridge ends with current clip sword/crouch_walk/1|
+PASS|Body and arms share clip/time sword/crouch_walk/1|
+PASS|Queued body begins at previous recovery axe/idle/0|max 0.000000321
+PASS|Direct seek reconstructs weighted previous recovery axe/idle/0|max 0.000000321
+PASS|Body bridge ends with current clip axe/idle/0|
+PASS|Body and arms share clip/time axe/idle/0|
+PASS|Queued body begins at previous recovery axe/idle/1|max 0.000000238
+PASS|Direct seek reconstructs weighted previous recovery axe/idle/1|max 0.000000238
+PASS|Body bridge ends with current clip axe/idle/1|
+PASS|Body and arms share clip/time axe/idle/1|
+PASS|Queued body begins at previous recovery axe/jog/0|max 0.000000275
+PASS|Direct seek reconstructs weighted previous recovery axe/jog/0|max 0.000000321
+PASS|Body bridge ends with current clip axe/jog/0|
+PASS|Body and arms share clip/time axe/jog/0|
+PASS|Queued body begins at previous recovery axe/jog/1|max 0.000000362
+PASS|Direct seek reconstructs weighted previous recovery axe/jog/1|max 0.000000275
+PASS|Body bridge ends with current clip axe/jog/1|
+PASS|Body and arms share clip/time axe/jog/1|
+PASS|Queued body begins at previous recovery axe/crouch_walk/0|max 0.000000401
+PASS|Direct seek reconstructs weighted previous recovery axe/crouch_walk/0|max 0.000000401
+PASS|Body bridge ends with current clip axe/crouch_walk/0|
+PASS|Body and arms share clip/time axe/crouch_walk/0|
+PASS|Queued body begins at previous recovery axe/crouch_walk/1|max 0.000000401
+PASS|Direct seek reconstructs weighted previous recovery axe/crouch_walk/1|max 0.000000401
+PASS|Body bridge ends with current clip axe/crouch_walk/1|
+PASS|Body and arms share clip/time axe/crouch_walk/1|
+RESULT|MELEE_BODY_COMBO|passed=48|failed=0

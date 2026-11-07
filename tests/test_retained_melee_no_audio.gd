@@ -62,7 +62,7 @@ func test_hit(kind: String, two: bool) -> void:
  check(combat.contact_feedback_count == effects_before + 1 and audio_created == 0 and accepted_events == events_before + 1,
   "One accepted contact creates exactly one feedback with no sound " + label,
   "feedback=%d audio=%d events=%d" % [combat.contact_feedback_count-effects_before,audio_created-audio_before,accepted_events-events_before])
- var expected := (0.085 if two else 0.060) if kind == "axe" else ((0.070 if two else 0.050) if kind == "sword" else 0.035)
+ var expected := (0.085 if two else 0.060) if kind == "axe" else ((0.070 if two else 0.065) if kind == "sword" else 0.035)
  check(not contact_holds.is_empty() and absf(contact_holds[-1] - expected) < 0.00001 and audio_created == 0, "Contact schedules correct local hold without audio " + label,
   "hold=%.5fs audio_created=%d" % [contact_holds[-1] if not contact_holds.is_empty() else -1.0, audio_created])
  # The accepted hit can occur on an interpolated blade sample even when
@@ -83,15 +83,18 @@ func test_hit(kind: String, two: bool) -> void:
  check(is_equal_approx(combat.phase_time, phase_time_before), "Contact pauses only attack phase time " + label)
  check(pc.global_position.distance_to(start) > 0.00001 and is_equal_approx(Engine.time_scale, 1.0),
   "Player physics advances during local hitstop " + label, "movement=%.8fm time_scale=%.2f" % [pc.global_position.distance_to(start),Engine.time_scale])
- check(target._plate_root.rotation.length() > 0.001 and target._plate_root.rotation.length() < 0.045,
+ check(target._plate_root.rotation.length() > 0.001 and target._plate_root.rotation.length() < 0.22,
   "Confirmed hit gives mounted plate a bounded silent recoil " + label, "rotation=%.5frad" % target._plate_root.rotation.length())
  var collision_unchanged: bool = target.global_transform.is_equal_approx(target_transform)
  var collision_index := 0
  for child in target.get_children():
-  if child is CollisionShape3D:
+  if child == target._plate_collision:
+   collision_unchanged = collision_unchanged and child.transform.is_equal_approx(target._plate_root.transform)
+   collision_index += 1
+  elif child is CollisionShape3D:
    collision_unchanged = collision_unchanged and child.global_transform.is_equal_approx(collision_transforms[collision_index])
    collision_index += 1
- check(collision_unchanged, "Target recoil does not move its body or collision shapes " + label)
+ check(collision_unchanged, "Target body stays fixed and plate collision follows visible recoil " + label)
  Input.action_release("move_right")
  check(combat._ray(confirmed_base, confirmed_tip, 11).get("collider") == target, "Repeated-sweep fixture still intersects real target " + label)
  combat._sweep_valid = false

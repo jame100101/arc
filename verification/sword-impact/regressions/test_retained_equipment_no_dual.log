@@ -1,0 +1,24 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Only original four weapon pickups
+PASS|No second-sword catalog entry
+PASS|Original pickup sword
+PASS|Original pickup axe
+PASS|Original pickup spear
+PASS|Original pickup shield
+PASS|Sword and shield remain real equipped items
+PASS|Historical dual requests rejected
+PASS|No dual input actions registered
+PASS|Removed physical keys and middle mouse have no equipment or attack effect
+PASS|No phantom left attack
+PASS|Retained main-hand equip sword
+PASS|Shield remains equipped with sword
+PASS|Retained main-hand equip axe
+PASS|Shield remains equipped with axe
+PASS|Retained main-hand equip spear
+PASS|Shield remains equipped with spear
+PASS|Direct obsolete pose flags cannot enable dual
+PASS|No live dual inventory item or button
+PASS|Controls describe retained equipment only
+RESULT|RETAINED_NO_DUAL|passed=20|failed=0

@@ -1,0 +1,13 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+INFO|collision regressions physics_hz=120 engine=4.6.3-stable (official)
+RESULT|PASS|roll_low_roof_exit|began=true top=1.0007 height=1.000 state=GROUND
+RESULT|PASS|roll_stance_recovers|height=1.800 crouched=false
+RESULT|PASS|slide_low_roof_exit|began=true top=1.0007 height=1.000 state=GROUND
+RESULT|PASS|slide_stance_recovers|height=1.800 crouched=false
+RESULT|PASS|roll_wall_sweep|min_z=-5.6492 face=-6.000 max_y=0.0005
+RESULT|PASS|slide_wall_sweep|min_z=-5.6484 face=-6.000 max_y=0.0005
+RESULT|PASS|respawn_cancels_traverse_and_input|began=true kind=0 cleared=true state=GROUND vy=-0.075
+RESULT|PASS|traverse_dynamic_obstruction_aborts|began=true state=GROUND kind=0 y=0.000
+SUMMARY|collision_hz=120|pass=8|fail=0

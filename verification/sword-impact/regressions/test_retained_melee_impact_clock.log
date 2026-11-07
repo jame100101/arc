@@ -1,0 +1,36 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PASS|Frame-independent contact clock sword/1h @ 30|advance=0.9171250 expected=0.9171250
+PASS|Contact never reverses, speeds up or sticks sword/1h @ 30|
+PASS|Frame-independent contact clock sword/1h @ 60|advance=0.9171250 expected=0.9171250
+PASS|Contact never reverses, speeds up or sticks sword/1h @ 60|
+PASS|Frame-independent contact clock sword/1h @ 120|advance=0.9171250 expected=0.9171250
+PASS|Contact never reverses, speeds up or sticks sword/1h @ 120|
+PASS|Hold consumes no release time sword/1h|
+PASS|Smooth resisted release accelerates to normal sword/1h|
+PASS|Large tick preserves remainder after contact sword/1h|
+PASS|Cancellation removes all contact timing sword/1h|
+PASS|Frame-independent contact clock axe/1h @ 30|advance=0.9123750 expected=0.9123750
+PASS|Contact never reverses, speeds up or sticks axe/1h @ 30|
+PASS|Frame-independent contact clock axe/1h @ 60|advance=0.9123750 expected=0.9123750
+PASS|Contact never reverses, speeds up or sticks axe/1h @ 60|
+PASS|Frame-independent contact clock axe/1h @ 120|advance=0.9123750 expected=0.9123750
+PASS|Contact never reverses, speeds up or sticks axe/1h @ 120|
+PASS|Hold consumes no release time axe/1h|
+PASS|Smooth resisted release accelerates to normal axe/1h|
+PASS|Large tick preserves remainder after contact axe/1h|
+PASS|Cancellation removes all contact timing axe/1h|
+PASS|Frame-independent contact clock spear/1h @ 30|advance=0.9471250 expected=0.9471250
+PASS|Contact never reverses, speeds up or sticks spear/1h @ 30|
+PASS|Frame-independent contact clock spear/1h @ 60|advance=0.9471250 expected=0.9471250
+PASS|Contact never reverses, speeds up or sticks spear/1h @ 60|
+PASS|Frame-independent contact clock spear/1h @ 120|advance=0.9471250 expected=0.9471250
+PASS|Contact never reverses, speeds up or sticks spear/1h @ 120|
+PASS|Hold consumes no release time spear/1h|
+PASS|Smooth resisted release accelerates to normal spear/1h|
+PASS|Large tick preserves remainder after contact spear/1h|
+PASS|Cancellation removes all contact timing spear/1h|
+PASS|No contact leaves animation clock unchanged|
+PASS|Negative delta cannot rewind animation|
+PASS|Contact clock never changes global time scale|
+RESULT|MELEE_IMPACT_CLOCK|passed=33|failed=0

@@ -1,0 +1,29 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|initial objective
+PASS|field spawn
+PASS|remote hold cannot loot
+PASS|gate requires both supplies and cell
+PASS|hold progress visible
+PASS|release cancels progress
+PASS|leaving range cancels progress
+PASS|wall blocks collection despite reach
+PASS|first supply acquired
+PASS|duplicate collection prevented
+PASS|searched case remains solid with opened lid
+PASS|elevated supply acquired
+PASS|cell acquired
+PASS|power objective unlocked
+PASS|closed gate physically blocks
+PASS|console opens gate with all requirements
+PASS|gate only rises while player waits beside it
+PASS|full player capsule fits under opened gate
+PASS|opened gate clears walking passage
+PASS|extraction requires dwell
+PASS|exit zone cancels extraction
+PASS|complete loop reaches success
+PASS|restart clears mission state
+PASS|restart moves player clear before gate closes
+PASS|restart restores supplies and collision
+FIELD_MISSION_RESULT|assertions=25|failures=0

@@ -1,0 +1,1598 @@
+{
+  "method": "Real field_run scene with normal InputEventKey/MouseButton routing, not human play; no animation seeks, phase writes, injected damage or stat refill",
+  "fixtures": [
+    "starting teleports",
+    "full armor",
+    "fixed following review camera"
+  ],
+  "fps": 60,
+  "delivery_fps": 30,
+  "total_frames": 2250,
+  "checks": [
+    {
+      "check": "Sword pickup exists",
+      "passed": true
+    },
+    {
+      "check": "Normal E pickup equips single sword",
+      "passed": true
+    },
+    {
+      "check": "One sword miss without a target hit",
+      "passed": true
+    },
+    {
+      "check": "One sword cut with actual swept hit",
+      "passed": true
+    },
+    {
+      "check": "Exactly two combo attacks",
+      "passed": true
+    },
+    {
+      "check": "Two actual swept target hits",
+      "passed": true
+    },
+    {
+      "check": "Normal F unequips weapon",
+      "passed": true
+    },
+    {
+      "check": "Original slide enters and fully recovers",
+      "passed": true
+    },
+    {
+      "check": "Original roll enters and fully recovers",
+      "passed": true
+    },
+    {
+      "check": "Original climb enters and fully recovers",
+      "passed": true
+    },
+    {
+      "check": "No dual-wield frame",
+      "passed": true
+    },
+    {
+      "check": "Walk/run/crouch reached real controller motion",
+      "passed": true
+    }
+  ],
+  "failed": 0,
+  "inputs": [
+    {
+      "down": false,
+      "frame": 20,
+      "key": "W",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 20,
+      "key": "Shift",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 20,
+      "key": "Ctrl",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 20,
+      "key": "Space",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 20,
+      "key": "V",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 20,
+      "key": "E",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 20,
+      "key": "F",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 20,
+      "key": "Z",
+      "segment": "pickup"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 20,
+      "segment": "pickup"
+    },
+    {
+      "down": true,
+      "frame": 44,
+      "key": "E",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 128,
+      "key": "E",
+      "segment": "pickup"
+    },
+    {
+      "down": false,
+      "frame": 148,
+      "key": "W",
+      "segment": "sword_miss"
+    },
+    {
+      "down": false,
+      "frame": 148,
+      "key": "Shift",
+      "segment": "sword_miss"
+    },
+    {
+      "down": false,
+      "frame": 148,
+      "key": "Ctrl",
+      "segment": "sword_miss"
+    },
+    {
+      "down": false,
+      "frame": 148,
+      "key": "Space",
+      "segment": "sword_miss"
+    },
+    {
+      "down": false,
+      "frame": 148,
+      "key": "V",
+      "segment": "sword_miss"
+    },
+    {
+      "down": false,
+      "frame": 148,
+      "key": "E",
+      "segment": "sword_miss"
+    },
+    {
+      "down": false,
+      "frame": 148,
+      "key": "F",
+      "segment": "sword_miss"
+    },
+    {
+      "down": false,
+      "frame": 148,
+      "key": "Z",
+      "segment": "sword_miss"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 148,
+      "segment": "sword_miss"
+    },
+    {
+      "button": "LMB",
+      "down": true,
+      "frame": 202,
+      "segment": "sword_miss"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 204,
+      "segment": "sword_miss"
+    },
+    {
+      "down": false,
+      "frame": 356,
+      "key": "W",
+      "segment": "sword_hit"
+    },
+    {
+      "down": false,
+      "frame": 356,
+      "key": "Shift",
+      "segment": "sword_hit"
+    },
+    {
+      "down": false,
+      "frame": 356,
+      "key": "Ctrl",
+      "segment": "sword_hit"
+    },
+    {
+      "down": false,
+      "frame": 356,
+      "key": "Space",
+      "segment": "sword_hit"
+    },
+    {
+      "down": false,
+      "frame": 356,
+      "key": "V",
+      "segment": "sword_hit"
+    },
+    {
+      "down": false,
+      "frame": 356,
+      "key": "E",
+      "segment": "sword_hit"
+    },
+    {
+      "down": false,
+      "frame": 356,
+      "key": "F",
+      "segment": "sword_hit"
+    },
+    {
+      "down": false,
+      "frame": 356,
+      "key": "Z",
+      "segment": "sword_hit"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 356,
+      "segment": "sword_hit"
+    },
+    {
+      "button": "LMB",
+      "down": true,
+      "frame": 410,
+      "segment": "sword_hit"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 412,
+      "segment": "sword_hit"
+    },
+    {
+      "down": false,
+      "frame": 564,
+      "key": "W",
+      "segment": "sword_combo"
+    },
+    {
+      "down": false,
+      "frame": 564,
+      "key": "Shift",
+      "segment": "sword_combo"
+    },
+    {
+      "down": false,
+      "frame": 564,
+      "key": "Ctrl",
+      "segment": "sword_combo"
+    },
+    {
+      "down": false,
+      "frame": 564,
+      "key": "Space",
+      "segment": "sword_combo"
+    },
+    {
+      "down": false,
+      "frame": 564,
+      "key": "V",
+      "segment": "sword_combo"
+    },
+    {
+      "down": false,
+      "frame": 564,
+      "key": "E",
+      "segment": "sword_combo"
+    },
+    {
+      "down": false,
+      "frame": 564,
+      "key": "F",
+      "segment": "sword_combo"
+    },
+    {
+      "down": false,
+      "frame": 564,
+      "key": "Z",
+      "segment": "sword_combo"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 564,
+      "segment": "sword_combo"
+    },
+    {
+      "button": "LMB",
+      "down": true,
+      "frame": 618,
+      "segment": "sword_combo"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 620,
+      "segment": "sword_combo"
+    },
+    {
+      "button": "LMB",
+      "down": true,
+      "frame": 622,
+      "segment": "sword_combo"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 624,
+      "segment": "sword_combo"
+    },
+    {
+      "down": false,
+      "frame": 836,
+      "key": "W",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 836,
+      "key": "Shift",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 836,
+      "key": "Ctrl",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 836,
+      "key": "Space",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 836,
+      "key": "V",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 836,
+      "key": "E",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 836,
+      "key": "F",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 836,
+      "key": "Z",
+      "segment": "moving_strike"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 836,
+      "segment": "moving_strike"
+    },
+    {
+      "down": true,
+      "frame": 890,
+      "key": "W",
+      "segment": "moving_strike"
+    },
+    {
+      "button": "LMB",
+      "down": true,
+      "frame": 910,
+      "segment": "moving_strike"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 912,
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 1024,
+      "key": "W",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 1024,
+      "key": "Shift",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 1024,
+      "key": "Ctrl",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 1024,
+      "key": "Space",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 1024,
+      "key": "V",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 1024,
+      "key": "E",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 1024,
+      "key": "F",
+      "segment": "moving_strike"
+    },
+    {
+      "down": false,
+      "frame": 1024,
+      "key": "Z",
+      "segment": "moving_strike"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1024,
+      "segment": "moving_strike"
+    },
+    {
+      "down": true,
+      "frame": 1054,
+      "key": "F",
+      "segment": "stow"
+    },
+    {
+      "down": false,
+      "frame": 1056,
+      "key": "F",
+      "segment": "stow"
+    },
+    {
+      "down": false,
+      "frame": 1118,
+      "key": "W",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1118,
+      "key": "Shift",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1118,
+      "key": "Ctrl",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1118,
+      "key": "Space",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1118,
+      "key": "V",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1118,
+      "key": "E",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1118,
+      "key": "F",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1118,
+      "key": "Z",
+      "segment": "walk"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1118,
+      "segment": "walk"
+    },
+    {
+      "down": true,
+      "frame": 1142,
+      "key": "Z",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1144,
+      "key": "Z",
+      "segment": "walk"
+    },
+    {
+      "down": true,
+      "frame": 1146,
+      "key": "W",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1296,
+      "key": "W",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1296,
+      "key": "Shift",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1296,
+      "key": "Ctrl",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1296,
+      "key": "Space",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1296,
+      "key": "V",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1296,
+      "key": "E",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1296,
+      "key": "F",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1296,
+      "key": "Z",
+      "segment": "walk"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1296,
+      "segment": "walk"
+    },
+    {
+      "down": true,
+      "frame": 1296,
+      "key": "Z",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1298,
+      "key": "Z",
+      "segment": "walk"
+    },
+    {
+      "down": false,
+      "frame": 1320,
+      "key": "W",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1320,
+      "key": "Shift",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1320,
+      "key": "Ctrl",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1320,
+      "key": "Space",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1320,
+      "key": "V",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1320,
+      "key": "E",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1320,
+      "key": "F",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1320,
+      "key": "Z",
+      "segment": "run"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1320,
+      "segment": "run"
+    },
+    {
+      "down": true,
+      "frame": 1344,
+      "key": "W",
+      "segment": "run"
+    },
+    {
+      "down": true,
+      "frame": 1344,
+      "key": "Shift",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1464,
+      "key": "W",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1464,
+      "key": "Shift",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1464,
+      "key": "Ctrl",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1464,
+      "key": "Space",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1464,
+      "key": "V",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1464,
+      "key": "E",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1464,
+      "key": "F",
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1464,
+      "key": "Z",
+      "segment": "run"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1464,
+      "segment": "run"
+    },
+    {
+      "down": false,
+      "frame": 1488,
+      "key": "W",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1488,
+      "key": "Shift",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1488,
+      "key": "Ctrl",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1488,
+      "key": "Space",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1488,
+      "key": "V",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1488,
+      "key": "E",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1488,
+      "key": "F",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1488,
+      "key": "Z",
+      "segment": "crouch"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1488,
+      "segment": "crouch"
+    },
+    {
+      "down": true,
+      "frame": 1512,
+      "key": "Ctrl",
+      "segment": "crouch"
+    },
+    {
+      "down": true,
+      "frame": 1512,
+      "key": "W",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1632,
+      "key": "W",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1632,
+      "key": "Shift",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1632,
+      "key": "Ctrl",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1632,
+      "key": "Space",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1632,
+      "key": "V",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1632,
+      "key": "E",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1632,
+      "key": "F",
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1632,
+      "key": "Z",
+      "segment": "crouch"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1632,
+      "segment": "crouch"
+    },
+    {
+      "down": false,
+      "frame": 1662,
+      "key": "W",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1662,
+      "key": "Shift",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1662,
+      "key": "Ctrl",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1662,
+      "key": "Space",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1662,
+      "key": "V",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1662,
+      "key": "E",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1662,
+      "key": "F",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1662,
+      "key": "Z",
+      "segment": "slide"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1662,
+      "segment": "slide"
+    },
+    {
+      "down": true,
+      "frame": 1686,
+      "key": "W",
+      "segment": "slide"
+    },
+    {
+      "down": true,
+      "frame": 1686,
+      "key": "Shift",
+      "segment": "slide"
+    },
+    {
+      "down": true,
+      "frame": 1730,
+      "key": "Ctrl",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1778,
+      "key": "Ctrl",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1822,
+      "key": "W",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1822,
+      "key": "Shift",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1822,
+      "key": "Ctrl",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1822,
+      "key": "Space",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1822,
+      "key": "V",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1822,
+      "key": "E",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1822,
+      "key": "F",
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1822,
+      "key": "Z",
+      "segment": "slide"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1822,
+      "segment": "slide"
+    },
+    {
+      "down": false,
+      "frame": 1862,
+      "key": "W",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1862,
+      "key": "Shift",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1862,
+      "key": "Ctrl",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1862,
+      "key": "Space",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1862,
+      "key": "V",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1862,
+      "key": "E",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1862,
+      "key": "F",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1862,
+      "key": "Z",
+      "segment": "roll"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1862,
+      "segment": "roll"
+    },
+    {
+      "down": true,
+      "frame": 1886,
+      "key": "W",
+      "segment": "roll"
+    },
+    {
+      "down": true,
+      "frame": 1906,
+      "key": "V",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1908,
+      "key": "V",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1998,
+      "key": "W",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1998,
+      "key": "Shift",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1998,
+      "key": "Ctrl",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1998,
+      "key": "Space",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1998,
+      "key": "V",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1998,
+      "key": "E",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1998,
+      "key": "F",
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 1998,
+      "key": "Z",
+      "segment": "roll"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 1998,
+      "segment": "roll"
+    },
+    {
+      "down": false,
+      "frame": 2038,
+      "key": "W",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2038,
+      "key": "Shift",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2038,
+      "key": "Ctrl",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2038,
+      "key": "Space",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2038,
+      "key": "V",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2038,
+      "key": "E",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2038,
+      "key": "F",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2038,
+      "key": "Z",
+      "segment": "climb"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 2038,
+      "segment": "climb"
+    },
+    {
+      "down": true,
+      "frame": 2062,
+      "key": "W",
+      "segment": "climb"
+    },
+    {
+      "down": true,
+      "frame": 2078,
+      "key": "Space",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2084,
+      "key": "Space",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2170,
+      "key": "W",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2170,
+      "key": "Shift",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2170,
+      "key": "Ctrl",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2170,
+      "key": "Space",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2170,
+      "key": "V",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2170,
+      "key": "E",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2170,
+      "key": "F",
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2170,
+      "key": "Z",
+      "segment": "climb"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 2170,
+      "segment": "climb"
+    },
+    {
+      "down": false,
+      "frame": 2220,
+      "key": "W",
+      "segment": "finish"
+    },
+    {
+      "down": false,
+      "frame": 2220,
+      "key": "Shift",
+      "segment": "finish"
+    },
+    {
+      "down": false,
+      "frame": 2220,
+      "key": "Ctrl",
+      "segment": "finish"
+    },
+    {
+      "down": false,
+      "frame": 2220,
+      "key": "Space",
+      "segment": "finish"
+    },
+    {
+      "down": false,
+      "frame": 2220,
+      "key": "V",
+      "segment": "finish"
+    },
+    {
+      "down": false,
+      "frame": 2220,
+      "key": "E",
+      "segment": "finish"
+    },
+    {
+      "down": false,
+      "frame": 2220,
+      "key": "F",
+      "segment": "finish"
+    },
+    {
+      "down": false,
+      "frame": 2220,
+      "key": "Z",
+      "segment": "finish"
+    },
+    {
+      "button": "LMB",
+      "down": false,
+      "frame": 2220,
+      "segment": "finish"
+    }
+  ],
+  "events": [
+    {
+      "attack_hand": "r",
+      "attack_id": 1,
+      "capture_frame": 202,
+      "chained": false,
+      "combo_from_index": 0,
+      "combo_index": 0,
+      "cost": 22.0,
+      "dual_wield": false,
+      "event": "attack_started",
+      "frame": 203,
+      "segment": "sword_miss",
+      "two_handed": false,
+      "weapon": "sword"
+    },
+    {
+      "attack_hand": "r",
+      "attack_id": 2,
+      "capture_frame": 410,
+      "chained": false,
+      "combo_from_index": 0,
+      "combo_index": 0,
+      "cost": 22.0,
+      "dual_wield": false,
+      "event": "attack_started",
+      "frame": 411,
+      "segment": "sword_hit",
+      "two_handed": false,
+      "weapon": "sword"
+    },
+    {
+      "attack_hand": "r",
+      "attack_id": 2,
+      "capture_frame": 439,
+      "damage": 95,
+      "event": "hit",
+      "frame": 440,
+      "segment": "sword_hit",
+      "target": "StrikeTarget",
+      "weapon": "sword"
+    },
+    {
+      "attack_hand": "r",
+      "attack_id": 3,
+      "capture_frame": 618,
+      "chained": false,
+      "combo_from_index": 0,
+      "combo_index": 0,
+      "cost": 22.0,
+      "dual_wield": false,
+      "event": "attack_started",
+      "frame": 619,
+      "segment": "sword_combo",
+      "two_handed": false,
+      "weapon": "sword"
+    },
+    {
+      "attack_hand": "r",
+      "attack_id": 3,
+      "capture_frame": 647,
+      "damage": 95,
+      "event": "hit",
+      "frame": 648,
+      "segment": "sword_combo",
+      "target": "StrikeTarget",
+      "weapon": "sword"
+    },
+    {
+      "attack_hand": "r",
+      "attack_id": 4,
+      "capture_frame": 663,
+      "chained": true,
+      "combo_from_index": 0,
+      "combo_index": 1,
+      "cost": 22.0,
+      "dual_wield": false,
+      "event": "attack_started",
+      "frame": 664,
+      "segment": "sword_combo",
+      "two_handed": false,
+      "weapon": "sword"
+    },
+    {
+      "attack_hand": "r",
+      "attack_id": 4,
+      "capture_frame": 687,
+      "damage": 95,
+      "event": "hit",
+      "frame": 688,
+      "segment": "sword_combo",
+      "target": "StrikeTarget",
+      "weapon": "sword"
+    },
+    {
+      "attack_hand": "r",
+      "attack_id": 5,
+      "capture_frame": 910,
+      "chained": false,
+      "combo_from_index": 0,
+      "combo_index": 0,
+      "cost": 22.0,
+      "dual_wield": false,
+      "event": "attack_started",
+      "frame": 911,
+      "segment": "moving_strike",
+      "two_handed": false,
+      "weapon": "sword"
+    }
+  ],
+  "base_commit": "3618893f7502b108be56f44beec709ab1d10d89b",
+  "rendered_runtime_files": 124,
+  "runtime_hashes_unchanged": true,
+  "sections": {
+    "pickup": {
+      "first_frame": 1,
+      "last_frame": 148,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "sword_miss": {
+      "first_frame": 149,
+      "last_frame": 356,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "sword_hit": {
+      "first_frame": 357,
+      "last_frame": 564,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "sword_combo": {
+      "first_frame": 565,
+      "last_frame": 836,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "moving_strike": {
+      "first_frame": 837,
+      "last_frame": 1054,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "stow": {
+      "first_frame": 1055,
+      "last_frame": 1118,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "walk": {
+      "first_frame": 1119,
+      "last_frame": 1320,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "run": {
+      "first_frame": 1321,
+      "last_frame": 1488,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "crouch": {
+      "first_frame": 1489,
+      "last_frame": 1662,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    },
+    "slide": {
+      "first_frame": 1663,
+      "last_frame": 1862,
+      "states": [
+        "GROUND",
+        "SLIDE"
+      ],
+      "animations": [
+        "ground",
+        "slide",
+        "slide_exit"
+      ]
+    },
+    "roll": {
+      "first_frame": 1863,
+      "last_frame": 2038,
+      "states": [
+        "GROUND",
+        "ROLL"
+      ],
+      "animations": [
+        "ground",
+        "roll"
+      ]
+    },
+    "climb": {
+      "first_frame": 2039,
+      "last_frame": 2220,
+      "states": [
+        "GROUND",
+        "MANTLE"
+      ],
+      "animations": [
+        "ground",
+        "mantle"
+      ]
+    },
+    "finish": {
+      "first_frame": 2221,
+      "last_frame": 2250,
+      "states": [
+        "GROUND"
+      ],
+      "animations": [
+        "ground"
+      ]
+    }
+  },
+  "files": [
+    {
+      "file": "ARC-Sword-Before-After-30fps.mp4",
+      "sha256": "43482c5623ddadf75d168c214aafe48f594b142560aaedfa7fb20fa4e8e8413c",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 2560,
+            "height": 720,
+            "avg_frame_rate": "30/1",
+            "nb_frames": "344"
+          }
+        ],
+        "format": {
+          "duration": "11.466667",
+          "size": "2155548"
+        }
+      },
+      "decode_verified": true
+    },
+    {
+      "file": "ARC-Sword-Impact-720p30.mp4",
+      "sha256": "f9b5c491fdb4f53c34b235b1a9cee2377f992533b4bfb689af5b127b69323c5a",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "avg_frame_rate": "30/1",
+            "nb_frames": "1126"
+          }
+        ],
+        "format": {
+          "duration": "37.533333",
+          "size": "6781786"
+        }
+      },
+      "decode_verified": true
+    }
+  ],
+  "capture_script_sha256": "2831f4256d7d43f64feb7f6fe9bf6993158029a332627b3787658c410c941ba1",
+  "capture_shell_sha256": "0c9a8c1c8b56f206a1ef83ce70990aa639cf6056308550911dfa7246417b7f84",
+  "visual_review": "Baseline and candidate native-rendered contact, miss, combo and traversal keyframes inspected. No claim of human play or real-time GPU performance.",
+  "render_warning": "Software OpenGL could not set V-Sync; fixed-fps movie capture unaffected. No script errors or failed capture checks."
+}

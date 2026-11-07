@@ -1,0 +1,30 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+METRIC|walk_pelvis_max_d2_m|0.0502
+METRIC|walk_foot_l_max_d2_m|0.1745
+METRIC|walk_foot_r_max_d2_m|0.1606
+METRIC|walk_calf_l_max_d2_m|0.2346
+METRIC|walk_calf_r_max_d2_m|0.2214
+METRIC|walk_visual_max_d2_m|0.0430
+METRIC|walk_lock_breaks|4.0000
+METRIC|walk_upward_wrong_way_frames|0.0000
+METRIC|walk_visual_vertical_max_d2_m|0.0430
+RESULT|PASS|walk_stairs_continuous|{ "pelvis": 0.05021149665117, "foot_l": 0.17452839016914, "foot_r": 0.16063371300697, "calf_l": 0.23462341725826, "calf_r": 0.22135177254677, "visual": 0.04297177121043 }
+RESULT|PASS|walk_knees_do_not_flip|{ "pelvis": 0.05021149665117, "foot_l": 0.17452839016914, "foot_r": 0.16063371300697, "calf_l": 0.23462341725826, "calf_r": 0.22135177254677, "visual": 0.04297177121043 }
+RESULT|PASS|walk_no_step_down_before_up|wrong way frames=0
+RESULT|PASS|walk_no_relock_chatter|breaks=4
+METRIC|jog_pelvis_max_d2_m|0.1048
+METRIC|jog_foot_l_max_d2_m|0.2034
+METRIC|jog_foot_r_max_d2_m|0.2269
+METRIC|jog_calf_l_max_d2_m|0.2524
+METRIC|jog_calf_r_max_d2_m|0.4136
+METRIC|jog_visual_max_d2_m|0.1072
+METRIC|jog_lock_breaks|0.0000
+METRIC|jog_upward_wrong_way_frames|0.0000
+METRIC|jog_visual_vertical_max_d2_m|0.0430
+RESULT|PASS|jog_stairs_continuous|{ "pelvis": 0.10484910011292, "foot_l": 0.20339250564575, "foot_r": 0.22690361738205, "calf_l": 0.25239360332489, "calf_r": 0.41360360383987, "visual": 0.10723444074392 }
+RESULT|PASS|jog_knees_do_not_flip|{ "pelvis": 0.10484910011292, "foot_l": 0.20339250564575, "foot_r": 0.22690361738205, "calf_l": 0.25239360332489, "calf_r": 0.41360360383987, "visual": 0.10723444074392 }
+RESULT|PASS|jog_no_step_down_before_up|wrong way frames=0
+RESULT|PASS|jog_no_relock_chatter|breaks=0
+SUMMARY|hz=30|pass=8|fail=0
