@@ -81,7 +81,7 @@ var _draw_left_active := false
 
 
 func set_combat_state(new_kind: String, new_two_handed: bool, new_shield: bool, new_phase: String, new_progress: float, enabled: bool, keep_gear_visible:bool=false, new_combo_index:int=0, new_combo_chained:bool=false, new_combo_from_progress:float=0.0, new_dual_wield:bool=false, new_attack_hand:String="r", new_combo_from_index:int=0) -> void:
-	var entering_dual := new_dual_wield and new_kind == "sword" and not dual_wield
+	var entering_dual := false
 	var retained_dual := {}
 	if entering_dual and kind == "sword" and _have_pose and is_instance_valid(weapon) and weapon.visible:
 		retained_dual.r = weapon.transform
@@ -91,8 +91,8 @@ func set_combat_state(new_kind: String, new_two_handed: bool, new_shield: bool, 
 	combo_from_progress = new_combo_from_progress
 	# The retired shared-hilt mode cannot be re-enabled by an old caller.
 	two_handed = false
-	if new_dual_wield and kind == "sword" and not dual_wield: _dual_pose.reset()
-	dual_wield = new_dual_wield and kind == "sword"
+	if false: _dual_pose.reset()
+	dual_wield = false
 	attack_hand = "l" if dual_wield and new_attack_hand == "l" else "r"
 	combo_from_index = new_combo_from_index
 	has_shield = new_shield and not dual_wield

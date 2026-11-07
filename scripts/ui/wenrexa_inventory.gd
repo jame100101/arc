@@ -12,7 +12,7 @@ signal weapon_grip_requested
 const DESIGN := Vector2(2560, 1440)
 const CELL := 60
 const WEAPON_GRID := 3
-const WEAPON_NAMES := {"sword":"裂光剑", "sword_off":"裂光剑 · 左手", "axe":"断层斧", "spear":"脉冲长矛", "shield":"棱面盾"}
+const WEAPON_NAMES := {"sword":"裂光剑", "axe":"断层斧", "spear":"脉冲长矛", "shield":"棱面盾"}
 const INK := Color("100f14")
 const PAPER := Color("f4f4f4")
 const MUTED := Color("bebebf")
@@ -161,15 +161,13 @@ func _ready() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey or not event.pressed or event.echo: return
-	var choices := {KEY_1:"sword",KEY_2:"axe",KEY_3:"spear",KEY_4:"shield",KEY_5:"sword_off"}
+	var choices := {KEY_1:"sword",KEY_2:"axe",KEY_3:"spear",KEY_4:"shield"}
 	if choices.has(event.physical_keycode):
 		var kind: String = choices[event.physical_keycode]
 		var id := weapon_item_index(kind)
 		if id >= 0:
 			select_item(id)
 			weapon_equip_requested.emit(kind)
-	elif event.physical_keycode == KEY_X:
-		weapon_grip_requested.emit()
 	elif event.physical_keycode == KEY_F:
 		weapon_stow_requested.emit("main")
 		weapon_stow_requested.emit("off")
@@ -759,7 +757,7 @@ func set_field_state(state: Dictionary) -> void:
 	var live_stats := "    生命 %d/%d    体力 %d/%d" % [int(stats.get("health",0)),int(stats.get("max_health",0)),ceili(float(stats.get("energy",0))),int(stats.get("max_energy",0))] if not stats.is_empty() else ""
 	var text := "Tab / Esc 返回行动     ·     拖放移动物品     ·     右键快速转移          FIELD 07  实际物资 %d/2    电池 %s%s          9 个实际护甲槽 · 4 类实际武器 · 戒指/属性/货币为示例" % [cargo,battery,live_stats]
 	var has_feedback := not _weapon_feedback.is_empty() and Time.get_ticks_msec() < _weapon_feedback_until
-	if has_feedback: text = _weapon_feedback + "     ·     双击装备 / 右键收起     ·     X 双剑     ·     Tab / Esc 返回行动"
+	if has_feedback: text = _weapon_feedback + "     ·     双击装备 / 右键收起         ·     Tab / Esc 返回行动"
 	if text != _last_field_text:
 		_last_field_text = text
 		status_line.text = text
@@ -902,7 +900,7 @@ func _refresh_action_visibility() -> void:
 	if not is_instance_valid(weapon_action): return
 	armor_drop.visible = not _weapon_details_visible
 	weapon_action.visible = _weapon_details_visible
-	weapon_grip.visible = _weapon_details_visible
+	weapon_grip.visible = false
 
 func select_weapon_slot(hand: String) -> void:
 	_armor_details_visible = false
@@ -939,7 +937,7 @@ func _show_weapon_details() -> void:
 		selection_mark.hide()
 		weapon_action.disabled = true
 		weapon_action.text = "当前武器槽为空"
-		selected_info.text = "实际武器槽 · 空\n\n剑 / 斧 / 矛使用主手。\n盾牌或独立的左手剑使用副手。\n\n1 剑 · 2 斧 · 3 矛 · 4 盾 · 5 左剑\nX 双剑 · F 收起"
+		selected_info.text = "实际武器槽 · 空\n\n剑 / 斧 / 矛使用主手。\n盾牌使用副手。\n\n1 剑 · 2 斧 · 3 矛 · 4 盾\nF 收起"
 		return
 	var item: Dictionary = items[id]
 	selected = id
@@ -953,8 +951,8 @@ func _show_weapon_details() -> void:
 	if selection_mark.visible:
 		selection_mark.position = grids[int(item.grid)].origin + Vector2(item.cell) * CELL
 		selection_mark.size = Vector2(item.span) * CELL
-	var note := "盾牌与左手剑共用副手槽。" if kind=="shield" else ("双剑需分别拾取；左键交替，鼠标中键左剑。" if kind in ["sword","sword_off"] else "保持单手握持，可搭配盾牌。")
-	selected_info.text = "%s · %s\n%d × %d · %d 格 · %s\n\n左键连击 · 中键左剑 · 右键格挡\n双击 / 右键：装备或收起\n拖放：移动 / 装备 / 收起\n%s" % [str(item.name),"已装备" if equipped else "武器背包",int(item.span.x),int(item.span.y),int(item.span.x)*int(item.span.y),grip,note]
+	var note := "副手盾牌用于格挡。" if kind=="shield" else "保持单手握持，可搭配盾牌。"
+	selected_info.text = "%s · %s\n%d × %d · %d 格 · %s\n\n左键连击 · 右键格挡\n双击 / 右键：装备或收起\n拖放：移动 / 装备 / 收起\n%s" % [str(item.name),"已装备" if equipped else "武器背包",int(item.span.x),int(item.span.y),int(item.span.x)*int(item.span.y),grip,note]
 
 func _weapon_icon(kind: String, rect: Rect2, parent: Control = null) -> Control:
 	var art := Control.new()
@@ -976,7 +974,7 @@ func weapon_item_art(item: Dictionary, rect: Rect2, parent: Control = null) -> C
 	var icon := _weapon_icon(str(item.kind),Rect2(Vector2(7,10),art.size-Vector2(14,40)),art)
 	icon.name = "WeaponIcon_" + str(item.kind)
 	var text_rect := Rect2(4,art.size.y-27,art.size.x-8,22)
-	var short_name := {"sword":"长剑", "sword_off":"左手剑", "axe":"战斧", "spear":"长矛", "shield":"盾牌"}
+	var short_name := {"sword":"长剑", "axe":"战斧", "spear":"长矛", "shield":"盾牌"}
 	var title := label(str(short_name.get(item.kind,item.name)),text_rect,15,Color("c9e9e4"),true,art)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.size = text_rect.size

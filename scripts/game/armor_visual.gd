@@ -104,7 +104,12 @@ static func _part(bone: String) -> Node3D:
 		# A short lower bevel clears the folded skin without moving the
 		# entire breastplate forward into the arms' swing envelope.
 		_panel(root, front_shape, 0.128, 0.022, 0.012, shell, edge, 0.90, 0.025)
-		_panel(root, shape, -0.179, -0.027, 0.012, shell, edge, -0.27)
+		# Recess the rear sleeve-rim corners by 5 mm for the seated slide.
+		# Retain the full back plate, bevel, materials and attachment bone.
+		var back_shape := shape.duplicate()
+		back_shape[2].x = 0.120
+		back_shape[7].x = -0.120
+		_panel(root, back_shape, -0.179, -0.027, 0.012, shell, edge, -0.27)
 		# Two raised chest facets leave a dark center seam.
 		for s in [-1.0,1.0]:
 			var p := PackedVector2Array([Vector2(s*0.012,1.444),Vector2(s*0.092,1.444),Vector2(s*0.118,1.394),Vector2(s*0.122,1.345),Vector2(s*0.012,1.342)])

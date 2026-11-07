@@ -1,0 +1,304 @@
+{
+  "status": "passed bounded retained-action demonstration",
+  "video": {
+    "filename": "ARC-Retained-Actions-720p30.mp4",
+    "sha256": "619453cd60dbe1547fbd52670e7ec300ff470421c30fd209464f10442e8bebc2",
+    "bytes": 5506826,
+    "width": 1280,
+    "height": 720,
+    "codec": "H.264",
+    "fps": 30,
+    "encoded_frames": 901,
+    "duration_seconds": 30.033333,
+    "audio_streams": 0,
+    "full_decode_errors": 0,
+    "normal_speed": true,
+    "native_render_frames": 1801,
+    "native_render_fps": 60
+  },
+  "input_evidence": {
+    "file": "retained-actions.json",
+    "sha256": "07696cc3a6fdcc6f6a043bedff14f3fd0c6797145ae290dcc8fa4c36484fcb81",
+    "samples": 1800,
+    "input_events": 162,
+    "assertions_passed": 10,
+    "assertions_failed": 0,
+    "actual_attack_starts": 2,
+    "actual_hits": 2,
+    "dual_frames": 0,
+    "checks": [
+      {
+        "check": "Sword pickup exists",
+        "passed": true
+      },
+      {
+        "check": "Normal E pickup equips single sword",
+        "passed": true
+      },
+      {
+        "check": "Exactly two single-sword attacks",
+        "passed": true
+      },
+      {
+        "check": "Two actual swept target hits",
+        "passed": true
+      },
+      {
+        "check": "Normal F unequips weapon",
+        "passed": true
+      },
+      {
+        "check": "Original slide enters and fully recovers",
+        "passed": true
+      },
+      {
+        "check": "Original roll enters and fully recovers",
+        "passed": true
+      },
+      {
+        "check": "Original climb enters and fully recovers",
+        "passed": true
+      },
+      {
+        "check": "No dual-wield frame",
+        "passed": true
+      },
+      {
+        "check": "Walk/run/crouch reached real controller motion",
+        "passed": true
+      }
+    ],
+    "segments": [
+      {
+        "name": "pickup",
+        "sample_frames": [
+          1,
+          148
+        ],
+        "seconds": [
+          0.016666666666666666,
+          2.466666666666667
+        ],
+        "controller_states": [
+          "GROUND"
+        ]
+      },
+      {
+        "name": "single_sword",
+        "sample_frames": [
+          149,
+          374
+        ],
+        "seconds": [
+          2.4833333333333334,
+          6.233333333333333
+        ],
+        "controller_states": [
+          "GROUND"
+        ]
+      },
+      {
+        "name": "stow",
+        "sample_frames": [
+          375,
+          438
+        ],
+        "seconds": [
+          6.25,
+          7.3
+        ],
+        "controller_states": [
+          "GROUND"
+        ]
+      },
+      {
+        "name": "walk",
+        "sample_frames": [
+          439,
+          640
+        ],
+        "seconds": [
+          7.316666666666666,
+          10.666666666666666
+        ],
+        "controller_states": [
+          "GROUND"
+        ]
+      },
+      {
+        "name": "run",
+        "sample_frames": [
+          641,
+          808
+        ],
+        "seconds": [
+          10.683333333333334,
+          13.466666666666667
+        ],
+        "controller_states": [
+          "GROUND"
+        ]
+      },
+      {
+        "name": "crouch",
+        "sample_frames": [
+          809,
+          982
+        ],
+        "seconds": [
+          13.483333333333333,
+          16.366666666666667
+        ],
+        "controller_states": [
+          "GROUND"
+        ]
+      },
+      {
+        "name": "slide",
+        "sample_frames": [
+          983,
+          1182
+        ],
+        "seconds": [
+          16.383333333333333,
+          19.7
+        ],
+        "controller_states": [
+          "GROUND",
+          "SLIDE"
+        ]
+      },
+      {
+        "name": "roll",
+        "sample_frames": [
+          1183,
+          1358
+        ],
+        "seconds": [
+          19.716666666666665,
+          22.633333333333333
+        ],
+        "controller_states": [
+          "GROUND",
+          "ROLL"
+        ]
+      },
+      {
+        "name": "climb",
+        "sample_frames": [
+          1359,
+          1540
+        ],
+        "seconds": [
+          22.65,
+          25.666666666666668
+        ],
+        "controller_states": [
+          "GROUND",
+          "MANTLE"
+        ]
+      },
+      {
+        "name": "finish",
+        "sample_frames": [
+          1541,
+          1800
+        ],
+        "seconds": [
+          25.683333333333334,
+          30.0
+        ],
+        "controller_states": [
+          "GROUND"
+        ]
+      }
+    ]
+  },
+  "source": {
+    "manifest_file": "RUNTIME_MANIFEST.json",
+    "manifest_sha256": "0c99c6d3d66af16c3c22f33ffdcbd9d25e7091cc2c19156260f53c9686f2c71c",
+    "runtime_file_count": 137,
+    "capture_and_delivery_candidate_match_all_manifest_files": true,
+    "missing": [],
+    "different": [],
+    "capture_runtime_before_after_stable": true,
+    "capture_gd_sha256": "d80215ded8843fec6b0ddb5b62820d668e00967a6a55047a7ed0aedc78fe99dc",
+    "capture_shell_sha256": "8e041a1af3f8d8f449574e743211c5b33663de4d45738b4ad0aac2dee82a60dd",
+    "display_fixture_sha256": "7952743dff5129389aa7c4033696dc927338fa531febfd53f89a9ca80fcd67d3",
+    "retained_historical_inactive_dual_helper_sha256": "92dedccc927171c4f1feb808ea4d000934346359bd74323b41acb51748cb5d34"
+  },
+  "method": "Godot real field_run scene with scripted InputEventKey and InputEventMouseButton. Not human play, no animation seeks, attack phase writes, injected damage or stat refill. Full continuous 1x capture, not a pose-replay movie.",
+  "fixtures": [
+    "starting teleports between clearly labelled segments",
+    "all armor equipped",
+    "original collision-aware gameplay camera with yaw reset",
+    "disposable1280x720 display override"
+  ],
+  "pixel_review": {
+    "reviewed": [
+      "pickup and single sword winding up at actual target",
+      "walk/run/crouch full actor framing",
+      "seated slide sequence17.1–19.1 seconds",
+      "complete forward roll and recovery20.1–21.5 seconds",
+      "ledge-climb entry/support/recovery22.9–25.4 seconds"
+    ],
+    "stills": [
+      {
+        "file": "stills/pickup.png",
+        "sha256": "ce1e8298f1fe19255e311abf755043c9d31dd4682f3394cd520e33739b5337b4",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/combat.png",
+        "sha256": "d58d2ea93a61401888724361a4e315147418462df1cfd22cb279fea68bdb0299",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/walk.png",
+        "sha256": "794f2f31e115b09e8afd516c73f2fa08bdd5fa688cccd3311db4ff4f191230d4",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/run.png",
+        "sha256": "1fc93e7437ff4529deafe57541af485039f2ae1ca4870bdd104ea26c6376c928",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/time_15.png",
+        "sha256": "ada69a6647446e48113a3927e79c289ba60f3700f1ca714cbbc43dc3415df8d3",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/time_18.png",
+        "sha256": "2aab5941f4526706df988a274e2980d4a0faf360aac7d894b48c1eeb809fae73",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/roll_sequence.png",
+        "sha256": "eefcc728aaa4e6c8aedace8076599a5c2e4713a7cd83e052332f3e3654d4c4a4",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/time_23.6.png",
+        "sha256": "92d731025bab8ee463fec63d45abbf0a5fe86606a21b6d50b93c4b1720a65379",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/climb_sequence.png",
+        "sha256": "16f3693c23c32733b60000e3f5f269f951a3fecdeebc3cd6bb62854951bc581b",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      },
+      {
+        "file": "stills/slide_sequence.png",
+        "sha256": "15ba744754964cb08ae9af9ca126e75027df1eb43d1cb3e90927af1e8142bcca",
+        "source": "native raw AVI decode; tiled sequences are sampling views only"
+      }
+    ],
+    "limitations": [
+      "Climb uses the original close gameplay camera; not every frame has ideal full-body framing.",
+      "Visual review and these input assertions do not prove universal naturalness, all-input correctness or mesh clearance.",
+      "The native recording contains one initial setup frame beyond1800 harness samples;30fps encoding yields901frames.",
+      "Initial failed fixed-offset-camera footage and intermediate attempts are not this delivered video."
+    ]
+  }
+}

@@ -1,3 +1,5 @@
+> Historical report: dual wield was removed on 2026-11-07. Dual-sword descriptions and results below are historical, not current acceptance claims. See RETAINED_MOVEMENT_REPORT.md.
+
 # ARC 双剑交付说明
 
 2026-11-06 · Godot 4.6.3 · 当前冻结源码：92dedccc

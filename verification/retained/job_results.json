@@ -1,0 +1,299 @@
+[
+  {
+    "test": "test_retained_melee_motion",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 93,
+    "pass_lines": 93,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_retained_melee_combo",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 105,
+    "pass_lines": 105,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_retained_melee_no_audio",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 51,
+    "pass_lines": 51,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_retained_melee_impact_clock",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 33,
+    "pass_lines": 33,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_melee_body_combo",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 48,
+    "pass_lines": 48,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_armor_system",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 46,
+    "pass_lines": 46,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_full_armor_system",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 404,
+    "pass_lines": 404,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_armor_inventory_slots",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 54,
+    "pass_lines": 54,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_armor_inventory_text_fit",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 0,
+    "pass_lines": 0,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_wenrexa_inventory",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 24,
+    "pass_lines": 24,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_field_hud_minimal",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 19,
+    "pass_lines": 19,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_field_mission",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 25,
+    "pass_lines": 25,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "run_tests",
+    "hz": 30,
+    "exit_code": 0,
+    "expected": 112,
+    "pass_lines": 112,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_stair_jitter",
+    "hz": 30,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_camera_motion",
+    "hz": 30,
+    "exit_code": 0,
+    "expected": 3,
+    "pass_lines": 3,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "collision_regressions",
+    "hz": 30,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "camera_clearance_regressions",
+    "hz": 30,
+    "exit_code": 0,
+    "expected": 3,
+    "pass_lines": 3,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_push_hand_contact",
+    "hz": 30,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "traverse_jitter_probe",
+    "hz": 30,
+    "exit_code": 0,
+    "expected": 4,
+    "pass_lines": 4,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "run_tests",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 112,
+    "pass_lines": 112,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_stair_jitter",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_camera_motion",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 3,
+    "pass_lines": 3,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "collision_regressions",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "camera_clearance_regressions",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 3,
+    "pass_lines": 3,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_push_hand_contact",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "traverse_jitter_probe",
+    "hz": 60,
+    "exit_code": 0,
+    "expected": 4,
+    "pass_lines": 4,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "run_tests",
+    "hz": 120,
+    "exit_code": 0,
+    "expected": 112,
+    "pass_lines": 112,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_stair_jitter",
+    "hz": 120,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_camera_motion",
+    "hz": 120,
+    "exit_code": 0,
+    "expected": 3,
+    "pass_lines": 3,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "collision_regressions",
+    "hz": 120,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "camera_clearance_regressions",
+    "hz": 120,
+    "exit_code": 0,
+    "expected": 3,
+    "pass_lines": 3,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "test_push_hand_contact",
+    "hz": 120,
+    "exit_code": 0,
+    "expected": 8,
+    "pass_lines": 8,
+    "issues": [],
+    "accepted": true
+  },
+  {
+    "test": "traverse_jitter_probe",
+    "hz": 120,
+    "exit_code": 0,
+    "expected": 4,
+    "pass_lines": 4,
+    "issues": [],
+    "accepted": true
+  }
+]

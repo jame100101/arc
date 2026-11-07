@@ -1,0 +1,27 @@
+{
+  "fresh_jobs": 33,
+  "accepted_jobs": 33,
+  "pass_assertions": 1340,
+  "all_pass": true,
+  "errors_warnings": 0,
+  "separate_removal_checks": 20,
+  "singlehand_byte_exact": true,
+  "singlehand_sha256": "8c54d43b0673a3ffa608f07b9f07ae61b8ded8e823ccf36f79d0700268998caa",
+  "singlehand_samples": 714,
+  "bones_each": 65,
+  "bone_matrices": 46410,
+  "runtime_pinned_files": 137,
+  "runtime_manifest_sha256": "0c99c6d3d66af16c3c22f33ffdcbd9d25e7091cc2c19156260f53c9686f2c71c",
+  "runtime_before_after_stable": true,
+  "retained_dual_helper_sha256": "92dedccc927171c4f1feb808ea4d000934346359bd74323b41acb51748cb5d34",
+  "runtime_changes_vs_published": [
+    "scripts/game/armor_visual.gd",
+    "scripts/game/melee_catalog.gd",
+    "scripts/game/melee_system.gd",
+    "scripts/player/melee_pose_modifier.gd",
+    "scripts/ui/field_hud.gd",
+    "scripts/ui/wenrexa_inventory.gd"
+  ],
+  "not_run": "Six removed-dual base jobs and all dual-specific gates; obsolete shared-hilt inventory tests; original body oracle independent process not rerun in this removal suite.",
+  "limits": "Functional and exact onehand preservation only; native retained-actions capture separately reviewed. No universal visual-naturalness or collision-free claim."
+}

@@ -1,0 +1,26 @@
+{
+  "scripts/game/armor_visual.gd": {
+    "published": "1c9a24e0a97ec5edf529190c83f2812fd907c7007f36719e8c1f8c91a82fc448",
+    "removal": "a782d90b2c3c116558ca70f8ecfbb8837d9c682fc0f005b5188095a74c7d7c19"
+  },
+  "scripts/game/melee_catalog.gd": {
+    "published": "391701fd8ce509c9107f71694ea63ee8b1ff82062d7a1ad035a2c589d743f8a5",
+    "removal": "8fc4cd5fee0bb8750abd3022ebb13141433b64dc5f409c08c6acec3bfe680dee"
+  },
+  "scripts/game/melee_system.gd": {
+    "published": "f3fa2a5d45dc0c5eb4a81cd58c16d7c289ffd8d1a419f76a949aabcb5d9f97e8",
+    "removal": "1502260377c2352b1636cb8b33790362026e721ad55cbb135b0438f7467b81af"
+  },
+  "scripts/player/melee_pose_modifier.gd": {
+    "published": "74254d254f6395eed5e46f71ef4236d9411368e5767d2011c46e3ea675c0f826",
+    "removal": "6fbb7dd33f0287b0da5f5a6b6a48f24bcc5c1d21d6159aab1ed67db6e54ecb30"
+  },
+  "scripts/ui/field_hud.gd": {
+    "published": "ff8c3b05e7b3d36bb03fd822ea33e2b9554a8b051ba4bceaf1168ea9ab8190e6",
+    "removal": "66934e9e020be05662b10a8b1af58b1382548fee2f7f6574f841b4b011392345"
+  },
+  "scripts/ui/wenrexa_inventory.gd": {
+    "published": "d9a8fdfe40916c1608027142d260ec6b84461d18284efe9c293ec7ee0dd86215",
+    "removal": "c77790c7d3c6fbf6626181b2cd2ad3d45ed0691279bbdb7ddee50f578320d630"
+  }
+}

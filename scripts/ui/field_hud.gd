@@ -93,9 +93,6 @@ func _ready() -> void:
 	_inventory.weapon_move_requested.connect(func(id: String, grid: int, cell: Vector2i):
 		var melee := _melee_system()
 		if melee != null: melee.move_item(id,grid,cell); _refresh_inventory_state())
-	_inventory.weapon_grip_requested.connect(func():
-		var melee := _melee_system()
-		if melee != null: melee.toggle_grip(); _refresh_inventory_state())
 	_instruments = preload("res://scripts/ui/field_instruments.gd").new(self)
 	call_deferred("_bind")
 
@@ -531,9 +528,9 @@ func _draw_guide() -> void:
 	if _using_pad:
 		rows = [["LS","移动 / RS 观察"],["L3","疾跑"],["A","跳跃 / 翻越"],["Y","蹲下 / 滑铲"],["B","翻滚"],["LT","空手聚焦 / R3 换肩"],["X","交互 / UP 收起"]]
 	_scene_text(Vector2(710,454),"近战 / MELEE",13)
-	var melee_rows := [["LMB","双剑交替 / 单手连击"],["MMB","独立左剑攻击"],["RMB","持武器时格挡"],["1/2/3","主手剑 / 斧 / 矛"],["4 / 5","盾 / 左手剑"],["X / F","双剑 / 收起"],["T","训练器开 / 关"]]
+	var melee_rows := [["LMB","单手连击"],["RMB","持武器时格挡"],["1/2/3","主手剑 / 斧 / 矛"],["4","盾牌"],["F","收起"],["T","训练器开 / 关"]]
 	if _using_pad:
-		melee_rows = [["RT","攻击"],["LT","持武器时格挡"],["VIEW","背包装备 / 双剑"],["键鼠","数字键选武器"]]
+		melee_rows = [["RT","攻击"],["LT","持武器时格挡"],["VIEW","背包装备"],["键鼠","数字键选武器"]]
 	for i in melee_rows.size():
 		var y := 468.0+i*26
 		_field_key(Vector2(710,y),melee_rows[i][0],true)

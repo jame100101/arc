@@ -1,0 +1,39 @@
+{
+  "fresh_jobs": 33,
+  "accepted_jobs": 33,
+  "expected_pass_assertions": 1340,
+  "pass_assertions": 1340,
+  "sources_unchanged": true,
+  "changed_sources": [],
+  "runner_unchanged": true,
+  "frozen_before": {
+    "provided": true,
+    "tracked_files": 137,
+    "mismatches": []
+  },
+  "frozen_after": {
+    "provided": true,
+    "tracked_files": 137,
+    "mismatches": []
+  },
+  "engine": "4.6.3.stable.official.7d41c59c4",
+  "scope": "Retained singlehand/shield/spear, armor/UI and controller tests only. Historical dual/shared-hilt tests excluded. Exact external singlehand-baseline comparison and native visual review are separate, not rerun by this tool.",
+  "all_checks_pass": true,
+  "separate_removal": {
+    "test": "test_retained_equipment_no_dual",
+    "hz": 60,
+    "started_utc": "2026-11-07T01:41:54.177671+00:00",
+    "seconds": 1.222,
+    "exit_code": 0,
+    "expected_pass_lines": 20,
+    "pass_lines": 20,
+    "errors": [],
+    "warnings": [],
+    "nonzero_failure_summaries": [],
+    "log": "test_retained_equipment_no_dual.log",
+    "log_sha256": "78bc74ecdb13146327c25900d145e26093b6564e1a68f425dad80700f9717c1d",
+    "source_sha256": "b4abd0ff4e0d9470fd6b9663f76de52504ccad1b24aad26a6cea6715665917bf",
+    "separate_from_33_jobs": true,
+    "accepted": true
+  }
+}

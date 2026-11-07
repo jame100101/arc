@@ -6,7 +6,7 @@ const Catalog = preload("res://scripts/game/melee_catalog.gd")
 const WeaponVisual = preload("res://scripts/game/melee_visual.gd")
 const Trail = preload("res://scripts/game/melee_trail.gd")
 const Target = preload("res://scripts/game/melee_target.gd")
-const SPAWNS := {"sword":Vector3(-2.0,0,15.2),"sword_off":Vector3(-0.2,0,15.2),"axe":Vector3(-5.1,0,15.2),"spear":Vector3(-8.2,0,15.2),"shield":Vector3(-11.3,0,15.2)}
+const SPAWNS := {"sword":Vector3(-2.0,0,15.2),"axe":Vector3(-5.1,0,15.2),"spear":Vector3(-8.2,0,15.2),"shield":Vector3(-11.3,0,15.2)}
 # Seconds of local contact hold / release. Heavier cuts resist longer, while
 # the spear retains its crisp thrust. These never change the unopposed swing.
 const CONTACT_RESPONSE := {
@@ -33,7 +33,7 @@ var two_handed: bool:
 	get: return false
 	set(_value): pass
 var dual_wield: bool:
-	get: return main_hand=="sword" and off_hand=="sword_off"
+	get: return false
 var attack_hand := "r"
 var combo_from_index := 0
 var _buffered_hand := ""
@@ -80,15 +80,12 @@ func _ready() -> void:
 	mission=get_parent();player=mission.player;vitals=mission.get_node("FieldVitals")
 	player.collision_mask |= 8
 	pose=player.get_node("Model").melee_pose
-	for action in [["weapon_sword",KEY_1],["weapon_axe",KEY_2],["weapon_spear",KEY_3],["weapon_shield",KEY_4],["weapon_sword_off",KEY_5],["weapon_grip",KEY_X],["weapon_stow",KEY_F],["training_toggle",KEY_T]]:
+	for action in [["weapon_sword",KEY_1],["weapon_axe",KEY_2],["weapon_spear",KEY_3],["weapon_shield",KEY_4],["weapon_stow",KEY_F],["training_toggle",KEY_T]]:
 		mission._ensure_action(action[0],action[1])
 	if not InputMap.has_action("melee_attack"):
 		InputMap.add_action("melee_attack")
 		var mouse:=InputEventMouseButton.new();mouse.button_index=MOUSE_BUTTON_LEFT;InputMap.action_add_event("melee_attack",mouse)
 		var pad:=InputEventJoypadMotion.new();pad.axis=JOY_AXIS_TRIGGER_RIGHT;pad.axis_value=1;InputMap.action_add_event("melee_attack",pad)
-	if not InputMap.has_action("melee_attack_left"):
-		InputMap.add_action("melee_attack_left")
-		var mouse:=InputEventMouseButton.new();mouse.button_index=MOUSE_BUTTON_MIDDLE;InputMap.action_add_event("melee_attack_left",mouse)
 	# Local worklights make material/hand contacts legible in the shadowed bay.
 	for x in [-7.0,5.0]:
 		var light:=OmniLight3D.new();light.name="ArmoryWorklight";light.position=Vector3(x,3.8,12.0)
@@ -119,13 +116,9 @@ func _unhandled_input(event:InputEvent) -> void:
 	if event.is_action_pressed("melee_attack"):
 		if not _release_latch:_attack_press_pending=true
 		return
-	if event.is_action_pressed("melee_attack_left"):
-		if not _release_latch:_off_attack_press_pending=true
-		return
 	for kind in Catalog.KINDS:
 		if event.is_action_pressed("weapon_"+kind):equip_weapon(kind);return
-	if event.is_action_pressed("weapon_grip"):toggle_grip()
-	elif event.is_action_pressed("weapon_stow"):
+	if event.is_action_pressed("weapon_stow"):
 		stow_weapon("main");stow_weapon("off")
 	elif event.is_action_pressed("training_toggle"):
 		var rig:Node3D=training_targets[1];rig.armed=not rig.armed;rig.clock=0.0;rig._update_label()
@@ -135,7 +128,7 @@ func _on_menu_changed(_open:bool) -> void:
 	cancel_combat()
 	_release_latch=true
 	_attack_held=Input.is_action_pressed("melee_attack")
-	_off_attack_held=Input.is_action_pressed("melee_attack_left")
+	_off_attack_held=false
 
 func _can_act() -> bool:
 	return player.input_enabled and vitals.health>0 and not mission.completed and player.state==PlayerController.State.GROUND and player.is_on_floor() and not player.is_pushing and not Input.is_action_pressed("interact")
@@ -154,7 +147,7 @@ func _clear_draw_attack() -> void:
 func _physics_process(delta:float) -> void:
 	var attack_down:=Input.is_action_pressed("melee_attack")
 	var attack_edge:=(attack_down and not _attack_held) or _attack_press_pending
-	var off_attack_down:=Input.is_action_pressed("melee_attack_left")
+	var off_attack_down:=false
 	var off_attack_edge:=(off_attack_down and not _off_attack_held) or _off_attack_press_pending
 	_off_attack_held=off_attack_down
 	_off_attack_press_pending=false
@@ -513,16 +506,11 @@ func stow_weapon(hand:="main") -> bool:
 	_equipment_changed();return true
 
 func toggle_grip() -> bool:
-	# Legacy action name retained for UI signals/X bindings. It now toggles a
-	# real second sword, never changes the grip or stats of a single weapon.
-	if phase not in ["idle","block"] or vitals.health<=0:return false
-	if dual_wield:return stow_weapon("off")
-	if main_hand!="sword":feedback.emit("双剑需要先装备主手剑");return false
-	if _find("sword_off")<0:feedback.emit("尚未拾取副手剑 · 武器区另有一把剑");return false
-	return equip_weapon("sword_off")
+	# Historical callers cannot re-enable retired dual equipment.
+	return false
 
 func get_state() -> Dictionary:
-	return {"items":items.duplicate(true),"main_hand":main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · MMB 左剑 · RMB 格挡 · X 双剑 · 1/2/3 主手 · 4 盾 · 5 副手剑 · F 收起 · T 训练"}
+	return {"items":items.duplicate(true),"main_hand":main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · F 收起 · T 训练"}
 func reset_for_run() -> void:
 	items.clear();main_hand="";off_hand="";two_handed=false;obstructed=false;pose.blocked_pose=false;attack_id=0;hit_count=0;blocked_count=0;guard_break_count=0
 	_release_latch=true;cancel_combat();_update_pose()
