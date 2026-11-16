@@ -238,7 +238,8 @@ func restart_run() -> void:
 	extraction = 0.0
 	_hold = 0.0
 	_active_id = ""
-	_require_interact_release = false
+	# Restart must not turn a held menu input into a new pickup press.
+	_require_interact_release = Input.is_action_pressed("interact")
 	_door_y = 1.9
 	_door.position.y = _door_y
 	_status = "RECOVER THE MANIFEST"
