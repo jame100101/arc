@@ -157,7 +157,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_update_scale)
 	set_field_state({})
 	visibility_changed.connect(func():
-		if not visible: selected_info.text = ""; selection_mark.hide(); selected = -1
+		if not visible:
+			_cancel_owned_drag()
+			selected_info.text = ""; selection_mark.hide(); selected = -1
 		elif _armor_details_visible: _show_armor_details()
 		elif _weapon_details_visible: _show_weapon_details())
 
@@ -557,6 +559,13 @@ func _seed_items() -> void:
 
 func _add_item(title: String, pos: Vector2i, span: Vector2i, amount := 1) -> void:
 	items.append({"name":title,"grid":0,"cell":pos,"span":span,"amount":amount,"region":Rect2(Vector2(606,779)+Vector2(pos)*CELL, Vector2(span)*CELL)})
+
+func _cancel_owned_drag() -> void:
+	var viewport := get_viewport()
+	if not viewport.gui_is_dragging(): return
+	var data: Variant = viewport.gui_get_drag_data()
+	if data is Dictionary and data.get("inventory_source") == get_instance_id():
+		viewport.gui_cancel_drag()
 
 func drag_payload(index: int) -> Dictionary:
 	if index < 0 or index >= items.size(): return {}
