@@ -1,0 +1,52 @@
+extends SceneTree
+class MissionStub extends Node:
+ var cancellations=0
+ var extraction=0.5
+ func cancel_interaction():cancellations+=1
+var fails=0
+var death_messages=0
+var changed=0
+func check(ok:bool,label:String):
+ print(('PASS ' if ok else 'FAIL ')+label)
+ if not ok:fails+=1
+func _initialize():call_deferred('run')
+func run():
+ var mission=MissionStub.new()
+ root.add_child(mission)
+ mission.add_to_group('mission')
+ var p=PlayerController.new()
+ var v=load('res://field_vitals.gd').new()
+ p.name='Player'
+ root.add_child(p)
+ root.add_child(v)
+ v.set_physics_process(false)
+ v.feedback.connect(func(message):
+  if message.contains('无法行动'): death_messages+=1)
+ v.stats_changed.connect(func(_s):changed+=1)
+ var start_changed=changed
+ p.vitals_can_jump=false
+ check(v.apply_combat_damage(0)==0 and v.health==1350,'living zero damage unchanged')
+ check(changed==start_changed+1 and p.vitals_can_jump,'living zero preserves stats and gate sync')
+ p.vitals_can_roll=false
+ check(v.apply_combat_damage(-10)==0 and v.health==1350,'living negative damage unchanged')
+ check(changed==start_changed+2 and p.vitals_can_roll,'living negative preserves stats and gate sync')
+ check(v.apply_combat_damage(100)==100 and v.health==1250,'live damage applied')
+ check(v.apply_combat_damage(2000)==1250 and v.health==0,'lethal clamped')
+ check(death_messages==1,'one death notification')
+ check(mission.cancellations==1 and mission.extraction==0.0,'lethal cancels extraction')
+ check(not p.input_enabled and not p.vitals_can_sprint and not p.vitals_can_jump and not p.vitals_can_roll,'dead gates closed')
+ check(v.apply_combat_damage(20)==0,'repeat damage no health change')
+ check(death_messages==1,'repeat death notification suppressed')
+ check(v.apply_combat_damage(0)==0 and v.apply_combat_damage(-10)==0,'nonpositive no damage')
+ check(death_messages==1,'zero negative cannot retrigger death')
+ check(mission.cancellations==1,'corpse damage cannot recancel mission')
+ v.reset_for_run()
+ check(v.health==v.max_health and p.input_enabled and p.vitals_can_jump and p.vitals_can_roll,'real reset restores life and gates')
+ check(v.apply_combat_damage(v.max_health)==v.max_health and death_messages==2,'next life lethal notification restored')
+ v.reset_for_run()
+ p.landed.emit(30.0,1)
+ check(v.health==0 and death_messages==3 and mission.cancellations==3,'fall signal causes one death')
+ var fall_changed=changed
+ check(v.apply_combat_damage(50)==0 and death_messages==3 and mission.cancellations==3,'combat after fall death no repeated side effects')
+ check(changed==fall_changed,'dead damage emits no redundant stats')
+ v.free();p.free();mission.free();print('FAILURES ',fails);quit(1 if fails else 0)

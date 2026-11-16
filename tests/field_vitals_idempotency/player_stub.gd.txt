@@ -1,0 +1,13 @@
+class_name PlayerController
+extends Node
+signal landed(impact:float,severity:int)
+signal jumped(kind:String)
+signal state_changed(old:int,current:int)
+enum State {GROUND,ROLL,TRAVERSE}
+var input_enabled=true
+var vitals_can_sprint=true
+var vitals_can_jump=true
+var vitals_can_roll=true
+var state=State.GROUND
+var is_sprinting=false
+var move_velocity=Vector3.ZERO

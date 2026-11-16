@@ -124,6 +124,8 @@ func get_state() -> Dictionary:
 ## Melee guard handles its own directional absorption. Current armor remains
 ## fall protection only; do not silently invent localized combat armor.
 func apply_combat_damage(amount: int) -> int:
+	# Dead actors must not re-trigger death side effects.
+	if health <= 0: return 0
 	var applied := mini(health,maxi(0,amount))
 	health -= applied
 	if health <= 0:
