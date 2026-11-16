@@ -3,12 +3,15 @@ extends RefCounted
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const MAP_PANEL := Rect2(1048,30,192,224)
 const MAP_AREA := Rect2(1054,76,130,130)
-const STATUS_PANEL := Rect2(40,30,244,140)
+const COMBAT_SCALE := 0.55
+const COMBAT_ANCHOR := Vector2(1240,682)
+const STATUS_PANEL := Rect2(1053,611.6,187,71.0)
 const MAP_RANGE_METERS := 26.0
 const PLAYER_PORTRAIT := preload("res://assets/ui/wenrexa/field-reference/player-portrait-reference.png")
 const SUPPLY_ICON := preload("res://assets/ui/wenrexa/field-reference/supply-red.png")
 const CONSOLE_ICON := preload("res://assets/ui/wenrexa/field-reference/console-white.png")
 const EXIT_ICON := preload("res://assets/ui/wenrexa/field-reference/exit-white.png")
+var _weapon_hud = preload("res://scripts/ui/weapon_hud_catalog.gd").new()
 var hud: CanvasLayer
 var mission: Node3D
 var player: CharacterBody3D
@@ -105,7 +108,6 @@ func motion_caption(data: Dictionary) -> String:
 
 func draw_map(state: Dictionary) -> void:
 	# Circular frame follows the reference; terrain is rendered from this actual world.
-	hud._scene_text(Vector2(1048,44),"MAP",12,UI.PAPER,true)
 	if not map_ready:
 		hud._scene_text(Vector2(1054,100),"地图未接入",12,UI.MUTED)
 		return
@@ -126,15 +128,8 @@ func draw_map(state: Dictionary) -> void:
 	s.draw_colored_polygon(cone,Color(0.72,0.72,0.72,0.48))
 	s.draw_circle(center,3.6,Color("9beb40"))
 	s.draw_colored_polygon(PackedVector2Array([center+direction*8,center+direction*4+right*2,center+direction*4-right*2]),Color("9beb40"))
-	# Same four small colored legend silhouettes as the supplied preview.
-	var colors := [Color("f4f4f4"),Color("e71309"),Color("9beb40"),Color("f3a924")]
-	for i in colors.size():
-		var p := Vector2(1198+i*10,141)
-		s.draw_circle(p,2.6,colors[i])
-		s.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-7),p+Vector2(-2,-4),p+Vector2(2,-4)]),colors[i])
-	hud._scene_text(Vector2(1054,225),"实时场景 · 实时任务标记",9,UI.MUTED)
-	hud._scene_text(Vector2(1054,242),"M 收起" if not hud._using_pad else "→ 收起",9,UI.MUTED)
-	hud._scene_text(Vector2(1144,242),"北向固定",9,UI.MUTED)
+	# Direction is visible, explanation/debug legend is not part of the game HUD.
+	hud._scene_text(Vector2(center.x-4,MAP_AREA.position.y-10),"N",10,UI.PAPER,true)
 
 func bar_values(state: Dictionary) -> Dictionary:
 	var data: Dictionary = state.get("player_stats",{})
@@ -166,26 +161,84 @@ func _reference_bar(points: PackedVector2Array,ratio: float,color: Color,blue :=
 	rim.append(points[0])
 	s.draw_polyline(rim,Color("050305"),1.6,true)
 
-func draw_status(state: Dictionary,data: Dictionary) -> void:
+func combat_values(state: Dictionary) -> Dictionary:
+	# Read only the live authorities. No screenshot numbers or synthetic inventory.
 	var bars := bar_values(state)
-	hud._scene_text(Vector2(40,43),"PLAYER STATS",12,UI.PAPER,true)
-	_reference_bar(PackedVector2Array([Vector2(110,67),Vector2(251,67),Vector2(256,68),Vector2(261,72),Vector2(267,86),Vector2(110,86)]),bars.health_ratio,Color("cc0100"))
-	_reference_bar(PackedVector2Array([Vector2(110,89),Vector2(252,89),Vector2(251,95),Vector2(248,102),Vector2(243,107),Vector2(110,107)]),bars.energy_ratio,Color("0093ce"),true)
-	hud._text(Vector2(164,80),bars.health_text,9,UI.PAPER,true)
-	hud._text(Vector2(158,102),bars.energy_text,9,UI.PAPER,true)
-	hud._surface.draw_texture_rect(PLAYER_PORTRAIT,Rect2(40,50,78.67,82.67),false)
-	hud._surface.draw_circle(Vector2(52,120),11.5,Color("050305"))
-	hud._text(Vector2(49,124),bars.level_text,10,UI.PAPER,true)
-	hud._scene_text(Vector2(40,145),"红：生命 · 蓝：体力 / 实时" if bars.connected else "人物数据未接入",10,UI.MUTED)
-	var battery := "已接入" if bool(state.get("powered",false)) else ("1/1" if bool(state.get("battery",false)) else "0/1")
-	var motion := motion_caption(data) if bars.alive else "无法行动"
-	var live := "%s %.1f m/s · 物资 %d/2 · 电池 %s" % [motion,float(data.get("speed",0)),int(state.get("supplies",0)),battery]
-	hud._scene_text(Vector2(40,164),live,10,UI.PAPER)
-	var armor: Dictionary = state.get("armor",{})
-	var caption := "护甲  未装备 · 靠近地面护甲按住 E"
-	if int(armor.get("equipped_count",0))>0:
-		caption = "护甲 %d/9 · 耐久 %d/%d · 跌落吸收 %.0f%%" % [armor.equipped_count,armor.total_durability,armor.total_max_durability,float(armor.total_absorption)*100.0]
-	hud._scene_text(Vector2(40,181),caption,10,Color("9fc2b9"))
+	var rifle: Node = mission.get("firearm") as Node if is_instance_valid(mission) else null
+	var is_rifle := bool(rifle.equipped) if is_instance_valid(rifle) else false
+	var display: Dictionary = _weapon_hud.resolve(state.get("melee",{}),is_rifle)
+	return {"display":display,"health_ratio":bars.health_ratio,"energy_ratio":bars.energy_ratio,
+		"connected":bars.connected,"alive":bars.alive,
+		"rifle":is_instance_valid(rifle),"equipped":is_rifle,
+		"ammo":int(rifle.ammo) if is_rifle else 0,
+		"reserve":int(rifle.reserve) if is_rifle else 0,
+		"capacity":int(rifle.CAPACITY) if is_rifle else 0,
+		"reloading":bool(rifle.reloading) if is_rifle else false,
+		"reload_ratio":clampf(float(rifle.reload_time)/float(rifle.RELOAD_SECONDS),0,1) if is_rifle else 0.0}
+
+func draw_status(state: Dictionary,_data: Dictionary) -> void:
+	var live := combat_values(state)
+	var s: Control = hud._surface
+	# Compact corner group: 55% of the first revision, anchored at the same margin.
+	# Text is still rasterized at final pixel size rather than downscaled as an image.
+	var saved_origin: Vector2 = hud._draw_origin
+	var saved_scale: float = hud._draw_scale
+	hud._draw_origin = saved_origin+COMBAT_ANCHOR*(1.0-COMBAT_SCALE)*saved_scale
+	hud._draw_scale = saved_scale*COMBAT_SCALE
+	s.draw_set_transform(hud._draw_origin,0,Vector2.ONE*hud._draw_scale)
+	var white := Color("e7e7e5")
+	var muted := Color("929594")
+	var line := Color(0.63,0.65,0.64,0.42)
+	var fill := Color(0.035,0.043,0.047,0.79)
+	var active := bool(live.display.show_ammo)
+	var display: Dictionary = live.display
+	# Four health segments, in the same compact strip as the supplied reference.
+	for index in 4:
+		var slot := Rect2(960+index*69,574,66,11)
+		s.draw_rect(slot,Color(0.025,0.03,0.03,0.76))
+		var fraction := clampf(float(live.health_ratio)*4.0-index,0,1)
+		if fraction>0: s.draw_rect(Rect2(slot.position,Vector2(slot.size.x*fraction,slot.size.y)),Color("b9bcba"))
+	# The cross is a health indicator, not a fake medkit button or consumable count.
+	s.draw_rect(Rect2(900,592,46,42),fill)
+	s.draw_rect(Rect2(900,592,46,42),line,false,1.0)
+	s.draw_rect(Rect2(919,602,8,22),white)
+	s.draw_rect(Rect2(912,609,22,8),white)
+	# Real stamina is the small ring below the health icon.
+	s.draw_arc(Vector2(923,656),11,-PI*0.5,PI*1.5,40,Color(0.04,0.05,0.05,0.8),3,true)
+	if float(live.energy_ratio)>0:
+		s.draw_arc(Vector2(923,656),11,-PI*0.5,-PI*0.5+TAU*float(live.energy_ratio),40,muted,2,true)
+	if not live.connected: hud._text(Vector2(919,660),"–",12,muted,true)
+	# The card always reflects the actually held weapon, not the issued rifle.
+	s.draw_rect(Rect2(960,592,276,80),fill)
+	s.draw_rect(Rect2(960,592,276,80),line,false,1.0)
+	s.draw_line(Vector2(1195,592),Vector2(1195,672),line,1.0)
+	if active:
+		hud._scene_text(Vector2(975,628),str(live.ammo).pad_zeros(2),32,white,true)
+		hud._text(Vector2(978,653),str(live.reserve),18,muted,true)
+		_weapon_hud.draw_icon(s,str(display.icon),Rect2(1040,607,136,40),white)
+		for index in 3:
+			s.draw_line(Vector2(1156+index*7,652),Vector2(1160+index*7,643),white,2,true)
+	else:
+		_weapon_hud.draw_icon(s,str(display.icon),Rect2(976,600,204,42),white)
+		hud._scene_text(Vector2(977,660),str(display.label),18,muted)
+	if not str(display.offhand).is_empty():
+		var secondary: Dictionary = _weapon_hud.describe(str(display.offhand))
+		_weapon_hud.draw_icon(s,str(secondary.icon),Rect2(1202,608,27,34),white)
+		hud._text(Vector2(1210,660),str(secondary.slot),16,muted,true)
+	elif not str(display.slot).is_empty():
+		hud._text(Vector2(1210,638),str(display.slot),18,muted,true)
+	# Only a contextual action label. No stance, speed, state, force, or key wall.
+	if live.reloading:
+		hud._scene_text(Vector2(1068,565),"装填中",16,white)
+	elif active and int(live.ammo)==0:
+		hud._scene_text(Vector2(1097,565),"R  换弹" if int(live.reserve)>0 else "弹药耗尽",16,white)
+	var progress: float = live.reload_ratio if live.reloading else (float(live.ammo)/maxf(1,float(live.capacity)) if active else 0.0)
+	if active:
+		s.draw_rect(Rect2(960,679,235,3),Color(0.035,0.043,0.047,0.7))
+		if progress>0:s.draw_rect(Rect2(960,679,235*progress,3),white)
+	hud._draw_origin = saved_origin
+	hud._draw_scale = saved_scale
+	s.draw_set_transform(saved_origin,0,Vector2.ONE*saved_scale)
 
 func create_live_scene_map() -> void:
 	_map_viewport = SubViewport.new()

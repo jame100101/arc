@@ -35,8 +35,11 @@ static func build_pickup(kind: String) -> Node3D:
 	var weapon := build(kind)
 	root.add_child(weapon)
 	weapon.rotation = Vector3(PI * 0.5, 0.0, -0.24)
+	# The opposite round-shaft face permits the same palm grip on the floor
+	# and in the one-hand carry. Axis, grip position and physical bounds stay fixed.
+	if kind == "spear": weapon.rotate_object_local(Vector3.UP, PI)
 	weapon.position = Vector3(0, 0.085, 0)
-	if kind == "shield": weapon.position.y = 0.12
+	if kind == "shield": weapon.position.y = 0.154 # Lowest front identifier is 0.152m from the grip.
 	return root
 
 static func _palette() -> Array[Material]:

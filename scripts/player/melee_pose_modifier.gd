@@ -12,6 +12,8 @@ const AttackTiming = preload("res://scripts/player/melee_attack_timing.gd")
 const GripAnatomy = preload("res://scripts/player/melee_grip_anatomy.gd")
 const TechniquePath = preload("res://scripts/player/melee_technique_path.gd")
 const DualSwordPose = preload("res://scripts/player/melee_dual_sword_pose.gd")
+var inspection_progress := -1.0
+var inspection_hand := "main"
 var kind := ""
 var two_handed := false
 var dual_wield := false
@@ -279,6 +281,7 @@ func _process_modification() -> void:
 	_obstruction_blend=move_toward(_obstruction_blend,1.0 if blocked_pose and phase in ["idle","block"] else 0.0,get_process_delta_time()/0.14)
 	if _obstruction_blend>0.0:
 		var compact:=_pose(Vector3(-0.34,1.29,0.12),Vector3(-0.08,0.996,0.035))
+		if kind=="spear": compact=TechniquePath.frame(Vector3(-0.42,1.29,0.30),Vector3(0.05,0.93,0.36),Vector3.UP)
 		if two_handed:
 			compact=_pose(Vector3(-0.04,1.43,0.24),Vector3(-0.35,0.936,0.03))
 			if kind=="sword": compact.origin.y-=clampf((1.27-shoulder_y)/0.35,0.0,1.0)*0.17
@@ -302,12 +305,19 @@ func _process_modification() -> void:
 		var chest_basis:Basis=(sk.get_bone_global_pose(chest_bone).basis*sk.get_bone_global_rest(chest_bone).basis.inverse()).orthonormalized()
 		pose.origin+=chest_basis*Vector3(0,0,0.18*sin(draw_t*PI))
 		pose=_fit_weapon_pose(sk,pose,_transition>=0.70)
+	elif kind=="spear" and phase=="windup" and _have_pose:
+		# Keep the held grip continuous when attacking from a raised guard or
+		# interrupted inspection; the thrust endpoint is still hit-clock exact.
+		pose=_blend_pose.interpolate_with(pose,smoothstep(0.0,0.65,progress))
+		pose=_fit_weapon_pose(sk,pose)
 	elif _have_pose and phase in ["idle","block"]:
 		_transition = minf(_transition + get_process_delta_time()*3.5,1.0)
 		pose = _blend_pose.interpolate_with(pose,smoothstep(0.0,1.0,_transition))
 		pose = _fit_weapon_pose(sk, pose)
 	else:
 		pose = _fit_weapon_pose(sk, pose)
+	if inspection_progress>=0.0 and inspection_hand=="main":
+		pose=_fit_weapon_pose(sk,_inspection_pose(pose,offset,false))
 	_last_pose = pose
 	_phase_old = phase
 	_grip_mode_old = two_handed
@@ -341,14 +351,45 @@ func _process_modification() -> void:
 		var raise_blend:=smoothstep(0.0,1.0,_shield_raise)
 		shield_pos=shield_pos.lerp(Vector3(0.12,1.39,0.37)+offset,raise_blend)
 		shield_face=shield_face.slerp(Vector3(0,0,1),raise_blend)
+		if kind=="spear":
+			# Follow the left shoulder AND chest orientation during gait. A
+			# fixed actor-facing shield can trap the wrist behind the elbow
+			# while the jogging chest counter-rotates under it.
+			var chest_bone:=_bone("spine_03")
+			var chest_frame:Basis=(sk.get_bone_global_pose(chest_bone).basis*sk.get_bone_global_rest(chest_bone).basis.inverse()).orthonormalized()
+			var relative:=Vector3(0.12,-0.1955,0.3454).lerp(Vector3(-0.06,-0.0655,0.4954),raise_blend)
+			shield_pos=sk.get_bone_global_pose(_bone("upperarm_l")).origin+chest_frame*relative
+			shield_axis=chest_frame*shield_axis
+			shield_face=chest_frame*shield_face
 		var sb := _basis(shield_axis,shield_face)
 		var shield_pose:=Transform3D(sb,shield_pos)
 		if _transition<1.0 and _carry_previous!="combat":
 			shield_pose=_carry_shield_from.interpolate_with(shield_pose,smoothstep(0.0,1.0,_transition))
+		if inspection_progress>=0.0 and inspection_hand=="off":
+			shield_pose=_inspection_pose(shield_pose,offset,true)
 		shield_visual.transform=shield_pose
 		grip_center_left=shield_pose.origin
 		_pose_grip(sk,"l",shield_pose.origin,shield_pose.basis)
 	if _transition>=1.0:_carry_previous="combat"
+
+func _inspection_pose(rest:Transform3D,offset:Vector3,is_shield:bool) -> Transform3D:
+	# Lift, turn both faces through the light, then return. This is a purely
+	# presentational one-hand gesture: existing rigid grip IK remains owner.
+	var p:=clampf(inspection_progress,0.0,1.0)
+	var weight:=smoothstep(0.0,0.22,p)*(1.0-smoothstep(0.76,1.0,p))
+	var turn:=sin(smoothstep(0.20,0.78,p)*TAU-PI*0.5)*0.60
+	var center:=Vector3(0.30,1.43,0.42) if is_shield else Vector3(-0.31,1.43,0.40)
+	var axis:=Vector3(0.10,0.97,0.12) if is_shield else Vector3(-0.30,0.94,0.17)
+	# Long spear stays upright outside the torso rather than sweeping a shaft
+	# through the head. Sword/axe use the same anatomical right-hand grip.
+	if kind=="spear" and not is_shield:
+		center=Vector3(-0.42,1.29,0.34)
+		axis=Vector3(-0.12,0.92,0.38)
+	var target:=_pose(center+offset,axis)
+	if kind=="spear" and not is_shield:
+		target=TechniquePath.frame(center+offset,axis,Vector3.UP)
+	target.basis=target.basis*Basis(Vector3.UP,turn*0.35 if kind=="spear" and not is_shield else turn)
+	return rest.interpolate_with(target,weight)
 
 func _passive_mode() -> String:
 	if not is_instance_valid(animator):return "" if combat_enabled else "stowed"
@@ -577,9 +618,9 @@ func _apply_source_motion(sk: Skeleton3D) -> bool:
 	return true
 
 func _apply_adapted_motion(sk: Skeleton3D) -> bool:
-	# The KayKit source's two-hand spacing does not match this short hilt.
-	# Keep its sampled torso/elbow timing, but solve wrists to original
-	# frame-authored rigid grip curves instead of copying incompatible hands.
+	# The one-hand stab supplies counterbalance timing only. Its dagger-sized
+	# hand path is not a spear grip: use the rigid spear path and anatomical
+	# wrist/elbow solve below, while the body modifier owns point-body-foot timing.
 	if phase not in ["windup","attack","recovery"]: return false
 	source_clip="Melee_1H_Attack_Stab" if kind=="spear" else ("Melee_2H_Attack_Chop" if kind=="axe" else "Melee_2H_Attack_Slice")
 	var anim:=KAYKIT_LIBRARY.get_animation(source_clip)
@@ -631,6 +672,7 @@ func _pose_from_source_hand(sk: Skeleton3D, side: String = "r") -> Transform3D:
 	var hand:=sk.get_bone_global_pose(_bone("hand_"+side))
 	var frame:=hand.basis*Basis(out,along,across)
 	var wb:=Basis(frame.x,-frame.z,frame.y).orthonormalized() if side=="l" else Basis(-frame.x,frame.z,frame.y).orthonormalized()
+	if kind=="spear" and side=="r":wb=GripAnatomy.spear_weapon_basis(sk,hand.basis)
 	if kind in ["sword","axe"] and not (side=="l" and has_shield and not two_handed):
 		wb=Basis(frame.y,-frame.z,-frame.x).orthonormalized() if side=="l" else Basis(frame.y,frame.z,frame.x).orthonormalized()
 	return Transform3D(wb,hand*(along*0.087-out*0.025))
@@ -682,7 +724,7 @@ func _basis(axis: Vector3, face: Vector3) -> Basis:
 func _palm_along(side: String, wb: Basis, sk: Skeleton3D = null, grip: Vector3 = Vector3.ZERO) -> Vector3:
 	# A spear lies diagonally through the closed hand, allowing a neutral
 	# thrusting wrist rather than forcing a sword-style 90-degree wrist bend.
-	if kind=="spear" and side=="r": return (wb.z*0.86+wb.y*0.51).normalized()
+	if kind=="spear" and side=="r": return GripAnatomy.spear_distal(wb)
 	if kind in ["sword","axe"] and not (side=="l" and has_shield and not two_handed):
 
 		return wb.x
@@ -693,6 +735,7 @@ func _grip_frame(_sk: Skeleton3D, _side: String, _grip: Vector3, wb: Basis) -> B
 	return wb
 
 func _grip_wrist_offset(sk: Skeleton3D, side: String, wb: Basis, grip: Vector3) -> Vector3:
+	if kind=="spear" and side=="r":return GripAnatomy.spear_wrist_offset(sk,wb)
 	if two_handed:return GripAnatomy.wrist_offset(sk,side,wb,0.0,0.020 if kind=="axe" else 0.018,kind)
 	wb=_grip_frame(sk,side,grip,wb)
 	# Offset is expressed directly in the authored weapon frame. The grip
@@ -801,6 +844,9 @@ func _pose_grip(sk: Skeleton3D, side: String, grip: Vector3, wb: Basis) -> void:
 	if two_handed:
 		hb=GripAnatomy.hand_basis(sk,side,wb,0.0,kind)
 		grip_local=GripAnatomy.grip_local(sk,side,0.020 if kind=="axe" else 0.018)
+	if kind=="spear" and side=="r":
+		hb=GripAnatomy.spear_hand_basis(sk,wb)
+		grip_local=GripAnatomy.spear_grip_local(sk)
 	var wrist:=grip-hb*grip_local
 	if side=="l" and _draw_left_active and _support_grip_weight<1.0:
 		# Solve the actual reaching hand on every IK pass. Solving a hidden
@@ -812,19 +858,24 @@ func _pose_grip(sk: Skeleton3D, side: String, grip: Vector3, wb: Basis) -> void:
 		hb=_draw_left_start.basis.slerp(hb,_support_grip_weight)
 	var pole:Vector3=_source_poles.get(side,Vector3(0.67 if side=="l" else -0.67,1.10,0.10))
 	if not _using_source: pole=Vector3(0.67 if side=="l" else -0.67,1.10,0.10)
-	_solve_arm(sk,side,wrist,pole,hb*along if two_handed or dual_wield else Vector3.ZERO)
+	var wrist_forward:Vector3=hb*along if two_handed or dual_wield else Vector3.ZERO
+	if kind=="spear" and (side=="r" or has_shield):
+		wrist_forward=(hb*sk.get_bone_rest(hand).basis.inverse()*sk.get_bone_rest(hand).origin).normalized()
+	_solve_arm(sk,side,wrist,pole,wrist_forward,hb if kind=="spear" else Basis.IDENTITY)
 	_set_global_basis(sk,hand,hb)
 	_curl_fingers(sk,side)
 	if two_handed:
 		GripAnatomy.wrap_fingers(sk,side,grip,wb.y,0.020 if kind=="axe" else 0.018)
 		_oppose_gripping_thumb(sk,side)
-	if kind=="spear" and side=="r": _wrap_spear_fingers(sk,side,grip,wb)
+	if kind=="spear" and side=="r":
+		GripAnatomy.wrap_fingers(sk,side,grip,wb.y,0.019)
+		_oppose_gripping_thumb(sk,side)
 	var actual:=sk.get_bone_global_pose(hand)*grip_local
 	var error:=actual.distance_to(grip)
 	if side=="r": grip_error_right=error
 	else: grip_error_left=error
 
-func _solve_arm(sk: Skeleton3D, side: String, target: Vector3, pole: Vector3, palm_forward:Vector3=Vector3.ZERO) -> void:
+func _solve_arm(sk: Skeleton3D, side: String, target: Vector3, pole: Vector3, palm_forward:Vector3=Vector3.ZERO, grip_hand_basis:Basis=Basis.IDENTITY) -> void:
 	var upper:=_bone("upperarm_"+side)
 	var lower:=_bone("lowerarm_"+side)
 	var hand:=_bone("hand_"+side)
@@ -848,7 +899,7 @@ func _solve_arm(sk: Skeleton3D, side: String, target: Vector3, pole: Vector3, pa
 	var chest_frame:Basis=(sk.get_bone_global_pose(chest_bone).basis*sk.get_bone_global_rest(chest_bone).basis.inverse()).orthonormalized()
 	var previous:Vector3=chest_frame*(_arm_bend_memory.get(side,Vector3.ZERO) as Vector3)
 	var grip_visual:Node3D = off_weapon if dual_wield and side == "l" else weapon
-	bend=ArmClearance.safe_bend(sk,side,origin,origin+forward*length,forward,adjacent,height,bend,two_handed or dual_wield,previous,grip_visual.transform if is_instance_valid(grip_visual) else Transform3D.IDENTITY,kind,get_process_delta_time()*0.5 if two_handed else get_process_delta_time(),palm_forward)
+	bend=ArmClearance.safe_bend(sk,side,origin,origin+forward*length,forward,adjacent,height,bend,two_handed or dual_wield or (kind=="spear" and (side=="r" or has_shield)),previous,grip_visual.transform if is_instance_valid(grip_visual) else Transform3D.IDENTITY,kind,get_process_delta_time()*0.5 if two_handed else get_process_delta_time(),palm_forward,kind=="spear" and (side=="r" or has_shield))
 	_arm_bend_memory[side]=chest_frame.inverse()*bend
 	var desired_elbow:=origin+forward*adjacent+bend*height
 	# Rebuild humerus swing from its anatomical rest frame. Retaining the
@@ -868,17 +919,15 @@ func _solve_arm(sk: Skeleton3D, side: String, target: Vector3, pole: Vector3, pa
 	var rest_forearm:=(sk.get_bone_global_rest(hand).origin-rest_lower.origin).normalized()
 	var local_forearm:=(chest_frame.inverse()*(actual_target-elbow)).normalized()
 	var lower_basis:=chest_frame*Basis(Quaternion(rest_forearm,local_forearm))*rest_lower.basis
-	if kind=="spear" and is_instance_valid(weapon):
-		# The spear butt runs beside the arm. Pronate the fitted open bracer
-		# away from it rather than letting its shell cut across the shaft.
-		var axis:=(actual_target-elbow).normalized()
-		var midpoint:=elbow.lerp(actual_target,0.62)
-		var nearest:=Geometry3D.get_closest_point_to_segment(midpoint,weapon.transform*Vector3(0,-0.70,0),weapon.transform*Vector3(0,-0.12,0))
-		var dorsal:=(lower_basis*rest_lower.basis.inverse()*Vector3.UP).slide(axis).normalized()
-		var outward:=(midpoint-nearest).slide(axis).normalized()
-		if outward.length_squared()>0.1 and dorsal.length_squared()>0.1:
-			var roll:=atan2(axis.dot(dorsal.cross(outward)),dorsal.dot(outward))
-			lower_basis=Basis(axis,clampf(roll,-PI*0.5,PI*0.5))*lower_basis
+	if kind=="spear" and (side=="r" or has_shield) and is_instance_valid(weapon):
+		# Forearm pronation belongs to the same closed grip as the hand.
+		# Match its neutral wrist frame, then swing only enough to connect the
+		# elbow. The former shaft-avoidance roll could twist this joint by 180°.
+		var desired_hand:=grip_hand_basis
+		var neutral_lower:=desired_hand*sk.get_bone_rest(hand).basis.inverse()
+		var bone_axis:Vector3=sk.get_bone_rest(hand).origin.normalized()
+		var neutral_axis:Vector3=(neutral_lower*bone_axis).normalized()
+		lower_basis=Basis(Quaternion(neutral_axis,(actual_target-elbow).normalized()))*neutral_lower
 	_set_global_basis(sk,lower,lower_basis)
 
 func _set_global_basis(sk: Skeleton3D, bone: int, basis: Basis) -> void:
@@ -916,31 +965,6 @@ func _oppose_gripping_thumb(sk: Skeleton3D, side: String) -> void:
 	var angle:=q.get_angle()
 	if angle>0.42:q=Quaternion.IDENTITY.slerp(q,0.42/angle)
 	_set_global_basis(sk,base,Basis(q)*root.basis)
-
-func _wrap_spear_fingers(sk: Skeleton3D, side: String, grip: Vector3, wb: Basis) -> void:
-	# The spear crosses the palm diagonally. Solve each finger in its own
-	# flexion plane to the real cylinder, rather than reusing a perpendicular
-	# sword fist (which leaves fingertips floating beside the thinner shaft).
-	for finger in ["index","middle","ring","pinky"]:
-		var base:=_bone(finger+"_01_"+side)
-		var end:=_bone(finger+"_04_leaf_"+side)
-		var plane_axis:=sk.get_bone_global_pose(base).basis.x.normalized()
-		var radial:=wb.x*0.018
-		var divisor:=plane_axis.dot(wb.y)
-		if absf(divisor)<0.1: continue
-		var height:=(sk.get_bone_global_pose(base).origin-grip-radial).dot(plane_axis)/divisor
-		var target:=grip+radial+wb.y*height
-		var angles:=[1.02,1.30,0.92]
-		for iteration in 9:
-			for joint in [2,1,0]:
-				var bone:=_bone(finger+"_%02d_"%(joint+1)+side)
-				var g:=sk.get_bone_global_pose(bone)
-				var axis:=g.basis.x.normalized()
-				var a:=(sk.get_bone_global_pose(end).origin-g.origin).slide(axis).normalized()
-				var b:=(target-g.origin).slide(axis).normalized()
-				var correction:=atan2(axis.dot(a.cross(b)),a.dot(b))
-				angles[joint]=clampf(angles[joint]+correction,0.12,1.85)
-				sk.set_bone_pose_rotation(bone,sk.get_bone_rest(bone).basis.get_rotation_quaternion()*Quaternion(Vector3.RIGHT,angles[joint]))
 
 func _relax_free_arm(sk: Skeleton3D, offset: Vector3) -> void:
 	if has_shield: return

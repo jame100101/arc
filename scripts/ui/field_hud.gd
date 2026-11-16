@@ -25,7 +25,7 @@ var _player: Node
 var _mission: Node
 var _controls: Node
 var _state: Dictionary = {}
-var _debug := false
+var _debug := false # Kept for diagnostic APIs; never painted in the player HUD.
 var _guide := false
 var _using_pad := false
 var _menu := ""
@@ -189,8 +189,6 @@ func _input(event: InputEvent) -> void:
 			if _menu.is_empty(): _status_visible = not _status_visible
 		KEY_H:
 			_guide = not _guide
-		KEY_F1:
-			_debug = not _debug
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -408,24 +406,22 @@ func _paint() -> void:
 	if not _completion_seen:
 		_draw_mission(cargo, battery, step)
 	if _minimap_visible: _instruments.draw_map(_state)
-	if _status_visible: _instruments.draw_status(_state,data)
+	if _status_visible and not _guide: _instruments.draw_status(_state,data)
 	_draw_footer()
 	_reticle(data)
 	_target(origin, scale_factor)
 	_draw_extraction()
 	if _guide:
 		_draw_guide()
-	if _debug:
-		_text(Vector2(42, 160), "DEV  /  %d FPS    %.2f m/s    %s" % [Engine.get_frames_per_second(), float(data.get("speed", 0)), str(data.get("state", ""))], 13, AMBER, true)
 	if _completion_seen:
 		_draw_completed()
 
 func _draw_mission(cargo: int, battery: bool, step: int) -> void:
-	var y := 196.0 if _status_visible else 44.0
+	var y := 44.0
 	_scene_text(Vector2(40,y),_objective(),14)
 	if _toast_remaining > 0.0:
 		_draw_toast()
-	elif not _status_visible:
+	else:
 		var battery_status := "已接入" if step >= 2 else ("1/1" if battery else "0/1")
 		_scene_text(Vector2(40,y+19),"物资 %d/2    电池 %s" % [cargo,battery_status],11,FIELD_MUTED)
 
@@ -445,12 +441,15 @@ func _soft_backing(rect: Rect2) -> void:
 	_surface.draw_rect(Rect2(rect.position,Vector2(rect.size.x,2)), UI.ACCENT)
 
 func _draw_footer() -> void:
-	var entries := [["VIEW" if _using_pad else "TAB","背包"],["UP" if _using_pad else "H","操作"],["START" if _using_pad else "ESC","暂停"],["RIGHT" if _using_pad else "M","地图"],["LEFT" if _using_pad else "K","状态"]]
+	# One compact help affordance; the detailed controls remain behind H.
+	var entries := [["VIEW" if _using_pad else "TAB","背包"],["UP" if _using_pad else "H","操作"]]
 	var x := 40.0
 	for entry in entries:
-		var width := _field_key(Vector2(x,677),entry[0],true)
-		_scene_text(Vector2(x+width+7,689),entry[1],10,FIELD_MUTED)
-		x += width+53
+		_surface.draw_rect(Rect2(x,678,28,17),Color(0.03,0.04,0.04,0.60))
+		_surface.draw_rect(Rect2(x,678,28,17),Color(0.65,0.68,0.66,0.35),false,0.8)
+		_text(Vector2(x+5,690),entry[0],9,FIELD_MUTED,true)
+		_scene_text(Vector2(x+35,691),entry[1],10,FIELD_MUTED)
+		x += 83
 
 func _should_show_target() -> bool:
 	# Once inside the extraction zone, the countdown replaces its locator.
@@ -478,7 +477,7 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		var anchor := p+Vector2(14,-14)
 		_field_key(anchor,"X" if _using_pad else "E",false,not blocked)
 		var text_pos := anchor+Vector2(27,14)
-		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else "拾取动力电池"
+		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else caption if _state.get("interaction_kind", "") == "weapon" else "拾取动力电池"
 		_scene_text(text_pos,caption if blocked else action,13)
 		if blocked:
 			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
@@ -500,13 +499,13 @@ func _safe_prompt_position(candidate: Vector2) -> Vector2:
 		pos.x = _instruments.MAP_PANEL.position.x-FIELD_PROMPT_SIZE.x-26
 	prompt = Rect2(pos+Vector2(14,-14),FIELD_PROMPT_SIZE)
 	if _status_visible and prompt.intersects(_instruments.STATUS_PANEL.grow(6)):
-		pos.x = _instruments.STATUS_PANEL.end.x+12
+		pos.x = _instruments.STATUS_PANEL.position.x-FIELD_PROMPT_SIZE.x-26
 	return pos
 
 func _draw_toast() -> void:
 	# Pickup/cancel feedback replaces the status row; no extra notification card.
 	if _toast_remaining > 0.0:
-		_scene_text(Vector2(40,215 if _status_visible else 63),_toast,11,FIELD_WHITE)
+		_scene_text(Vector2(40,63),_toast,11,FIELD_WHITE)
 
 func _draw_extraction() -> void:
 	var progress := clampf(float(_state.get("extraction",0)),0,1)
@@ -527,8 +526,8 @@ func _draw_guide() -> void:
 	var rows := [["WASD","移动"],["SHIFT","疾跑"],["SPACE","跳跃 / 翻越"],["C","蹲下 / 疾跑滑铲"],["V","翻滚"],["RMB","空手聚焦 · Q 换肩"],["E","交互 · H 收起"]]
 	if _using_pad:
 		rows = [["LS","移动 / RS 观察"],["L3","疾跑"],["A","跳跃 / 翻越"],["Y","蹲下 / 滑铲"],["B","翻滚"],["LT","空手聚焦 / R3 换肩"],["X","交互 / UP 收起"]]
-	_scene_text(Vector2(710,454),"近战 / MELEE",13)
-	var melee_rows := [["LMB","单手连击"],["RMB","持武器时格挡"],["1/2/3","主手剑 / 斧 / 矛"],["4","盾牌"],["F","收起"],["T","训练器开 / 关"]]
+	_scene_text(Vector2(710,454),"武器",13)
+	var melee_rows := [["LMB","攻击 / 开火"],["RMB","近战格挡 / 步枪瞄准"],["1–5","切换武器"],["R","步枪换弹"],["F","收起"],["T","对练开关"],["M / K","地图 / 状态"]]
 	if _using_pad:
 		melee_rows = [["RT","攻击"],["LT","持武器时格挡"],["VIEW","背包装备"],["键鼠","数字键选武器"]]
 	for i in melee_rows.size():

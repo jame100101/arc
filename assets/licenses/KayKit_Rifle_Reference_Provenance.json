@@ -1,0 +1,86 @@
+{
+  "retrieved_utc": "2026-11-10T14:11:25.100890+00:00",
+  "official_product_url": "https://kaylousberg.itch.io/kaykit-character-animations",
+  "official_creator_url": "https://kaylousberg.com/game-assets/character-animations",
+  "download_flow": "Download Now -> No thanks, just take me to the downloads -> Download Free 1.1. No payment, login or Source tier.",
+  "verified_itch_upload_id": "15799903",
+  "archive_name": "KayKit_Character_Animations_1.1",
+  "archive_bytes": 14858957,
+  "archive_sha256": "65882f31f905ad2e953819648a59287cdeab8f623908d5ef701971d3758be20f",
+  "matches_existing_project_2026_11_06_provenance": true,
+  "license": "CC0 1.0 Universal",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "files": [
+    {
+      "path": "Rig_Medium_MovementAdvanced.glb",
+      "bytes": 719628,
+      "sha256": "8b2317cf81e3f24149e4b791c27e1932bebd46cd378ed962e7d27d642fad8c56"
+    },
+    {
+      "path": "Rig_Medium_CombatRanged.glb",
+      "bytes": 1014852,
+      "sha256": "7fef1fc0e7b0feafd34b8e12d23f514c8c1f9d068047a691b854b56f1774dff5"
+    },
+    {
+      "path": "License.txt",
+      "bytes": 1548,
+      "sha256": "373b159044d1a886ed15f57ca5a7673ba14e2623c460283452705f2056912ed9"
+    },
+    {
+      "path": "kaykit_rifle_candidate.res",
+      "bytes": 88811,
+      "sha256": "3c71555e5cdaf24692a359e6aa5bec14bd2795d7886cb0db3a99a8f7d3aa0340"
+    }
+  ],
+  "candidate_contract": {
+    "godot_version": "4.6.3.stable.official.7d41c59c4",
+    "source_joint_count": 23,
+    "target_bone_count": 65,
+    "mapped_bones": 18,
+    "tracks_per_clip": 64,
+    "sample_hz": 60,
+    "track_types": [
+      "rotation"
+    ],
+    "root_track": false,
+    "translations_scales": false,
+    "rest_delta": "C * source_global * inverse(source_rest_global) * inverse(C) * target_rest_global",
+    "target_parent_inverse": "actual animated parent",
+    "clips": [
+      {
+        "name": "Running_HoldingRifle",
+        "seconds": 0.8,
+        "keys_per_track": 49,
+        "loop": true
+      },
+      {
+        "name": "Ranged_2H_Aiming",
+        "seconds": 1.6,
+        "keys_per_track": 97,
+        "loop": false
+      },
+      {
+        "name": "Ranged_2H_Shooting",
+        "seconds": 1.0666666666666667,
+        "keys_per_track": 65,
+        "loop": true
+      }
+    ],
+    "maximum_rest_error_radians": 0.00069053,
+    "maximum_mapping_error_radians": 0.00097656,
+    "warning": "Only source/candidate data checks passed. No final grip, retargeted-character visual QA, hitbox, gameplay or production integration was performed."
+  },
+  "runtime_use": {
+    "clip": "Running_HoldingRifle",
+    "derived_resource": "assets/animations/kaykit_rifle_reference_cc0.res",
+    "upper_body_only": true,
+    "method": "256 source samples, three-harmonic periodic zero-DC fit; existing actual normalized leg phase; no independent animation clock",
+    "standing_phase_offsets": {
+      "walk": -0.061523,
+      "jog": 0.083008,
+      "sprint": 0.0625
+    },
+    "crouch": "standing reference fades out; original crouch locomotion retained",
+    "not_used": "Raw cartoon full-body motion, source root translations/scales, repeated ADS raise loop, Call of Duty assets"
+  }
+}

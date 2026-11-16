@@ -226,6 +226,12 @@ var _ik_tf_world := [Vector3.ZERO, Vector3.ZERO]
 var hand_contact := [false, false]    # hand IK fully on AND target on the plant
 var hand_w := [0.0, 0.0]            # per-hand IK weight [l, r]
 # Round 7: crate push pose (hands on the crate via the arm IK + lean)
+var pickup_motion: WeaponPickupMotion
+# Reconstructed compatibility wiring (2026-11-09), not original R8g bytes.
+# The archived FirearmBody modifier must run before FootIK so planted feet
+# resolve its pelvis shift; FirearmPose later solves the rifle contacts.
+var firearm_body: SkeletonModifier3D
+var firearm_pose: SkeletonModifier3D
 var melee_pose: MeleePoseModifier
 var melee_body: MeleeBodyModifier
 var push_hand_pose: SkeletonModifier3D
@@ -287,6 +293,10 @@ func _ready() -> void:
 	melee_body=preload("res://scripts/player/melee_body_modifier.gd").new()
 	melee_body.name="MeleeBody";melee_body.animator=self
 	skeleton.add_child(melee_body)
+	firearm_body = preload("res://scripts/player/firearm_body_modifier.gd").new()
+	firearm_body.name = "FirearmBody"
+	firearm_body.animator = self
+	skeleton.add_child(firearm_body)
 	foot_ik = FootIKScript.new()
 	foot_ik.name = "FootIK"
 	foot_ik.space_provider = self
@@ -303,6 +313,12 @@ func _ready() -> void:
 	melee_pose.name = "MeleePose"
 	melee_pose.animator=self
 	skeleton.add_child(melee_pose)
+	firearm_pose=preload("res://scripts/player/firearm_pose_modifier.gd").new()
+	firearm_pose.name="FirearmPose";firearm_pose.animator=self
+	skeleton.add_child(firearm_pose)
+	pickup_motion=preload("res://scripts/player/weapon_pickup_motion.gd").new()
+	pickup_motion.name="WeaponPickupMotion";pickup_motion.animator=self
+	skeleton.add_child(pickup_motion)
 	clip_library()
 	has_extras = _lib_has_extras
 	_sample_traverse_clips()

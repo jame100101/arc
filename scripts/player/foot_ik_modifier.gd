@@ -64,6 +64,10 @@ var offset: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]     # world xz display
 var ground_s: Array[float] = [0.0, 0.0]                     # smoothed support height (skeleton space)
 var plant_w: Array[float] = [0.0, 0.0]
 var pelvis_off := 0.0
+var _rifle_body_position:=Vector3.ZERO
+var _rifle_body_velocity:=Vector3.ZERO
+var _rifle_body_valid:=false
+var _rifle_transition:=0.0
 ## Knee compression supplied by the animator; foot targets stay in world space.
 var landing_drop := 0.0
 ## Collision safety is not faded with the aesthetic IK blend at touchdown.
@@ -138,6 +142,8 @@ func reset() -> void:
 		_lift[i] = 0.0
 	_root_v = 0.0
 	pelvis_off = 0.0
+	_rifle_body_valid = false
+	_rifle_transition = 0.0
 	_init_ground = false
 
 
@@ -155,6 +161,8 @@ func _process_modification() -> void:
 			settle[i] = false
 			_clip_v[i] = 0.0
 		pelvis_off = 0.0
+		_rifle_body_valid = false
+		_rifle_transition = 0.0
 		_init_ground = false
 		debug = {"planted": [false, false], "pelvis": 0.0}
 		return
@@ -323,16 +331,45 @@ func _process_modification() -> void:
 		if reach > 0.0:
 			need = maxf(need, reach / maxf(0.6, d.y / maxf(d.length(), 0.001)))
 	need = minf(need, max_pelvis_drop)
+	var rifle_carry:=false
+	if is_instance_valid(space_provider):
+		var firearm=space_provider.get("firearm_pose")
+		rifle_carry=is_instance_valid(firearm) and firearm.equipped and firearm.usable
+	_rifle_transition=move_toward(_rifle_transition,1.0 if rifle_carry else 0.0,dt/0.18)
+	var rifle_blend:=smoothstep(0.0,1.0,_rifle_transition)
+	# Preserve the existing reach/plant target and its response. Continuity
+	# is applied to the final visual height below, with unchanged foot targets.
 	var rate := 14.0 if need > pelvis_off else 7.0
 	pelvis_off = lerpf(pelvis_off, need, 1.0 - exp(-rate * dt))
 	var w := clampf(weight, 0.0, 1.0)
 	var total_drop := pelvis_off * w + landing_drop
-	if total_drop > 0.0005:
-		var pg := _gp(sk, pelvis)
+	var pg := _gp(sk, pelvis)
+	var target_pelvis:=pg.origin+Vector3.DOWN*total_drop
+	if rifle_blend>0.00001:
+		var original_target_y:=target_pelvis.y
+		# A small supported-run knee compression provides reach reserve while
+		# the upper-body load eases through each step. The foot targets stay put.
+		var load_compression:=0.035*smoothstep(0.2,1.0,float(space_provider.p_speed))*rifle_blend
+		target_pelvis.y-=load_compression
+		# The original 30 Hz source also has positional velocity corners. Filter
+		# the complete pelvis presentation AFTER sampling original foot targets,
+		# so shoulders are continuous while the original foot contacts/phase
+		# remain the authority. No controller/root translation is changed.
+		if not _rifle_body_valid:
+			_rifle_body_position=target_pelvis;_rifle_body_velocity=Vector3.ZERO;_rifle_body_valid=true
+		var omega_body:=40.0
+		var displacement:=_rifle_body_position-target_pelvis
+		var c:=_rifle_body_velocity+omega_body*displacement
+		var decay_body:=exp(-omega_body*dt)
+		_rifle_body_position=target_pelvis+(displacement+c*dt)*decay_body
+		_rifle_body_velocity=(_rifle_body_velocity-omega_body*c*dt)*decay_body
+		target_pelvis.y=lerpf(original_target_y,_rifle_body_position.y,rifle_blend)
+	else:_rifle_body_valid=false
+	var rifle_pelvis_delta:=target_pelvis-(pg.origin+Vector3.DOWN*total_drop)
+	if rifle_blend>0.00001 or total_drop>0.0005:
 		var par := sk.get_bone_parent(pelvis)
 		var ppg := _gp(sk, par) if par >= 0 else Transform3D.IDENTITY
-		var new_o := pg.origin + Vector3.DOWN * total_drop
-		sk.set_bone_pose_position(pelvis, ppg.affine_inverse() * new_o)
+		sk.set_bone_pose_position(pelvis, ppg.affine_inverse() * target_pelvis)
 	# ---- legs
 	var pl: Array[bool] = [false, false]
 	var err: Array[float] = [0.0, 0.0]
@@ -346,6 +383,9 @@ func _process_modification() -> void:
 		var foot_basis := _gp(sk, ft).basis.orthonormalized()
 		var A := _gp(sk, ft).origin
 		var target: Vector3 = A.lerp(tgt[i], w)
+		# Partial IK fades retain the original ankle target, rather than
+		# inheriting the new rifle-only pelvis presentation offset a second time.
+		target-=rifle_pelvis_delta*(1.0-w)
 		if landing_drop > 0.0005:
 			# Preserve the existing blended ankle target despite knee compression.
 			target += Vector3.UP * landing_drop * (1.0 - w)
@@ -360,7 +400,7 @@ func _process_modification() -> void:
 		var af := xf * _gp(sk, ft).origin
 		err[i] = Vector2(bf.x - lock_pos[i].x, bf.z - lock_pos[i].z).length() if planted[i] else -1.0
 		reach_err[i] = af.distance_to(xf * target)
-	debug = {"planted": pl, "pelvis": pelvis_off * w, "offset_l": offset[0], "offset_r": offset[1],
+	debug = {"planted": pl, "pelvis": pelvis_off * w, "presentation_shift":target_pelvis-pg.origin,"pelvis_need":need, "offset_l": offset[0], "offset_r": offset[1],
 		"ground_l": ground_s[0], "ground_r": ground_s[1], "err": err, "reach_err": reach_err}
 
 

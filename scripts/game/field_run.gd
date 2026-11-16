@@ -12,6 +12,7 @@ const EXIT_CENTER := Vector3(0, 0, -24)
 const Layout = preload("res://scripts/game/field_layout.gd")
 var armor: Node3D
 var melee: Node3D
+var firearm: Node3D
 var cargo := 0
 var battery := false
 var powered := false
@@ -41,6 +42,9 @@ func _ready() -> void:
 	melee = preload("res://scripts/game/melee_system.gd").new()
 	melee.name = "FieldMelee"
 	add_child(melee)
+	firearm = preload("res://scripts/game/firearm_system.gd").new()
+	firearm.name = "FieldFirearm"
+	add_child(firearm)
 	state_changed.emit(get_ui_state())
 
 func _ensure_action(action: String, key: Key) -> void:
@@ -62,6 +66,7 @@ func _physics_process(delta: float) -> void:
 func cancel_interaction() -> void:
 	_hold = 0.0
 	_active_id = ""
+	if is_instance_valid(melee): melee.cancel_pickup_motion()
 	_require_interact_release = Input.is_action_pressed("interact")
 	state_changed.emit(get_ui_state())
 
@@ -77,10 +82,12 @@ func advance_mission(delta: float, held: bool) -> void:
 	var id := str(target.get("id", ""))
 	if id != _active_id or not held or not _can_use(target) or completed:
 		_hold = 0.0
+		if is_instance_valid(melee): melee.cancel_pickup_motion()
 	_active_id = id
 	if held and _can_use(target) and not completed:
 		_hold += delta
-		if _hold >= HOLD_SECONDS:
+		if target.get("kind","")=="weapon": melee.preview_pickup(target,clampf(_hold/HOLD_SECONDS,0.0,1.0))
+		if _hold >= HOLD_SECONDS and (target.get("kind","")!="weapon" or melee.pickup_contact_ready()):
 			_commit(target)
 			_hold = 0.0
 			_active_id = ""
@@ -108,7 +115,7 @@ func _can_use(target: Dictionary) -> bool:
 	if target.is_empty() or bool(target.get("taken", false)):
 		return false
 	if target["kind"] == "armor": return armor.can_equip(target)
-	if target["kind"] == "weapon": return melee.can_pickup(target)
+	if target["kind"] == "weapon": return melee.can_pickup(target) and melee.can_reach_pickup(target)
 	return target["kind"] != "console" or (cargo == 2 and battery and not powered)
 
 func _nearest_target() -> Dictionary:
@@ -138,7 +145,7 @@ func _commit(target: Dictionary) -> void:
 	if not _can_use(target) or target != _nearest_target():
 		return
 	if target["kind"] == "weapon":
-		if melee.pickup_from(target): interaction_committed.emit(target["id"])
+		if melee.pickup_from(target,true): interaction_committed.emit(target["id"])
 		return
 	if target["kind"] == "armor":
 		if armor.equip_from(target): interaction_committed.emit(target["id"])
@@ -178,7 +185,9 @@ func get_ui_state() -> Dictionary:
 		marker = target["point"]
 		marker_label = _target_label(target["id"])
 	var label := str(target.get("label", ""))
-	if target.get("kind","") == "weapon" and not melee.can_pickup(target): label = "已持有该武器或背包空间不足"
+	if target.get("kind","") == "weapon":
+		if not melee.can_pickup(target): label = "已持有该武器或背包空间不足"
+		elif not melee.can_reach_pickup(target): label = "靠近并面向武器，站稳后按住 E 拾取"
 	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久更好 · G 卸下"
 	if not target.is_empty() and target["kind"] == "console" and not _can_use(target):
 		label = "Requires 2 supplies + power cell"
@@ -246,4 +255,5 @@ func restart_run() -> void:
 	if vitals != null: vitals.reset_for_run()
 	if is_instance_valid(armor): armor.reset_for_run()
 	if is_instance_valid(melee): melee.reset_for_run()
+	if is_instance_valid(firearm): firearm.reset_for_run()
 	state_changed.emit(get_ui_state())

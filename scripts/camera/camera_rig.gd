@@ -20,6 +20,11 @@ extends Node3D
 @export var focus_fov := 58.0
 @export var focus_distance_scale := 0.86
 @export var focus_sensitivity_scale := 0.72
+## Rifle-only framing; unarmed observation retains the existing camera.
+@export var firearm_focus_fov := 52.0
+@export var firearm_focus_distance_scale := 0.64
+@export var firearm_focus_shoulder := 0.70
+var firearm_equipped := false
 @export var shoulder_switch_rate := 9.0
 @export var look_deadzone := 0.18
 var input_enabled := true
@@ -197,7 +202,7 @@ func update_rig(dt: float) -> void:
 		elif pc.is_sprinting and pc.get_horizontal_speed() > pc.jog_speed + 0.5:
 			fov_t += fov_sprint_add
 		if field_camera_enabled:
-			fov_t = lerpf(fov_t, focus_fov, _focus_blend)
+			fov_t = lerpf(fov_t, firearm_focus_fov if firearm_equipped else focus_fov, _focus_blend)
 		_cam.fov = lerpf(_cam.fov, fov_t, 1.0 - exp(-fov_rate * dt))
 	if not _initialized:
 		_fy = tp.y
@@ -236,7 +241,8 @@ func update_rig(dt: float) -> void:
 		exclude.append((_target as CollisionObject3D).get_rid())
 	# Sweep the signed shoulder displacement so both shoulders are protected.
 	var right := basis.x
-	var shoulder := shoulder_offset * (_shoulder_blend if field_camera_enabled else 1.0)
+	var offset := lerpf(shoulder_offset, firearm_focus_shoulder, _focus_blend) if firearm_equipped else shoulder_offset
+	var shoulder := offset * (_shoulder_blend if field_camera_enabled else 1.0)
 	var sh := shoulder
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _sphere
@@ -252,7 +258,8 @@ func update_rig(dt: float) -> void:
 	# Boom collision.
 	var back := basis.z
 	q.transform = Transform3D(Basis.IDENTITY, shoulder_pt)
-	var boom := _zoom * lerpf(1.0, focus_distance_scale, _focus_blend)
+	var scale := firearm_focus_distance_scale if firearm_equipped else focus_distance_scale
+	var boom := _zoom * lerpf(1.0, scale, _focus_blend)
 	q.motion = back * boom
 	r = space.cast_motion(q)
 	var allowed := boom

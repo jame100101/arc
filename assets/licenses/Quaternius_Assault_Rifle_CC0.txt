@@ -1,0 +1,25 @@
+Quaternius - Ultimate Guns Pack / Assault Rifle (AssaultRifle2_1)
+
+Author: Quaternius
+License: Creative Commons Zero v1.0 Universal (CC0-1.0)
+License text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+License summary: https://creativecommons.org/publicdomain/zero/1.0/
+
+Asset source: https://poly.pizza/m/Bgvuu4CUMV
+Publisher's original pack: https://quaternius.com/packs/ultimategun.html
+Publisher's pack on Poly Pizza: https://poly.pizza/bundle/Ultimate-Guns-Pack-cpgUfI4t2F
+Public GLB downloaded: https://static.poly.pizza/9a0e478c-de82-4773-9b70-a0219bb0057c.glb
+Verification date: 2026-11-08
+
+The official pack page explicitly links CC0 for this pack. The asset's
+creator listing identifies Quaternius and CC0 1.0. The original source GLB
+is retained unchanged as source_assault_rifle.glb. Full transformation,
+content hashes and model measurements are in Quaternius_Assault_Rifle_Provenance.json.
+
+The in-game derivative separates the original disconnected magazine and
+normalizes axis orientation, scale and grip origin. It preserves the source
+triangles, materials, normals and UVs. No model geometry was replaced.
+
+Quaternius also publishes a separate QAL license for assets released under
+QAL. This record applies only to the specifically CC0-labeled asset above,
+not to all assets offered by Quaternius.

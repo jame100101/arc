@@ -71,7 +71,7 @@ static func segment_correction(point: Vector3, segments: Array, padding: float) 
    moved+=(away.normalized() if away.length()>0.00001 else Vector3(1 if moved.x>=0 else -1,0,0))*overlap
  return moved-point
 
-static func safe_bend(sk: Skeleton3D, side: String, shoulder: Vector3, wrist: Vector3, forward: Vector3, adjacent: float, height: float, source: Vector3, avoid_other: bool = false, previous: Vector3 = Vector3.ZERO, weapon_pose: Transform3D = Transform3D.IDENTITY, weapon_kind: String = "", step_seconds: float = 1.0/60.0, palm_forward: Vector3 = Vector3.ZERO) -> Vector3:
+static func safe_bend(sk: Skeleton3D, side: String, shoulder: Vector3, wrist: Vector3, forward: Vector3, adjacent: float, height: float, source: Vector3, avoid_other: bool = false, previous: Vector3 = Vector3.ZERO, weapon_pose: Transform3D = Transform3D.IDENTITY, weapon_kind: String = "", step_seconds: float = 1.0/60.0, palm_forward: Vector3 = Vector3.ZERO, neutral_spear_wrist: bool = false) -> Vector3:
  if height<0.0001:return source
  var frame:=_frame(sk)
  var inv:=frame.affine_inverse()
@@ -112,8 +112,8 @@ static func safe_bend(sk: Skeleton3D, side: String, shoulder: Vector3, wrist: Ve
    var wrist_alignment:=(wrist-elbow).normalized().dot(palm_forward.normalized())
    # Penalize bending past 60 degrees; >90 is an anatomical reversal, not
    # a valid way to satisfy rigid hilt markers. Collision costs remain active.
-   var flex:=maxf(0.0,0.50-wrist_alignment)
-   score+=flex*flex*0.035
+   var flex:=maxf(0.0,(0.90 if neutral_spear_wrist else 0.50)-wrist_alignment)
+   score+=flex*flex*(0.18 if neutral_spear_wrist else 0.035)
   if previous.length_squared()>0.1:
    var prior:=previous.slide(forward).normalized()
    score+=bend.distance_squared_to(prior)*0.0015

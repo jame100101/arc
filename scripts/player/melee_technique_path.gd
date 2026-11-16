@@ -35,8 +35,8 @@ static func weapon_pose(kind:String, phase:String, p:float)->Transform3D:
   # Right hand thrust; short thrust, no unimplemented sliding support hand.
   # Long butt remains beside the torso. Point advances before the body.
   idle=frame(Vector3(-.41,1.29,.25),Vector3(.12,.42,.90),Vector3.UP)
-  load=frame(Vector3(-.43,1.36,.16),Vector3(.14,.06,1),Vector3.UP)
-  finish=frame(Vector3(-.32,1.40,.49),Vector3(.16,.035,1),Vector3.UP)
+  load=frame(Vector3(-.43,1.29,.15),Vector3(.14,.06,1),Vector3.UP)
+  finish=frame(Vector3(-.35,1.30,.40),Vector3(.16,.035,1),Vector3.UP)
   guard=frame(Vector3(-.40,1.40,.29),Vector3(.12,.88,.47),Vector3.FORWARD)
  if phase=="windup":
   var t:=smoothstep(0.0,1.0,p)

@@ -1,14 +1,9 @@
 class_name MeleeGripAnatomy
 extends RefCounted
-## Experimental UBC handshake grip calibration, pending whole-pose verification.
-## The shaft exits the thumb/index web diagonally through the palm.
-## Right incline 35 degrees; left incline 25 with fixed opposing-oblique
-## roll: sword 135 degrees, axe 105 degrees. Whole-pose verification required.
-## Palm +X equality is NOT an anatomical validity condition.
-## Do not aim the hand frame at its shoulder independently of the weapon:
-## doing so freely spins the edge inside a supposedly closed grip.
-## This helper is opt-in for the revised two-hand strike. It does not alter
-## existing one-hand poses, fingers, arm IK, armor, or weapon geometry.
+## UBC palm geometry shared by rigid grip solvers.
+## Current single-hand spear uses the spear_* API below. The earlier two-hand
+## calibrations remain only for historical fixtures; gameplay rejects that mode.
+## A marker match alone is never proof of a sound wrist or closed skinned hand.
 
 const PALM_CONTACT_DISTAL_M := 0.087
 const PALM_CONTACT_INWARD_M := 0.025
@@ -108,3 +103,31 @@ static func wrap_fingers(sk: Skeleton3D, side: String, grip: Vector3, shaft: Vec
 				var correction := atan2(axis.dot(from.cross(to)), from.dot(to))
 				angles[joint] = clampf(angles[joint] + correction, 0.10, 1.90)
 				sk.set_bone_pose_rotation(bone, sk.get_bone_rest(bone).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, angles[joint]))
+
+
+# Current one-handed spear calibration. These four functions are also used by
+# the pickup handoff, so weapon and palm cannot disagree about the contact.
+static func spear_distal(weapon_basis: Basis) -> Vector3:
+	return (-weapon_basis.z*0.86+weapon_basis.y*0.51).normalized()
+
+static func spear_hand_basis(sk: Skeleton3D, weapon_basis: Basis) -> Basis:
+	var anatomy:=profile(sk,"r")
+	var distal:=spear_distal(weapon_basis)
+	var dorsal:Vector3=weapon_basis.x.normalized()
+	return (Basis(dorsal,distal,dorsal.cross(distal))*anatomy.source_frame.inverse()).orthonormalized()
+
+static func spear_grip_local(sk: Skeleton3D) -> Vector3:
+	var anatomy:=profile(sk,"r")
+	return anatomy.distal*0.087-anatomy.dorsal*0.025
+
+static func spear_wrist_offset(sk: Skeleton3D, weapon_basis: Basis) -> Vector3:
+	return -(spear_hand_basis(sk,weapon_basis)*spear_grip_local(sk))
+
+
+static func spear_weapon_basis(sk: Skeleton3D, hand_basis: Basis) -> Basis:
+	var anatomy:=profile(sk,"r")
+	var frame:Basis=hand_basis*anatomy.source_frame
+	# Exact inverse of spear_hand_basis: lets the same physical grip follow
+	# the untouched gait/jump hand, with no 180° shaft roll on handoff.
+	var y:Vector3=(frame.y*0.51+frame.z*0.86).normalized()
+	return Basis(frame.x,y,frame.x.cross(y)).orthonormalized()

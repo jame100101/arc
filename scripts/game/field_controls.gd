@@ -40,7 +40,7 @@ func _ready() -> void:
 		camera.look_deadzone = look_deadzone
 
 func _input(event: InputEvent) -> void:
-	if not menu_open and event.is_action_pressed("switch_shoulder"):
+	if not menu_open and not event.is_echo() and event.is_action_pressed("switch_shoulder"):
 		if camera:
 			camera.swap_shoulder()
 		get_viewport().set_input_as_handled()

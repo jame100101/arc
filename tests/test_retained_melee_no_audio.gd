@@ -67,7 +67,7 @@ func test_hit(kind: String, two: bool) -> void:
   "hold=%.5fs audio_created=%d" % [contact_holds[-1] if not contact_holds.is_empty() else -1.0, audio_created])
  # The accepted hit can occur on an interpolated blade sample even when
  # the end-of-frame segment has already passed the collider. Replay a ray
- # through the recorded real contact into the same target's plate center.
+ # through the recorded real contact into the same target's torso center.
  # This tests repeated contact authority without assuming endpoint overlap.
  var confirmed_tip: Vector3 = target.global_position + Vector3.UP * 1.15
  var toward_center: Vector3 = (confirmed_tip - combat.last_contact).normalized()
@@ -75,26 +75,22 @@ func test_hit(kind: String, two: bool) -> void:
  var phase_time_before: float = combat.phase_time
  var start := pc.global_position
  var target_transform := target.global_transform
- var collision_transforms: Array[Transform3D] = []
- for child in target.get_children():
-  if child is CollisionShape3D: collision_transforms.append(child.global_transform)
  Input.action_press("move_right")
  await ticks(1)
  check(is_equal_approx(combat.phase_time, phase_time_before), "Contact pauses only attack phase time " + label)
  check(pc.global_position.distance_to(start) > 0.00001 and is_equal_approx(Engine.time_scale, 1.0),
   "Player physics advances during local hitstop " + label, "movement=%.8fm time_scale=%.2f" % [pc.global_position.distance_to(start),Engine.time_scale])
- check(target._plate_root.rotation.length() > 0.001 and target._plate_root.rotation.length() < 0.22,
-  "Confirmed hit gives mounted plate a bounded silent recoil " + label, "rotation=%.5frad" % target._plate_root.rotation.length())
- var collision_unchanged: bool = target.global_transform.is_equal_approx(target_transform)
- var collision_index := 0
- for child in target.get_children():
-  if child == target._plate_collision:
-   collision_unchanged = collision_unchanged and child.transform.is_equal_approx(target._plate_root.transform)
-   collision_index += 1
-  elif child is CollisionShape3D:
-   collision_unchanged = collision_unchanged and child.global_transform.is_equal_approx(collision_transforms[collision_index])
-   collision_index += 1
- check(collision_unchanged, "Target body stays fixed and plate collision follows visible recoil " + label)
+ check(target._contact_recoil.length() > 0.01 and target._contact_recoil.length() < 0.5 and target._recoil_elapsed < target.RECOIL_DURATION,
+  "Confirmed hit gives articulated humanoid a bounded silent reaction " + label)
+ var collision_aligned:bool=target.global_transform.is_equal_approx(target_transform)
+ var skeleton:Skeleton3D=target.skeleton
+ var skel_to_body:Transform3D=target.global_transform.affine_inverse()*skeleton.global_transform
+ for entry in target._bone_shapes:
+  var a:Vector3=skel_to_body*skeleton.get_bone_global_pose(entry.from).origin
+  var b:Vector3=skel_to_body*skeleton.get_bone_global_pose(entry.to).origin
+  var center:Vector3=(a+b)*0.5+(b-a).normalized()*entry.extra*0.5
+  collision_aligned=collision_aligned and entry.node.position.distance_to(center)<0.0001
+ check(collision_aligned, "Target root stays fixed and limb collision follows animated bones " + label)
  Input.action_release("move_right")
  check(combat._ray(confirmed_base, confirmed_tip, 11).get("collider") == target, "Repeated-sweep fixture still intersects real target " + label)
  combat._sweep_valid = false
@@ -104,7 +100,7 @@ func test_hit(kind: String, two: bool) -> void:
  check(target.hit_count == hits_before + 1 and combat.contact_feedback_count == effects_before + 1 and audio_created == 0,
   "Repeat contact cannot duplicate hit/hold or create audio " + label)
  check(combat.phase == "idle" and is_zero_approx(combat._hitstop_remaining) and is_zero_approx(combat._contact_release_duration), "Attack, hold and eased release finish " + label)
- check(target._plate_root.rotation.is_zero_approx(), "Target plate settles exactly to rest " + label)
+ check(target._recoil_elapsed == target.RECOIL_DURATION, "Target skeletal reaction finishes and returns to idle " + label)
 func test_miss() -> void:
  await setup("axe", false, Vector3(3.2, 0.04, 11.0))
  var feedback_before: int = combat.contact_feedback_count
@@ -142,7 +138,7 @@ func test_wall() -> void:
  var hits_before: int = target.hit_count
  var started: bool = combat.request_attack()
  await ticks(120)
- check(target.hit_count == hits_before and combat.contact_feedback_count == feedback_before and audio_created == audio_before and is_zero_approx(combat._hitstop_remaining) and is_zero_approx(combat._contact_release_duration) and target._plate_root.rotation.is_zero_approx(), "Wall-gated or wall-contact attack produces no target contact sound, hold, or recoil", "started=%s" % started)
+ check(target.hit_count == hits_before and combat.contact_feedback_count == feedback_before and audio_created == audio_before and is_zero_approx(combat._hitstop_remaining) and is_zero_approx(combat._contact_release_duration) and target._recoil_elapsed == target.RECOIL_DURATION, "Wall-gated or wall-contact attack produces no target contact sound, hold, or recoil", "started=%s" % started)
  wall.queue_free()
  await ticks(5)
  # Insert the wall only AFTER the attack starts, so the active swept-world

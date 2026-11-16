@@ -17,6 +17,7 @@ const CONTACT_RELEASE_SPEED := 0.35
 # One input buys one following cut, never an unbounded attack queue. The
 # lifetime follows the same local clock as the swing, so contact cannot eat
 # a valid press while the visible attack is held.
+const INSPECTION_DURATION := 2.4
 const ATTACK_BUFFER_SECONDS := 1.0
 const COMBO_RECOVERY_LINK := 0.18
 const COMBO_STROKES := 2
@@ -75,12 +76,15 @@ var _contact_release_duration := 0.0
 var _contact_release_elapsed := 0.0
 var contact_feedback_count := 0
 var last_contact := Vector3.ZERO
+var inspecting := false
+var inspection_time := 0.0
+var inspection_hand := "main"
 
 func _ready() -> void:
 	mission=get_parent();player=mission.player;vitals=mission.get_node("FieldVitals")
 	player.collision_mask |= 8
 	pose=player.get_node("Model").melee_pose
-	for action in [["weapon_sword",KEY_1],["weapon_axe",KEY_2],["weapon_spear",KEY_3],["weapon_shield",KEY_4],["weapon_stow",KEY_F],["training_toggle",KEY_T]]:
+	for action in [["weapon_sword",KEY_1],["weapon_axe",KEY_2],["weapon_spear",KEY_3],["weapon_shield",KEY_4],["weapon_stow",KEY_F],["training_toggle",KEY_T],["weapon_inspect",KEY_I],["shield_inspect",KEY_O]]:
 		mission._ensure_action(action[0],action[1])
 	if not InputMap.has_action("melee_attack"):
 		InputMap.add_action("melee_attack")
@@ -97,9 +101,27 @@ func _ready() -> void:
 		var target:=Target.new();target.name="GuardRig" if index else "StrikeTarget";target.combat=self;target.striker=index==1
 		target.position=Vector3(3.2 if index==0 else 7.5,0,15.0)
 		add_child(target);training_targets.append(target)
+	_build_range_guidance()
 	var controls:=mission.get_node("FieldControls")
 	controls.menu_changed.connect(_on_menu_changed)
 	_update_pose()
+
+func _build_range_guidance() -> void:
+	# Flush floor markings and wall lettering only: do not change movement,
+	# camera clearance, pickup reach or any of the original collision surfaces.
+	var ink:=StandardMaterial3D.new();ink.albedo_color=Color("d6ded9");ink.roughness=1.0
+	for x in [3.2,7.5]:
+		for z in [12.0,13.0,14.0,15.0]:
+			var mark:=MeshInstance3D.new();var mesh:=BoxMesh.new();mesh.size=Vector3(2.0,0.006,0.035)
+			mark.mesh=mesh;mark.material_override=ink;mark.position=Vector3(x,0.006,z);add_child(mark)
+	for text_and_pos in [
+		["01 / WEAPON PICKUP",Vector3(-6.5,3.8,16.70)],
+		["E  PICK UP   ·   1 / 2 / 3  EQUIP   ·   4  SHIELD",Vector3(-6.5,3.15,16.70)],
+		["02 / HUMANOID RANGE",Vector3(5.35,3.8,16.70)],
+		["LMB  ATTACK   ·   RMB  GUARD   ·   I / O  INSPECT",Vector3(5.35,3.15,16.70)]]:
+		var label:=Label3D.new();label.text=text_and_pos[0];label.position=text_and_pos[1]
+		label.rotation.y=PI;label.font_size=36;label.pixel_size=0.007;label.outline_size=0
+		label.modulate=Color("34464b");add_child(label)
 
 func _create_pickup(kind:String,pos:Vector3) -> void:
 	var body:=Node3D.new();body.name="weapon_"+kind;add_child(body);body.position=pos
@@ -109,10 +131,18 @@ func _create_pickup(kind:String,pos:Vector3) -> void:
 	tag.position=Vector3(0,1.0,0);tag.font_size=34;tag.pixel_size=0.005;tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED;body.add_child(tag)
 	targets.append({"id":"weapon_"+kind,"kind":"weapon","weapon":kind,"label":"拾取 · "+str(Catalog.DATA[kind].name),"point":pos+Vector3.UP*0.35,"body":body,"visual":body,"taken":false})
 
+func _firearm_active() -> bool:
+	return is_instance_valid(mission) and is_instance_valid(mission.get("firearm")) and mission.firearm.equipped
+
 func _unhandled_input(event:InputEvent) -> void:
-	if event.is_echo() or not _can_act():return
+	if event.is_echo() or not _can_act() or _pickup_motion().is_busy():return
 	# A press and release can both arrive between physics ticks. Preserve one
 	# physical press without treating that same held state as another press.
+	if _firearm_active() and (event.is_action_pressed("weapon_inspect") or event.is_action_pressed("shield_inspect") or event.is_action_pressed("melee_attack")):return
+	if event.is_action_pressed("weapon_inspect"):
+		request_inspection("main");return
+	if event.is_action_pressed("shield_inspect"):
+		request_inspection("off");return
 	if event.is_action_pressed("melee_attack"):
 		if not _release_latch:_attack_press_pending=true
 		return
@@ -145,6 +175,8 @@ func _clear_draw_attack() -> void:
 	_draw_attack_pending=false;_draw_attack_hand=""
 
 func _physics_process(delta:float) -> void:
+	if _firearm_active():
+		cancel_combat();_update_pose();return
 	var attack_down:=Input.is_action_pressed("melee_attack")
 	var attack_edge:=(attack_down and not _attack_held) or _attack_press_pending
 	var off_attack_down:=false
@@ -156,8 +188,13 @@ func _physics_process(delta:float) -> void:
 	if _release_latch:
 		if not attack_down and not off_attack_down and not Input.is_action_pressed("aim"):_release_latch=false
 		else:attack_edge=false;off_attack_edge=false
+	if vitals.health<=0 or mission.completed or player.state!=PlayerController.State.GROUND:
+		_pickup_motion().reset()
 	if not _can_act():
 		cancel_combat();_update_pose();return
+	if _pickup_motion().is_busy():
+		cancel_combat();_update_pose();return
+	_update_inspection(delta)
 	_update_clearance()
 	if obstructed:_clear_draw_attack()
 	# Simultaneous presses resolve to one deliberate left stroke, never two
@@ -206,6 +243,31 @@ func _physics_process(delta:float) -> void:
 		_sweep(pose.get_weapon_base_world(attack_hand),pose.get_weapon_tip_world(attack_hand))
 	else:_sweep_valid=false
 
+func _inspection_moving() -> bool:
+	return Input.get_vector("move_left","move_right","move_forward","move_back").length()>0.05 or Vector2(player.velocity.x,player.velocity.z).length()>0.2
+
+func request_inspection(hand:="main") -> bool:
+	if _firearm_active():return false
+	if _pickup_motion().is_busy():return false
+	if hand not in ["main","off"] or not _can_act() or phase!="idle" or _inspection_moving() or player.is_crouched or _release_latch:return false
+	if (hand=="main" and main_hand=="") or (hand=="off" and off_hand!="shield"):return false
+	if inspecting:return false # Holding/repeated presses cannot restart the clock.
+	inspecting=true;inspection_time=0.0;inspection_hand=hand
+	_update_pose()
+	feedback.emit("查看盾牌 · O" if hand=="off" else "查看武器 · I")
+	return true
+
+func cancel_inspection() -> void:
+	inspecting=false;inspection_time=0.0
+	if is_instance_valid(pose):pose.inspection_progress=-1.0
+
+func _update_inspection(delta:float) -> void:
+	if not inspecting:return
+	if phase!="idle" or _inspection_moving() or Input.is_action_pressed("aim") or player.is_crouched:
+		cancel_inspection();return
+	inspection_time+=maxf(0.0,delta)
+	if inspection_time>=INSPECTION_DURATION:cancel_inspection()
+
 func _phase_duration() -> float:
 	if phase=="stagger":return 0.75
 	return maxf(0.01,float(_attack_spec.get(phase,0.1)))
@@ -213,6 +275,11 @@ func _phase_duration() -> float:
 func _update_pose() -> void:
 	if not is_instance_valid(pose):return
 	var enabled:=vitals.health>0 and player.state==PlayerController.State.GROUND and not player.is_pushing
+	if _firearm_active():
+		pose.set_combat_state("",false,false,"idle",0.0,false,false)
+		return
+	pose.inspection_progress=inspection_time/INSPECTION_DURATION if inspecting else -1.0
+	pose.inspection_hand=inspection_hand
 	pose.set_combat_state(main_hand,false,off_hand=="shield",phase,progress,enabled,vitals.health>0,combo_index,combo_chained,combo_from_progress,dual_wield,attack_hand,combo_from_index)
 
 func _update_clearance() -> void:
@@ -245,6 +312,9 @@ func _next_combo(requested_hand:="") -> int:
 	return next
 
 func request_attack(requested_hand:="") -> bool:
+	if _firearm_active():return false
+	if _pickup_motion().is_busy():return false
+	cancel_inspection()
 	if requested_hand not in ["","r","l"]:return false
 	if requested_hand=="l" and not dual_wield:return false
 	if not _can_act() or main_hand=="" or _release_latch or _draw_attack_pending:return false
@@ -292,6 +362,7 @@ func _clear_combo() -> void:
 	_attack_buffer_remaining=0.0;_buffered_hand="";combo_index=0;combo_from_index=0;attack_hand="r";combo_chained=false;combo_from_progress=0.0;_combo_interrupted=false
 
 func cancel_combat() -> void:
+	cancel_inspection()
 	_attack_press_pending=false;_off_attack_press_pending=false
 	_clear_draw_attack()
 	_clear_combo()
@@ -314,7 +385,7 @@ func _sweep(base:Vector3,tip:Vector3) -> void:
 			if collider.has_method("receive_hit"):
 				var id:=collider.get_instance_id()
 				if not _already_hit.has(id) and can_world_hit(player.global_position+Vector3.UP*1.3,hit.position):
-					if collider.receive_hit(int(_attack_spec.damage),attack_id,hit.position):
+					if _deliver_target_hit(collider,hit,to-from):
 						_already_hit.append(id);hit_count+=1
 						_contact_feedback(hit.position)
 						_event("hit",{"target":str(collider.name),"damage":_attack_spec.damage,"attack_id":attack_id,"attack_hand":attack_hand,"weapon":"sword_off" if attack_hand=="l" else main_hand})
@@ -329,10 +400,15 @@ func _sweep(base:Vector3,tip:Vector3) -> void:
 			if not tip_hit.is_empty() and tip_hit.collider.has_method("receive_hit"):
 				var id:int=tip_hit.collider.get_instance_id()
 				if not _already_hit.has(id) and can_world_hit(player.global_position+Vector3.UP*1.3,tip_hit.position):
-					if tip_hit.collider.receive_hit(int(_attack_spec.damage),attack_id,tip_hit.position):
+					if _deliver_target_hit(tip_hit.collider,tip_hit,to-previous_tip):
 						_already_hit.append(id);hit_count+=1;_contact_feedback(tip_hit.position);_event("hit",{"target":str(tip_hit.collider.name),"damage":_attack_spec.damage,"attack_id":attack_id,"attack_hand":attack_hand,"weapon":"sword_off" if attack_hand=="l" else main_hand})
 	trail.add_sample(tip,base)
 	_last_base=base;_last_tip=tip
+
+func _deliver_target_hit(collider:Object,hit:Dictionary,direction:Vector3) -> bool:
+	if collider.has_method("receive_melee_hit"):
+		return collider.receive_melee_hit(int(_attack_spec.damage),attack_id,hit.position,{"weapon":main_hand,"shape_index":int(hit.get("shape",-1)),"direction":direction})
+	return collider.receive_hit(int(_attack_spec.damage),attack_id,hit.position)
 
 func _contact_feedback(point:Vector3) -> void:
 	# Visual-only feedback after an accepted sweep. No sound per user request.
@@ -428,17 +504,42 @@ func can_place(id:String,grid:int,cell:Vector2i,explicit_span:=Vector2i.ZERO) ->
 		if item.id==id or item.equipped:continue
 		if rect.intersects(Rect2i(item.cell,item.span)):return false
 	return true
+func _pickup_motion() -> WeaponPickupMotion:
+	return player.get_node("Model").pickup_motion
+func cancel_pickup_motion() -> void:
+	_pickup_motion().cancel()
+func can_reach_pickup(item:Dictionary) -> bool:
+	if item.is_empty() or not is_instance_valid(item.get("body")):return false
+	var motion:=_pickup_motion()
+	if motion.mode in ["lift","cancel"] or not player.is_on_floor() or player.state!=PlayerController.State.GROUND or player.is_crouched or player.is_pushing or phase not in ["idle"]:return false
+	if Input.get_vector("move_left","move_right","move_forward","move_back").length()>0.05 or player.get_horizontal_speed()>0.2:return false
+	var local:Vector3=player.get_node("Model").skeleton.global_transform.affine_inverse()*item.body.global_position
+	# Bound the advertised reach to the verified planted-foot envelope.
+	# Millimetre tolerance absorbs model/root float rounding at the edge.
+	return local.z>=0.299 and local.z<=0.801 and absf(local.x)<=0.251
+func preview_pickup(item:Dictionary,p:float) -> void:
+	if _firearm_active():mission.firearm.unequip()
+	cancel_inspection()
+	_pickup_motion().begin_preview(item,p)
+func pickup_contact_ready() -> bool:
+	return _pickup_motion().contact_ready
 func can_pickup(item:Dictionary) -> bool:
 	if item.is_empty() or item.get("taken",true):return false
 	var kind:String=item.get("weapon","")
 	return Catalog.DATA.has(kind) and _find(kind)<0 and _free_cell(Catalog.DATA[kind].span).x>=0
-func pickup_from(item:Dictionary) -> bool:
+func pickup_from(item:Dictionary,animated:=false) -> bool:
 	if not can_pickup(item):return false
+	if animated and not pickup_contact_ready():return false
 	var kind:String=item.weapon;var data:Dictionary=Catalog.DATA[kind]
+	var before:=items.duplicate(true)
 	items.append({"id":kind,"kind":kind,"name":data.name,"span":data.span,"grid":Catalog.GRID,"cell":_free_cell(data.span),"equipped":false})
+	var equipped:=true
+	if kind=="shield":equipped=equip_weapon(kind)
+	elif kind!="sword_off" and (main_hand=="" or animated):equipped=equip_weapon(kind)
+	if animated and not equipped:
+		items=before;cancel_pickup_motion();return false
 	item.taken=true;item.visual.visible=false
-	if kind=="shield":equip_weapon(kind)
-	elif kind!="sword_off" and main_hand=="":equip_weapon(kind)
+	if animated:_pickup_motion().acquire()
 	feedback.emit("%s 已拾取 · 背包 %d×%d"%[data.name,data.span.x,data.span.y]);return true
 # Equipment changes plan against an isolated manifest. No partial stow,
 # duplicate equipped item or intermediate pose leaks when the bag is full.
@@ -470,12 +571,15 @@ func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 	_equipment_changed();return true
 
 func equip_weapon(kind:String) -> bool:
+	cancel_inspection()
 	if not Catalog.DATA.has(kind) or _find(kind)<0 or phase not in ["idle","block"] or vitals.health<=0:return false
 	if kind=="sword_off" and main_hand!="sword":
 		feedback.emit("副手剑需搭配主手剑 · 先按 1 装备主手剑");return false
 	var to_off:=kind in ["shield","sword_off"]
 	if to_off and off_hand==kind:return stow_weapon("off")
-	if not to_off and main_hand==kind:return true
+	if not to_off and main_hand==kind:
+		if _firearm_active():mission.firearm.unequip()
+		return true
 	var before:=items.duplicate(true)
 	# Incoming item frees its actual footprint before outgoing items are packed.
 	items[_find(kind)].equipped=true;items[_find(kind)].grid=-1
@@ -491,10 +595,12 @@ func equip_weapon(kind:String) -> bool:
 	else:
 		main_hand=kind
 		if off_hand=="sword_off":off_hand=""
+	if _firearm_active():mission.firearm.unequip()
 	_equipment_changed();feedback.emit(Catalog.DATA[kind].name+" · 已装备")
 	return true
 
 func stow_weapon(hand:="main") -> bool:
+	cancel_inspection()
 	if hand not in ["main","off"] or phase not in ["idle","block"]:return false
 	var kind:=off_hand if hand=="off" else main_hand
 	if kind=="":return true
@@ -512,8 +618,9 @@ func toggle_grip() -> bool:
 	return false
 
 func get_state() -> Dictionary:
-	return {"items":items.duplicate(true),"main_hand":main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · F 收起 · T 训练"}
+	return {"items":items.duplicate(true),"main_hand":main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · I 查看武器 · O 查看盾 · F 收起 · T 训练"}
 func reset_for_run() -> void:
+	_pickup_motion().reset()
 	items.clear();main_hand="";off_hand="";two_handed=false;obstructed=false;pose.blocked_pose=false;attack_id=0;hit_count=0;blocked_count=0;guard_break_count=0
 	_release_latch=true;cancel_combat();_update_pose()
 	for item in targets:item.taken=false;item.visual.visible=true
