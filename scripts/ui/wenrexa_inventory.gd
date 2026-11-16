@@ -302,14 +302,14 @@ func _build_inventory() -> void:
 	header("INVENTORY · 护甲 / 武器", Rect2(590, 193, 634, 65))
 	panel(Rect2(590, 261, 634, 920), Color("19161b"))
 	panel(Rect2(606, 276, 212, 489), INK, Color("293333"), 2)
-	var level := label("Level 70", Rect2(622, 286, 180, 31), 20)
+	var level := label("示例等级 70", Rect2(622, 286, 180, 31), 20)
 	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var attrs := [["Strength:", "+710"], ["Dexterity:", "+200"], ["Intelligence:", "+147"], ["Vitality:", "+3500"]]
 	for i in attrs.size():
 		label(attrs[i][0], Rect2(622, 330 + i * 24, 130, 27), 18, MUTED)
 		var value := label(attrs[i][1], Rect2(744, 330 + i * 24, 58, 27), 18, PAPER, true)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var props := label("Properties", Rect2(622, 462, 180, 29), 20)
+	var props := label("示例属性", Rect2(622, 462, 180, 29), 20)
 	props.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label("Damage:", Rect2(622, 508, 111, 24), 16, MUTED)
 	var damage := label("+680.412", Rect2(722, 508, 80, 24), 16, Color("38ec40"))
@@ -529,7 +529,7 @@ func _currency(rect: Rect2, large := false) -> void:
 	panel(rect, Color.BLACK, Color.BLACK, 0)
 	var widths := 347.0 if large else 273.0
 	var left := rect.position.x + (rect.size.x - widths) * 0.5
-	var values := ["1,000,000", "1,000", "1,000"] if large else ["10,000", "200", "10"]
+	var values := ["示例", "—", "—"] # No live currency system is bound to this reference row.
 	var advance := [146.0,107.0,94.0] if large else [114.0,90.0,72.0]
 	var icon_regions := [Rect2(1403,896,24,23), Rect2(1480,896,25,23), Rect2(1546,896,25,23)]
 	for i in 3:
@@ -736,7 +736,7 @@ func _show_abilities() -> void:
 	_armor_details_visible = false
 	_weapon_details_visible = false
 	_refresh_action_visibility()
-	selected_info.text = "ABILITIES\n\n左键攻击 · 右键格挡\n1 剑 / 2 斧 / 3 矛 / 4 盾\nX 握法 · F 收起 · T 格挡训练\nWASD 移动 · Shift 疾跑\nSpace 跳跃 / 翻越\nC 蹲下 / 滑铲 · V 翻滚 · Q 换肩"
+	selected_info.text = "ABILITIES\n左键攻击 · 右键格挡\n1 剑 / 2 斧 / 3 矛 / 4 盾\nI / O 检查武器 / 盾牌\nF 收起 · T 格挡训练\nWASD 移动 · Shift 疾跑\nSpace 跳跃 / 翻越\nC 蹲下 / 滑铲 · V 翻滚 · Q 换肩"
 
 func _toggle_details() -> void:
 	details_open = not details_open
