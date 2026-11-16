@@ -66,6 +66,7 @@ var _weapon_details_visible := false
 var _melee_signature := ""
 var _weapon_feedback := ""
 var _weapon_feedback_until := 0
+var _next_sample_drag_id := 0
 
 class WeaponSlot extends Button:
 	var host: Control
@@ -77,15 +78,15 @@ class WeaponSlot extends Button:
 		var preview: Control = host.weapon_item_art(host.items[id], Rect2(0,0,75,135))
 		preview.modulate.a = 0.82
 		set_drag_preview(preview)
-		return {"inventory_item": id}
+		return host.drag_payload(id)
 	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
-		if not data is Dictionary or not data.has("inventory_item"): return false
-		var id := int(data.inventory_item)
+		var id: int = host.resolve_drag_payload(data)
 		if id < 0 or id >= host.items.size(): return false
 		var item: Dictionary = host.items[id]
 		return item.has("weapon_id") and not bool(item.get("equipped",false)) and ((str(item.kind) in ["shield","sword_off"]) == (hand == "off"))
 	func _drop_data(_at: Vector2, data: Variant) -> void:
-		host.request_weapon_equip(int(data.inventory_item))
+		if _can_drop_data(_at, data):
+			host.request_weapon_equip(host.resolve_drag_payload(data))
 
 class GridCell extends Button:
 	var host: Control
@@ -100,23 +101,24 @@ class GridCell extends Button:
 			var weapon_preview: Control = host.weapon_item_art(item,Rect2(Vector2.ZERO,Vector2(item.span)*32.0))
 			weapon_preview.modulate.a = 0.82
 			set_drag_preview(weapon_preview)
-			return {"inventory_item": id}
+			return host.drag_payload(id)
 		if item.has("field_id"):
 			var field_preview: Control = host.field_item_art(item,Rect2(Vector2.ZERO,Vector2(60,60)))
 			field_preview.modulate.a = 0.82
 			set_drag_preview(field_preview)
-			return {"inventory_item": id}
+			return host.drag_payload(id)
 		var preview := TextureRect.new()
 		preview.texture = host.region(item.region)
 		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		preview.custom_minimum_size = Vector2(item.span) * 45.0
 		preview.modulate.a = 0.82
 		set_drag_preview(preview)
-		return {"inventory_item": id}
+		return host.drag_payload(id)
 	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
-		return data is Dictionary and data.has("inventory_item") and host.can_place(int(data.inventory_item), grid_id, cell)
+		return host.can_place(host.resolve_drag_payload(data), grid_id, cell)
 	func _drop_data(_at: Vector2, data: Variant) -> void:
-		host.move_item(int(data.inventory_item), grid_id, cell)
+		if _can_drop_data(_at, data):
+			host.move_item(host.resolve_drag_payload(data), grid_id, cell)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -555,6 +557,27 @@ func _seed_items() -> void:
 
 func _add_item(title: String, pos: Vector2i, span: Vector2i, amount := 1) -> void:
 	items.append({"name":title,"grid":0,"cell":pos,"span":span,"amount":amount,"region":Rect2(Vector2(606,779)+Vector2(pos)*CELL, Vector2(span)*CELL)})
+
+func drag_payload(index: int) -> Dictionary:
+	if index < 0 or index >= items.size(): return {}
+	var item: Dictionary = items[index]
+	var kind := "sample_drag_id"
+	if item.has("weapon_id"): kind = "weapon_id"
+	elif item.has("field_id"): kind = "field_id"
+	elif not item.has(kind):
+		_next_sample_drag_id += 1
+		item[kind] = str(_next_sample_drag_id)
+	return {"inventory_source":get_instance_id(), "item_kind":kind, "item_id":str(item[kind])}
+
+func resolve_drag_payload(data: Variant) -> int:
+	# Arrays are rebuilt by live manifests; a drag must retain semantic identity.
+	if not data is Dictionary or data.get("inventory_source") != get_instance_id(): return -1
+	var kind := str(data.get("item_kind", ""))
+	var identity := str(data.get("item_id", ""))
+	if kind not in ["weapon_id", "field_id", "sample_drag_id"] or identity.is_empty(): return -1
+	for i in items.size():
+		if items[i].has(kind) and str(items[i][kind]) == identity: return i
+	return -1
 
 func item_at(grid_id: int, pos: Vector2i) -> int:
 	for i in items.size():
