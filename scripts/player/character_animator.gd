@@ -360,6 +360,11 @@ var _final_xf := Transform3D.IDENTITY
 
 
 func _snapshot_final_pose() -> void:
+	# A queued skeleton update can arrive during scene removal.
+	if not is_inside_tree() or not is_instance_valid(skeleton) or not skeleton.is_inside_tree():
+		return
+	if is_instance_valid(_pc) and not _pc.is_inside_tree():
+		return
 	var n := skeleton.get_bone_count()
 	_final_pose.resize(n)
 	for i in n:

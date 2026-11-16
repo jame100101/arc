@@ -5,7 +5,7 @@ config_version=5
 
 config/name="FIELD 07 | Whitebox Recovery"
 config/description="Third-person whitebox recovery mission. Original Quaternius animation, field interactions, shoulder camera and instrumentation."
-run/main_scene="res://scenes/field_run.tscn"
+run/main_scene="res://scenes/front_menu.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://icon.svg"
 

@@ -220,6 +220,21 @@ func _restart() -> void:
 	else:
 		get_tree().reload_current_scene()
 
+func _return_to_front_menu(path: String = "res://scenes/front_menu.tscn") -> void:
+	_open_menu("")
+	var error := get_tree().change_scene_to_file(path)
+	if error != OK:
+		_open_menu("pause")
+		var message := Label.new()
+		message.name = "MenuReturnError"
+		message.text = "无法返回主菜单，请重试。"
+		message.position = Vector2(94, 380)
+		message.set_meta("design_position", Vector2(94, 380))
+		message.add_theme_font_override("font", _field_font)
+		message.add_theme_font_size_override("font_size", 13)
+		_surface.add_child(message)
+		_settings_controls.append(message)
+
 func _rebuild_buttons() -> void:
 	for button in _buttons:
 		button.queue_free()
@@ -235,9 +250,10 @@ func _rebuild_buttons() -> void:
 		return
 	if _menu.is_empty():
 		return
-	_button("返回行动   /   RESUME", Vector2(92, 470), func(): _open_menu(""))
+	_button("返回行动   /   RESUME", Vector2(92, 412), func(): _open_menu(""))
 	if _menu == "pause":
-		_button("重新部署   /   RESTART", Vector2(92, 528), _restart)
+		_button("重新部署   /   RESTART", Vector2(92, 470), _restart)
+		_button("返回主菜单", Vector2(92, 528), _return_to_front_menu)
 		_build_settings()
 	if not _buttons.is_empty():
 		_buttons[0].grab_focus()
@@ -389,7 +405,7 @@ func _paint() -> void:
 	_surface.draw_set_transform(origin, 0, Vector2.ONE * scale_factor)
 	for button in _buttons:
 		var index := _buttons.find(button)
-		button.position = origin + Vector2(92, 470 + index * 58) * scale_factor
+		button.position = origin + Vector2(92, 412 + index * 58) * scale_factor
 		button.scale = Vector2.ONE * scale_factor
 	for control in _settings_controls:
 		control.position = origin + Vector2(control.get_meta("design_position")) * scale_factor
