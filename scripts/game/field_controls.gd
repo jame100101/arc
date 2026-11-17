@@ -19,6 +19,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("field_controls")
 	ensure_actions()
+	get_window().focus_exited.connect(_on_focus_exited)
 	player = get_node_or_null(player_path) as PlayerController
 	camera = get_node_or_null(camera_path) as CameraRig
 	if camera:
@@ -38,6 +39,15 @@ func _ready() -> void:
 		camera.dip_impulse_max = 1.0
 		camera.mouse_sensitivity = mouse_sensitivity
 		camera.look_deadzone = look_deadzone
+
+func _on_focus_exited() -> void:
+	if not is_inside_tree():return
+	# A background window must not keep firing or finish a held interaction.
+	# Preserve an existing menu and require an explicit user resume.
+	if menu_open:return
+	var mission:=get_parent()
+	if mission.has_method("cancel_interaction"):mission.cancel_interaction()
+	set_menu_open(true)
 
 func _input(event: InputEvent) -> void:
 	if not menu_open and not event.is_echo() and event.is_action_pressed("switch_shoulder"):

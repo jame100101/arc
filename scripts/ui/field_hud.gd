@@ -109,6 +109,7 @@ func _refresh_inventory_state() -> void:
 		_inventory.set_field_state(_state)
 
 func _bind() -> void:
+	if not is_inside_tree():return
 	var found := get_tree().get_first_node_in_group("mission")
 	if found != null:
 		_mission = found
@@ -124,6 +125,7 @@ func _bind() -> void:
 	_controls = get_tree().get_first_node_in_group("field_controls")
 	if _controls != null and _controls.has_signal("menu_changed"):
 		_controls.menu_changed.connect(_on_menu_changed)
+		_on_menu_changed(_controls.menu_open)
 
 func _on_interaction_committed(id: String) -> void:
 	_committed_this_frame = true
