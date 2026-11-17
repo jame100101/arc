@@ -128,7 +128,7 @@ func _bind() -> void:
 func _on_interaction_committed(id: String) -> void:
 	_committed_this_frame = true
 	_previous_progress = 0.0
-	var messages := {"supply_a": "物资 +1  /  已收纳", "supply_b": "物资 +1  /  已收纳", "battery": "动力电池  /  已收纳", "console": "供电已接入  /  撤离通道开启"}
+	var messages := {"rifle":"训练步枪 / 已入背包 · 5 装备", "supply_a": "物资 +1  /  已收纳", "supply_b": "物资 +1  /  已收纳", "battery": "动力电池  /  已收纳", "console": "供电已接入  /  撤离通道开启"}
 	if id.begins_with("armor_") and is_instance_valid(_mission) and _mission.has_method("_target_label"): messages[id] = _mission._target_label(id)+"  /  已装备 · G 卸下"
 	if id.begins_with("weapon_") and is_instance_valid(_mission): messages[id] = _mission._target_label(id)+"  /  已拾取 · Tab 管理武器"
 	_toast = messages.get(id, "")
@@ -482,7 +482,7 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 	p.y = clampf(p.y,110,610)
 	p = _safe_prompt_position(p)
 	var ready := bool(_state.get("interaction_ready",false))
-	var blocked: bool = _state.get("interaction_kind", "") in ["console","armor"] and not ready
+	var blocked: bool = _state.get("interaction_kind", "") in ["console","armor","rifle"] and not ready
 	var caption := str(_state.get("target_label","任务目标"))
 	var distance := float(_state.get("distance",0.0))
 	var progress := clampf(float(_state.get("interaction_progress",0.0)),0,1)
@@ -493,11 +493,11 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		var anchor := p+Vector2(14,-14)
 		_field_key(anchor,"X" if _using_pad else "E",false,not blocked)
 		var text_pos := anchor+Vector2(27,14)
-		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else caption if _state.get("interaction_kind", "") == "weapon" else "拾取动力电池"
+		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else ("拾取 · "+caption) if _state.get("interaction_kind", "") == "rifle" else caption if _state.get("interaction_kind", "") == "weapon" else "拾取动力电池"
 		_scene_text(text_pos,caption if blocked else action,13)
 		if blocked:
 			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
-			_scene_text(text_pos+Vector2(0,16),"当前部位耐久更好 · G 卸下" if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell],10,Color("e8d6b9"))
+			_scene_text(text_pos+Vector2(0,16),str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else "当前部位耐久更好 · G 卸下" if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell],10,Color("e8d6b9"))
 		elif requires_release:
 			_scene_text(text_pos+Vector2(0,16),"松开后重新按住",10,FIELD_MUTED)
 		else:

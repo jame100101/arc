@@ -23,6 +23,7 @@ func run():
 	pc=mission.player;gun=mission.firearm
 	await ticks(25)
 	check(not gun.equipped,"Rifle starts unequipped")
+	check(gun.pickup_from(gun.targets[0]),"Rifle acquisition fixture grants owned inventory before shot regression")
 	await key(KEY_5);await ticks(30)
 	check(gun.equipped,"Actual 5 equips rifle")
 	print("POSE|",gun.get_state())

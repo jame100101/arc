@@ -114,6 +114,7 @@ func _can_use(target: Dictionary) -> bool:
 	if not _character_can_act(): return false
 	if target.is_empty() or bool(target.get("taken", false)):
 		return false
+	if target["kind"] == "rifle": return firearm.can_pickup(target)
 	if target["kind"] == "armor": return armor.can_equip(target)
 	if target["kind"] == "weapon": return melee.can_pickup(target) and melee.can_reach_pickup(target)
 	return target["kind"] != "console" or (cargo == 2 and battery and not powered)
@@ -124,6 +125,7 @@ func _nearest_target() -> Dictionary:
 	var available: Array[Dictionary] = _targets.duplicate()
 	if is_instance_valid(armor): available.append_array(armor.targets)
 	if is_instance_valid(melee): available.append_array(melee.targets)
+	if is_instance_valid(firearm):available.append_array(firearm.targets)
 	for target in available:
 		if target["taken"] or (target["kind"] == "console" and powered):
 			continue
@@ -143,6 +145,9 @@ func _line_of_sight(target: Dictionary) -> bool:
 func _commit(target: Dictionary) -> void:
 	# Commit is idempotent and revalidates reach + visibility at the final frame.
 	if not _can_use(target) or target != _nearest_target():
+		return
+	if target["kind"] == "rifle":
+		if firearm.pickup_from(target):interaction_committed.emit(target["id"])
 		return
 	if target["kind"] == "weapon":
 		if melee.pickup_from(target,true): interaction_committed.emit(target["id"])
@@ -185,6 +190,7 @@ func get_ui_state() -> Dictionary:
 		marker = target["point"]
 		marker_label = _target_label(target["id"])
 	var label := str(target.get("label", ""))
+	if target.get("kind","")=="rifle" and not firearm.can_pickup(target):label="已持有训练步枪或武器背包空间不足"
 	if target.get("kind","") == "weapon":
 		if not melee.can_pickup(target): label = "已持有该武器或背包空间不足"
 		elif not melee.can_reach_pickup(target): label = "靠近并面向武器，站稳后按住 E 拾取"
@@ -214,6 +220,7 @@ func get_inventory_manifest() -> Array[Dictionary]:
 	return manifest
 
 func _target_label(id: String) -> String:
+	if id=="rifle":return "训练步枪"
 	if id.begins_with("weapon_") and is_instance_valid(melee):
 		return str(melee.Catalog.DATA.get(id.trim_prefix("weapon_"), {}).get("name", "武器"))
 	if id.begins_with("armor_"):

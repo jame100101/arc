@@ -518,7 +518,8 @@ func can_reach_pickup(item:Dictionary) -> bool:
 	# Millimetre tolerance absorbs model/root float rounding at the edge.
 	return local.z>=0.299 and local.z<=0.801 and absf(local.x)<=0.251
 func preview_pickup(item:Dictionary,p:float) -> void:
-	if _firearm_active():mission.firearm.unequip()
+	if _firearm_active() and not mission.firearm.unequip():
+		cancel_pickup_motion();return
 	cancel_inspection()
 	_pickup_motion().begin_preview(item,p)
 func pickup_contact_ready() -> bool:
@@ -526,7 +527,16 @@ func pickup_contact_ready() -> bool:
 func can_pickup(item:Dictionary) -> bool:
 	if item.is_empty() or item.get("taken",true):return false
 	var kind:String=item.get("weapon","")
-	return Catalog.DATA.has(kind) and _find(kind)<0 and _free_cell(Catalog.DATA[kind].span).x>=0
+	if not Catalog.DATA.has(kind) or _find(kind)>=0:return false
+	if _firearm_active():
+		# Pickup animation must first pack the actual rifle. Preview cannot
+		# run concurrently with a held rifle when its larger footprint is blocked.
+		var before:=items.duplicate(true)
+		var stowed:=_stow_record("rifle")
+		var fits:bool=stowed and _free_cell(Catalog.DATA[kind].span).x>=0
+		items=before
+		return fits
+	return _free_cell(Catalog.DATA[kind].span).x>=0
 func pickup_from(item:Dictionary,animated:=false) -> bool:
 	if not can_pickup(item):return false
 	if animated and not pickup_contact_ready():return false
@@ -568,9 +578,11 @@ func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 		off_hand=""
 	if main_hand==id:main_hand=""
 	if off_hand==id:off_hand=""
+	if id=="rifle" and _firearm_active():mission.firearm._deactivate()
 	_equipment_changed();return true
 
 func equip_weapon(kind:String) -> bool:
+	if kind=="rifle":return is_instance_valid(mission.firearm) and mission.firearm.equip(true)
 	cancel_inspection()
 	if not Catalog.DATA.has(kind) or _find(kind)<0 or phase not in ["idle","block"] or vitals.health<=0:return false
 	if kind=="sword_off" and main_hand!="sword":
@@ -584,6 +596,7 @@ func equip_weapon(kind:String) -> bool:
 	# Incoming item frees its actual footprint before outgoing items are packed.
 	items[_find(kind)].equipped=true;items[_find(kind)].grid=-1
 	var outgoing:Array[String]=[]
+	if _firearm_active():outgoing.append("rifle")
 	if to_off:outgoing.append(off_hand)
 	else:
 		outgoing.append(main_hand)
@@ -595,11 +608,12 @@ func equip_weapon(kind:String) -> bool:
 	else:
 		main_hand=kind
 		if off_hand=="sword_off":off_hand=""
-	if _firearm_active():mission.firearm.unequip()
+	if _firearm_active():mission.firearm._deactivate()
 	_equipment_changed();feedback.emit(Catalog.DATA[kind].name+" · 已装备")
 	return true
 
 func stow_weapon(hand:="main") -> bool:
+	if hand=="main" and _firearm_active():return mission.firearm.unequip()
 	cancel_inspection()
 	if hand not in ["main","off"] or phase not in ["idle","block"]:return false
 	var kind:=off_hand if hand=="off" else main_hand
@@ -618,7 +632,7 @@ func toggle_grip() -> bool:
 	return false
 
 func get_state() -> Dictionary:
-	return {"items":items.duplicate(true),"main_hand":main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · I 查看武器 · O 查看盾 · F 收起 · T 训练"}
+	return {"items":items.duplicate(true),"main_hand":"rifle" if _firearm_active() else main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · I 查看武器 · O 查看盾 · F 收起 · T 训练"}
 func reset_for_run() -> void:
 	_pickup_motion().reset()
 	items.clear();main_hand="";off_hand="";two_handed=false;obstructed=false;pose.blocked_pose=false;attack_id=0;hit_count=0;blocked_count=0;guard_break_count=0

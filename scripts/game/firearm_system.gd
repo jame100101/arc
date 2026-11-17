@@ -1,5 +1,5 @@
 extends Node3D
-## Fictional range rifle authority. Issued loadout, separate from melee inventory.
+## Rifle authority; ownership is an item in the shared weapon backpack.
 ## Finite ammo and atomic reload; camera selection is rechecked from real muzzle.
 const Effects = preload("res://scripts/game/rifle_effects.gd")
 var effects:Node3D
@@ -27,6 +27,8 @@ var mission:Node3D
 var player:PlayerController
 var melee:Node3D
 var pose:SkeletonModifier3D
+const ITEM_SPAN := Vector2i(2,4)
+var targets:Array[Dictionary]=[]
 var equipped:=false
 var ammo:=CAPACITY
 var reserve:=INITIAL_RESERVE
@@ -56,6 +58,7 @@ func _ready() -> void:
 	mission._ensure_action("firearm_reload",KEY_R)
 	mission.get_node("FieldControls").menu_changed.connect(_on_menu)
 	_build_hud()
+	_create_pickup()
 	var label:=Label3D.new();label.text="训练区";label.position=Vector3(-0.4,3.2,16.7)
 	label.rotation.y=PI;label.font_size=28;label.pixel_size=0.006;label.outline_size=0;label.modulate=Color("34464b");add_child(label)
 
@@ -94,15 +97,61 @@ func _unhandled_input(event:InputEvent) -> void:
 func _can_act() -> bool:
 	return player.input_enabled and melee.vitals.health>0 and not mission.completed and player.state==PlayerController.State.GROUND and player.is_on_floor() and not player.is_pushing and not Input.is_action_pressed("interact") and not player.get_node("Model").pickup_motion.is_busy()
 
-func equip() -> bool:
-	if not _can_act() or melee.phase not in ["idle","block"]:return false
+func owns_rifle() -> bool:
+	return melee._find("rifle") >= 0
+
+func _create_pickup() -> void:
+	# Shared mission placement is overridden only when a mission supplies it.
+	# No automatic pickup or rifle grant on equip.
+	var position:Vector3=Vector3(1.0,0.0,15.2)
+	if mission.has_method("rifle_pickup_position"):
+		position=mission.rifle_pickup_position()
+	elif mission.scene_file_path != "res://scenes/field_run.tscn":
+		return # Other maps must provide a validated placement, never whitebox coordinates.
+	var body:=StaticBody3D.new();body.name="RiflePickup";body.position=position+Vector3.UP*0.13
+	body.collision_layer=2;body.collision_mask=0;add_child(body)
+	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(0.45,0.26,1.0);shape.shape=box;body.add_child(shape)
+	var visual:Node3D=preload("res://scripts/game/firearm_visual.gd").build();visual.rotation.z=PI*0.5;body.add_child(visual)
+	targets.append({"id":"rifle","kind":"rifle","label":"训练步枪 · 按住 E 拾取","point":body.global_position,"body":body,"visual":visual,"taken":false})
+
+func can_pickup(item:Dictionary) -> bool:
+	return targets.has(item) and not item.taken and not owns_rifle() and melee._free_cell(ITEM_SPAN).x>=0
+
+func pickup_from(item:Dictionary) -> bool:
+	# Mission rechecks distance/visibility immediately before this atomic commit.
+	if not can_pickup(item):return false
+	var cell:Vector2i=melee._free_cell(ITEM_SPAN)
+	melee.items.append({"id":"rifle","kind":"rifle","name":"训练步枪","span":ITEM_SPAN,"grid":melee.Catalog.GRID,"cell":cell,"equipped":false})
+	item.taken=true;item.visual.hide();item.body.collision_layer=0
+	melee.feedback.emit("训练步枪已入背包 · 5 装备")
+	return true
+
+func equip(from_inventory:=false) -> bool:
+	if not owns_rifle():
+		melee.feedback.emit("此地图尚未配置步枪拾取点" if targets.is_empty() else "先拾取训练步枪")
+		return false
+	if equipped:return true
+	if (not from_inventory and not _can_act()) or melee.phase not in ["idle","block"] or melee.vitals.health<=0 or mission.completed:return false
+	var before:Array[Dictionary]=melee.items.duplicate(true)
+	var index:int=melee._find("rifle")
+	melee.items[index].equipped=true;melee.items[index].grid=-1
+	for kind in [melee.main_hand,melee.off_hand]:
+		if not melee._stow_record(kind):
+			melee.items=before;melee.feedback.emit("武器背包空间不足");return false
+	melee.main_hand="";melee.off_hand=""
 	melee.cancel_combat();equipped=true;release_latch=Input.is_action_pressed("melee_attack")
 	_press_pending=false;melee._update_pose();_sync_pose()
 	melee.feedback.emit("训练步枪")
 	return true
 
-func unequip() -> void:
-	if not equipped:return
+func unequip() -> bool:
+	if not equipped:return true
+	if not melee._stow_record("rifle"):
+		melee.feedback.emit("武器背包空间不足");return false
+	_deactivate()
+	return true
+
+func _deactivate() -> void:
 	equipped=false;cancel();player.melee_busy=false;player.melee_speed_limit=99.0
 	pose.equipped=false;pose.weapon.visible=false
 	melee._release_latch=true;melee._update_pose()
@@ -232,7 +281,11 @@ func resolve_shot(origin:Vector3,aim:Vector3) -> Dictionary:
 	return hit
 
 func reset_for_run() -> void:
-	unequip();effects.clear();ammo=CAPACITY;reserve=INITIAL_RESERVE;shots_fired=0;hit_count=0;cooldown=0.0;cancel()
+	_deactivate()
+	var index:int=melee._find("rifle")
+	if index>=0:melee.items.remove_at(index)
+	for target in targets:target.taken=false;target.visual.show();target.body.collision_layer=2
+	effects.clear();ammo=CAPACITY;reserve=INITIAL_RESERVE;shots_fired=0;hit_count=0;cooldown=0.0;cancel()
 
 func get_state() -> Dictionary:
 	return {"spread_degrees":current_spread_degrees(),"last_spread_degrees":last_spread_degrees,"precision_focus":dynamics.focus,"bloom":dynamics.bloom,"turn_load":dynamics.turn_load,"shot_direction":last_shot_direction,"view_direction":last_view_direction,"equipped":equipped,"ammo":ammo,"reserve":reserve,"reloading":reloading,"reload_progress":reload_time/RELOAD_SECONDS,"shots":shots_fired,"shot_id":shot_serial,"hits":hit_count,"recoil":recoil,"cooldown":cooldown,"pose":pose.debug_state()}
