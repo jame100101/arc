@@ -4,6 +4,9 @@ extends Node
 ## set_menu_open(false). Camera and character never consume look/movement in menu.
 signal menu_changed(open: bool)
 signal settings_changed
+const Preferences = preload("res://scripts/game/field_preferences.gd")
+var _invert_y := false
+var _save_warning_emitted := false
 
 @export var player_path: NodePath = NodePath("../Player")
 @export var camera_path: NodePath = NodePath("../Player/CameraRig")
@@ -22,6 +25,9 @@ func _ready() -> void:
 	get_window().focus_exited.connect(_on_focus_exited)
 	player = get_node_or_null(player_path) as PlayerController
 	camera = get_node_or_null(camera_path) as CameraRig
+	var saved:=Preferences.read_values()
+	mouse_sensitivity=float(saved.get("mouse_sensitivity",mouse_sensitivity))
+	_invert_y=bool(saved.get("invert_y",camera.invert_y if camera else false))
 	if camera:
 		camera.field_camera_enabled = true
 		camera.distance = 2.8
@@ -37,6 +43,7 @@ func _ready() -> void:
 		camera.fov_slide_add = 2.0
 		camera.dip_impulse_per_mps = 0.12
 		camera.dip_impulse_max = 1.0
+		camera.invert_y = _invert_y
 		camera.mouse_sensitivity = mouse_sensitivity
 		camera.look_deadzone = look_deadzone
 
@@ -76,18 +83,28 @@ func set_menu_open(open: bool) -> void:
 	menu_changed.emit(open)
 
 func set_mouse_sensitivity(value: float) -> void:
+	if not is_finite(value):return
 	mouse_sensitivity = clampf(value, 0.0005, 0.005)
 	if camera:
 		camera.mouse_sensitivity = mouse_sensitivity
+	_save_preferences()
 	settings_changed.emit()
 
 func set_invert_y(enabled: bool) -> void:
+	_invert_y = enabled
 	if camera:
 		camera.invert_y = enabled
+	_save_preferences()
 	settings_changed.emit()
 
+func _save_preferences() -> void:
+	var error:=Preferences.write_values(mouse_sensitivity,_invert_y)
+	if error!=OK and not _save_warning_emitted:
+		_save_warning_emitted=true
+		push_warning("Camera preferences could not be saved; current controls remain active.")
+
 func get_settings() -> Dictionary:
-	return {"mouse_sensitivity": mouse_sensitivity, "invert_y": camera.invert_y if camera else false, "move_deadzone": move_deadzone, "look_deadzone": look_deadzone}
+	return {"mouse_sensitivity": mouse_sensitivity, "invert_y": _invert_y, "move_deadzone": move_deadzone, "look_deadzone": look_deadzone}
 
 func ensure_actions() -> void:
 	_key("field_menu", KEY_ESCAPE)
