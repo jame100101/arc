@@ -30,5 +30,8 @@ func setup(skeleton:Skeleton3D) -> void:
  sk.skeleton_updated.connect(sync)
  sync()
 func sync() -> void:
+ # Skeleton signals may arrive while the scene is being detached or freed.
+ if not is_inside_tree() or not is_instance_valid(sk) or not sk.is_inside_tree():return
  for p in parts:
+  if not is_instance_valid(p.node) or not p.node.is_inside_tree():continue
   p.node.global_transform=sk.global_transform*sk.get_bone_global_pose(p.bone)*p.local

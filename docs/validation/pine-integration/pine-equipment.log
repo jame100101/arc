@@ -1,0 +1,4 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PINE_EQUIPMENT {"evidence":[{"id":"rifle","nearest":"rifle","position":"(21.99761, 0.082951, 39.00296)","taken":true},{"id":"weapon_sword","nearest":"weapon_sword","position":"(21.0, 0.186567, 44.55)","taken":true},{"id":"armor_0","nearest":"armor_glove_l","position":"(24.0, 0.203368, 43.0)","taken":false}],"failures":["pickup armor_0","armor equip failed"],"positioning":"fixture teleports for isolated pickup tests, not route acceptance"}

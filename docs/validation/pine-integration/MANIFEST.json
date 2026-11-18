@@ -1,0 +1,591 @@
+{
+  "snapshot_utc": "2026-11-16T15:09:27Z",
+  "baseline": "ae1c19239a6277093e94fb0f0477e434caba1193",
+  "files": [
+    {
+      "path": "candidates/rocks/rock_lod1_library.glb",
+      "bytes": 33286200,
+      "sha256": "332244f7e3d9cdb348c1a78c66493e3b9980d36272e0eb140b02472884b2c4ae"
+    },
+    {
+      "path": "evidence/forest-review/frame_000.png",
+      "bytes": 2046676,
+      "sha256": "2b220f6e922c77b1eb77052495ba21bdd306762b5e11de3675e016e5256b2569"
+    },
+    {
+      "path": "evidence/groundcover-work/MAJOR_SAMPLE_RENDER.png",
+      "bytes": 39171,
+      "sha256": "15264fa2d39f179c17ea96eddfed2baf3db83bbdb8001944f72818cbb1512cd0"
+    },
+    {
+      "path": "evidence/mission/CHECKPOINT.json",
+      "bytes": 3611,
+      "sha256": "bd42d1ef337320491add833f7aafe4da80c0da8eb583c79b8b9e95b09473b3af"
+    },
+    {
+      "path": "evidence/mission/failure.log",
+      "bytes": 1593,
+      "sha256": "a377d2fcaf6ed17f390b4ef6032aaeb27718b261efe499718128feb94485b83d"
+    },
+    {
+      "path": "evidence/mission/failure_recovery_final.log",
+      "bytes": 217,
+      "sha256": "a873fae9eb2316305195f88f313fa0d7118a8c6637031a29bf35e51354fce311"
+    },
+    {
+      "path": "evidence/mission/first.log",
+      "bytes": 9051,
+      "sha256": "615216720a89dede1a69c9ed5f6657682eba9714181ffcb36bd77c7d9e5aa404"
+    },
+    {
+      "path": "evidence/mission/objective_contract.log",
+      "bytes": 119,
+      "sha256": "7903adc57850f1fd4cc38c3d70818dfbb97d7fb5582fcfb23942477d4b094af1"
+    },
+    {
+      "path": "evidence/mission/route1.log",
+      "bytes": 861,
+      "sha256": "7e0c2518fc5cdafb8b9ca6d5655f41c69a79a15362e19644086c5034b56b74d9"
+    },
+    {
+      "path": "evidence/mission/route2.log",
+      "bytes": 1016,
+      "sha256": "dbb9315e47ed41b18f24475dae9bf644ab1366c487c6837f8579a9153d9bb534"
+    },
+    {
+      "path": "evidence/mission/test_objective_contract.gd",
+      "bytes": 845,
+      "sha256": "dcdf2c4863e75a98e0244a8e99cc52c756d031349d5dd022b4d2a3dab0a2f392"
+    },
+    {
+      "path": "evidence/mission/test_objective_contract_final.log",
+      "bytes": 119,
+      "sha256": "7903adc57850f1fd4cc38c3d70818dfbb97d7fb5582fcfb23942477d4b094af1"
+    },
+    {
+      "path": "evidence/mission/test_pine_failure.gd",
+      "bytes": 1400,
+      "sha256": "900de5a469a0fc1837a2dec16d36f8065300926a6e1e6706a953427eaebdb7a6"
+    },
+    {
+      "path": "evidence/mission/test_pine_failure_final.log",
+      "bytes": 192,
+      "sha256": "4034ecf1feab9e22a496fa442a41eaf7e4c09f2ed14e78e3a38e14a7a89fe435"
+    },
+    {
+      "path": "evidence/mission/test_pine_mission.gd",
+      "bytes": 686,
+      "sha256": "7c53de7ddde583d1a0c6c875d0ff0cd70dabeee2e74c1bd0440fadbf6c4c91de"
+    },
+    {
+      "path": "evidence/mission/test_pine_route.gd",
+      "bytes": 3516,
+      "sha256": "d4ec5839d2b6ff192462165f22bef2499b72529eb5c1703b26e2abfe7e7678af"
+    },
+    {
+      "path": "evidence/mission/test_pine_route_final.log",
+      "bytes": 1016,
+      "sha256": "dbb9315e47ed41b18f24475dae9bf644ab1366c487c6837f8579a9153d9bb534"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/fir_far.json",
+      "bytes": 644,
+      "sha256": "6c1eddb68e81252f017898b69283ea3981bf44bc4b035db1c8d3306e764bd464"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/fir_far.png",
+      "bytes": 754101,
+      "sha256": "22df4d38150ac43a6450180ecd664703734420d0e3221124ae57582b4d3758a9"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/fir_near.glb",
+      "bytes": 5505016,
+      "sha256": "e8869448024c1bdbcbfd55387011237244bdbd40d254f91b4cc4be49ba15b7f5"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/fir_placements.json",
+      "bytes": 662317,
+      "sha256": "e91c6af2bf418bc0452387d31612ad5d97c43e0e7f0b94ae57f09907e61ea015"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/forest_ground_04.jpg",
+      "bytes": 1974911,
+      "sha256": "964a24aa72a1ae6be8397d0dfa2c8ec276d4cf1bb75b80c6305ea0653e62a55e"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/major_groundcover.glb",
+      "bytes": 1781468,
+      "sha256": "ed9a159a0ab7fef1053e08729aed7dd054c3285709a0654cc71c0fd3ff0fad1f"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/pine_far.json",
+      "bytes": 640,
+      "sha256": "52c5eb4c471c536ea34cea9e5db2e0ab72f099c0fc8197c91b4d07bcd8de7caa"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/pine_far.png",
+      "bytes": 737077,
+      "sha256": "5581809aa299f745d350bb626065469f6087eea4b347d7aecfc3886224afabbf"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/pine_near.glb",
+      "bytes": 5352944,
+      "sha256": "88ac783c3ea5c39cac8d97bea1db2a2a78e380a3a8cea5fecc553e7051250db7"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/pine_placements.json",
+      "bytes": 439131,
+      "sha256": "8d7bc168aa5873c98471de40d9808bc9e6bc03f78d81a64f72583672699d2f78"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/river_water.glb",
+      "bytes": 182884,
+      "sha256": "986dbe23b9eb502be6577c538f93958e27ec5f0f1ae13b12a11ded692bd9f5e9"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/rocky_trail.jpg",
+      "bytes": 1768779,
+      "sha256": "36b986b47c7eae663673d911cd732fe611e9955a907e36022ce0990d1da5dc04"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/terrain.res",
+      "bytes": 1845078,
+      "sha256": "c8a2828c0f2e0c99b6929fca5ff0b7254bc3897a2b4e8d51c637b90123961e7b"
+    },
+    {
+      "path": "project/assets/maps/pine_forest/terrain_collision.res",
+      "bytes": 1369070,
+      "sha256": "a4cd020db62e3c42213a920cd9d2ef315435a42ac303d6508d1aa44c45e26525"
+    },
+    {
+      "path": "project/scenes/maps/pine_forest.tscn",
+      "bytes": 1793,
+      "sha256": "38d34c1d5b93cc4a78f05c1cd397496fbf4d20dfaa0e5c7407563b2279118062"
+    },
+    {
+      "path": "project/scripts/maps/pine_forest_stage.gd",
+      "bytes": 7593,
+      "sha256": "6a1c4b852d8441f94d90b9d68120d5668a1f2754910ff78cd30b478a1021c738"
+    },
+    {
+      "path": "project/scripts/maps/pine_forest_stage.gd.uid",
+      "bytes": 19,
+      "sha256": "1dec89f2a816213f73ca3472a6bfbfda9bc2fe9b81138d399bba947c487955ae"
+    },
+    {
+      "path": "project/scripts/maps/pine_mission.gd",
+      "bytes": 16019,
+      "sha256": "c6373ac20a5cdfdef4da6c127ce28ca26cad4e259b0d6d86feca66dd298e30fc"
+    },
+    {
+      "path": "project/scripts/maps/pine_mission.gd.uid",
+      "bytes": 19,
+      "sha256": "c0fc0efca9f56ab1001c36410fd5476095f8e3f2d6e4c98d392bf4b6d12aa82d"
+    },
+    {
+      "path": "project/scripts/maps/pine_source_scatter.gd",
+      "bytes": 3896,
+      "sha256": "28a923fea769a09e5b8c36f95e08a94c6ede098e21d8d8e6305147a639c6f35e"
+    },
+    {
+      "path": "project/scripts/maps/pine_source_scatter.gd.uid",
+      "bytes": 19,
+      "sha256": "a98c1043b3f7a90a591189a98155844f08598c18a8d20b119f8c772197850979"
+    },
+    {
+      "path": "provenance/COLLISION_RECEIPT.json",
+      "bytes": 1451,
+      "sha256": "81354291a4797ad25a4dbc123ba112bc63e583dc367ce69145f278104801e19c"
+    },
+    {
+      "path": "provenance/SOURCE_RECEIPT.json",
+      "bytes": 233,
+      "sha256": "c17aaad329b7e353712ce2cfe4645ed5c46f462e8fc5b8cb30e67692d5cdf00a"
+    },
+    {
+      "path": "provenance/TREE_DENSITY_INPUTS.json",
+      "bytes": 16381,
+      "sha256": "a45cc317fa454ca30073d9b09ab92502470f23e4b2e5648755dfb3485bfff12f"
+    },
+    {
+      "path": "provenance/TREE_RENDER_DENSITY_INPUTS.json",
+      "bytes": 16381,
+      "sha256": "3753336d3a912d2cc6f1396167e9ca9dc068553ceaf3790cc8fc56040694d69e"
+    },
+    {
+      "path": "provenance/TREE_RENDER_LAYOUT_RECEIPT.json",
+      "bytes": 1437,
+      "sha256": "83cf077ba120d085cd0bcf4c17b1e0d0fbf0638a625beb3da8eaa7d07170e85b"
+    },
+    {
+      "path": "provenance/blend-catalog.json",
+      "bytes": 10590,
+      "sha256": "abfe8cbf91de2ab8b2d4074b074c7574a1d3862d6c14093a769ec531735c7cbd"
+    },
+    {
+      "path": "provenance/blend-inspection.json",
+      "bytes": 141625,
+      "sha256": "9721b4ca06fcbc398cdd4279fe90478b518669195cfdee7844de7a765d729f9b"
+    },
+    {
+      "path": "provenance/build_terrain.gd",
+      "bytes": 1579,
+      "sha256": "54f68a30d3285ac52098e45eff562b56477ae38be82ddf315a77289309db5c93"
+    },
+    {
+      "path": "provenance/export_tree_candidate.py",
+      "bytes": 3508,
+      "sha256": "707e4ea6f286444efa5d90793ec1d162d003716a3dc45fe014f8c04adce1f979"
+    },
+    {
+      "path": "provenance/export_twig.py",
+      "bytes": 1283,
+      "sha256": "9290e1d5ddbc1a720516135dec9ba2ee5977d232659c6185882f7b91802920d2"
+    },
+    {
+      "path": "provenance/extract_full_layout.py",
+      "bytes": 1664,
+      "sha256": "a16032fe96943f07e93a97a50f6d294084f39477a2ca92aaf820dbb557f5aed5"
+    },
+    {
+      "path": "provenance/extract_layout.py",
+      "bytes": 1464,
+      "sha256": "04d477020ac600b48b840b579ff93cf1a329cf975bc109f137d759c770949098"
+    },
+    {
+      "path": "provenance/extract_render_trees.py",
+      "bytes": 3909,
+      "sha256": "65cc27bfd87fba8c1f80661dbd05fa03ae86cd32775833c4b10808d9dcc870b0"
+    },
+    {
+      "path": "provenance/extract_terrain.py",
+      "bytes": 1919,
+      "sha256": "535f31a17062dcacf55f6e0bd8711ae2f8d135a1dcdb62169d1b5cf44828d529"
+    },
+    {
+      "path": "provenance/fir-work/FIR_FAR_RECEIPT.json",
+      "bytes": 1323,
+      "sha256": "e42e85c9ec056b6b248bde993ffb974928b744f7f2c41f9c65bd9b9e86e544e2"
+    },
+    {
+      "path": "provenance/fir-work/FIR_LOD_RECEIPT.json",
+      "bytes": 4943,
+      "sha256": "9bcad8748fc1f99868224804e64ec99b8de8cd7bbad1862eb4ffe46dadeafdbf"
+    },
+    {
+      "path": "provenance/fir-work/export_candidate.py",
+      "bytes": 3717,
+      "sha256": "0dab9dff3aecfb494a9efc16e9a4125f83eb26a7dfe487e9196a6a83bb733633"
+    },
+    {
+      "path": "provenance/fir-work/export_sources.py",
+      "bytes": 1595,
+      "sha256": "3ee2cb59d3d485b85d0157d75633bbc2f7f7586b8f07fff92c71829fcbdfb469"
+    },
+    {
+      "path": "provenance/fir-work/fir-candidate-receipt.json",
+      "bytes": 1248,
+      "sha256": "d6f2a71c60cf447f663721ad5f151244d36fabf23689c52408072dee6a988d41"
+    },
+    {
+      "path": "provenance/fir-work/fir-master-inspection.json",
+      "bytes": 420,
+      "sha256": "da4dc51479054b35cec38711d8bb4e08f95f09e70b6bea299dfdf214fe1b1acd"
+    },
+    {
+      "path": "provenance/fir-work/fir_far.json",
+      "bytes": 644,
+      "sha256": "6c1eddb68e81252f017898b69283ea3981bf44bc4b035db1c8d3306e764bd464"
+    },
+    {
+      "path": "provenance/fir-work/main-bake-receipt.json",
+      "bytes": 207,
+      "sha256": "f565fac48e47bbc2bebbc63290e4c52bb0af3bb1e085495f75c88a3d7e2e6066"
+    },
+    {
+      "path": "provenance/fir-work/make_cards.py",
+      "bytes": 2815,
+      "sha256": "6f5f45c97f6c2670ec0faca6a9f11c77d4bc08ed71cd4b49f31a8b4b3f4212e1"
+    },
+    {
+      "path": "provenance/fir-work/sources.json",
+      "bytes": 2463,
+      "sha256": "bd686bb9851c4c7fe95b457cb9fe5a98f217fb58ef0b9c2d08166e650d0528fe"
+    },
+    {
+      "path": "provenance/fir-work/tip-bake-receipt.json",
+      "bytes": 207,
+      "sha256": "1275c271ee80e517a265a9c7734d9e0f36e78a4e038f12b7e4bc28002f6563cf"
+    },
+    {
+      "path": "provenance/fir-work/tree-far-receipt.json",
+      "bytes": 204,
+      "sha256": "e7d8c51172caecfff33d0242cb5a6acc180a75d29f31a8aada3f506666a2ef60"
+    },
+    {
+      "path": "provenance/groundcover-work/ASSET_RECEIPT.json",
+      "bytes": 4005,
+      "sha256": "cc20742af34264d8d5a733d7d56ef65b9b829196aa88fd37f369dd6922fa0693"
+    },
+    {
+      "path": "provenance/groundcover-work/DENSITY_INPUTS.json",
+      "bytes": 7714,
+      "sha256": "06d696e37ce95fea399fc2dd165855511eebc6e7697f325c177d7fdef2f2d4ce"
+    },
+    {
+      "path": "provenance/groundcover-work/LAYOUT_RECEIPT.json",
+      "bytes": 851,
+      "sha256": "0723258cab165ff705ffc51febb693768bee4bd14a40dcb8edf3af0739f3abe1"
+    },
+    {
+      "path": "provenance/groundcover-work/MAJOR_ASSET_RECEIPT.json",
+      "bytes": 11972,
+      "sha256": "a64abca3ec63373619da93239f782c1b9a826e5dd9b4229646b8d0ade9218b8c"
+    },
+    {
+      "path": "provenance/groundcover-work/MAJOR_SOURCE_INSPECTION.json",
+      "bytes": 45252,
+      "sha256": "9b2111388f88677c6890a67e824bd426f78a8c3282debec6742a1d862dd67362"
+    },
+    {
+      "path": "provenance/groundcover-work/RENDER_LAYOUT_RECEIPT.json",
+      "bytes": 1858,
+      "sha256": "ad0f0931ecc692aaeacb9ca8a38f0bf1c6f8ff560509fe34f3d5d6502eec4931"
+    },
+    {
+      "path": "provenance/groundcover-work/RENDER_RECEIPT.json",
+      "bytes": 1034,
+      "sha256": "fbff6657d6c1210145d74bf9a4722a1e5395eb23e6331eb415693451df961759"
+    },
+    {
+      "path": "provenance/groundcover-work/export_major.py",
+      "bytes": 3852,
+      "sha256": "0b477792a9ad82ca57549474da75ab1750a4409dbeda28ef81fc3e8d61d6ce62"
+    },
+    {
+      "path": "provenance/groundcover-work/export_samples.py",
+      "bytes": 3717,
+      "sha256": "c3ebdf230dfd72aa4ba4fd0894876cbd24d6b6fc2558213bc543105dd83a8134"
+    },
+    {
+      "path": "provenance/groundcover-work/extract_groundcover.py",
+      "bytes": 2319,
+      "sha256": "a4c16ac4dc4e7526c75bce0fc449c5ebcec57231b1304befc590d922605a2001"
+    },
+    {
+      "path": "provenance/groundcover-work/extract_render_groundcover.py",
+      "bytes": 3899,
+      "sha256": "883fed62db3d0f07ded6507b42a791306465a14cc3372f5dd97c6e539033bf03"
+    },
+    {
+      "path": "provenance/groundcover-work/inspect_major.py",
+      "bytes": 987,
+      "sha256": "04c3127cd7ad7a8b625a3d2a3b0a6116fffa9ffb3dca0aa653295239ad5e39c4"
+    },
+    {
+      "path": "provenance/groundcover-work/review.gd",
+      "bytes": 1452,
+      "sha256": "377ef1b7fcc1b21f65506378965532d6010e79f5d3f0f7e82ebc0b20c612836d"
+    },
+    {
+      "path": "provenance/groundcover-work/review_major.gd",
+      "bytes": 1431,
+      "sha256": "c35e3f70102c7dd3cb41f5e31b01905c14a0088428dc235c8e646a7ff1aa89c9"
+    },
+    {
+      "path": "provenance/inspect_scatter.py",
+      "bytes": 798,
+      "sha256": "b4a3d22e0c22b49b61abb78a0d05bd6a59697a12f50a4bcfcb4caeffb9abd2ba"
+    },
+    {
+      "path": "provenance/inspect_tree_density.py",
+      "bytes": 2315,
+      "sha256": "6e190ecb512480603fe11b6eb8b81d39bb2ccf6634075e119a3daf6318c7a3a0"
+    },
+    {
+      "path": "provenance/integrate_trees.py",
+      "bytes": 4325,
+      "sha256": "308166a2fa960b52458ffd3e02231000aeb22e930c62ff298067af4599bb96c7"
+    },
+    {
+      "path": "provenance/make_card_tree.py",
+      "bytes": 2355,
+      "sha256": "44967282fdb7e0f8635f932bd510a37eb8335b7ff1153fdb86c419e1b5b86beb"
+    },
+    {
+      "path": "provenance/make_component_lod.py",
+      "bytes": 2780,
+      "sha256": "53818768f291b7f15b69a50b00cba33c34d18bea5d0cde2eb29245bab74a374f"
+    },
+    {
+      "path": "provenance/make_tree_lod.py",
+      "bytes": 2177,
+      "sha256": "feb42507cce4f025ff799d01f72dd80b0d1a762fcff2d13a90150052b48ce931"
+    },
+    {
+      "path": "provenance/pine-candidate-receipt.json",
+      "bytes": 1095,
+      "sha256": "250c794393ec696a3b2de61edcd417dfb64031b2b9d2a05adb8d25f5c2766fe8"
+    },
+    {
+      "path": "provenance/pine-master-inspection.json",
+      "bytes": 347,
+      "sha256": "54870d82f536c5879a8244b552d4156233de8490ad242bb03ffb6fa1dea48ecc"
+    },
+    {
+      "path": "provenance/pine-remote-zip-index.json",
+      "bytes": 16865,
+      "sha256": "3bb8fc37f6a9ad3e922c213c78b3ec75425554b91b82283d64aba5b0bd3e002d"
+    },
+    {
+      "path": "provenance/proxy-bounds.json",
+      "bytes": 675,
+      "sha256": "bad35aa12753e81c0c4c2dcdddbcb8e7fabcb4842b0e80db39b35af399398783"
+    },
+    {
+      "path": "provenance/river-rock-work/EXPORT_RECEIPT.json",
+      "bytes": 8764,
+      "sha256": "81b06ad377884b853e391ba9291b76acac4ef756e361600fb62f2e90c0ef37e5"
+    },
+    {
+      "path": "provenance/river-rock-work/GLB_STRUCTURE_CHECK.json",
+      "bytes": 2876,
+      "sha256": "3b6a63475b04b868796529d672899e283a158dd3b05334dddf9a8bbfaa46a3d4"
+    },
+    {
+      "path": "provenance/river-rock-work/INTEGRATION_NOTES.md",
+      "bytes": 3271,
+      "sha256": "d299a57714b8548f450041137d834a41f405091b7d96cf9fd952094669804398"
+    },
+    {
+      "path": "provenance/river-rock-work/REAL_ROCK_NODE_CONTRACT.json",
+      "bytes": 5934,
+      "sha256": "23aed6da5e97c9da54d78399a6993dedc71b029388a86ffaacffcbd647717b0e"
+    },
+    {
+      "path": "provenance/river-rock-work/REAL_ROCK_VERIFICATION.json",
+      "bytes": 3581,
+      "sha256": "4c4600cbd6da6995c34bdcdb8f357d17b030f692b2e2925131890c94921bbd08"
+    },
+    {
+      "path": "provenance/river-rock-work/RENDER_RECEIPT.json",
+      "bytes": 987,
+      "sha256": "c600069979c47fa881097faf834a6ce237372f1ac0d2d1d650b1e79642237a52"
+    },
+    {
+      "path": "provenance/river-rock-work/ROCK_LIBRARY_RECEIPT.json",
+      "bytes": 7772,
+      "sha256": "a2ad99e1933750e64060b918655b50427668279314dce6ec396e70b0fb4de289"
+    },
+    {
+      "path": "provenance/river-rock-work/ROCK_LIBRARY_RENDER.json",
+      "bytes": 3236,
+      "sha256": "fed0896342e3029328df7ba80b3a3b78b5b1e68ff4c070f9da71af0673a2f4d9"
+    },
+    {
+      "path": "provenance/river-rock-work/SOURCE_INSPECTION.json",
+      "bytes": 2705,
+      "sha256": "b1156ccdc92c126b626e581bd3b1c682d53d4a733e18f439ff5c45f86940db39"
+    },
+    {
+      "path": "provenance/river-rock-work/export.py",
+      "bytes": 4708,
+      "sha256": "25ad4e0a51da7666ba0a682577b95a959f1df8c2c39aacf512aa79f76b80ef1f"
+    },
+    {
+      "path": "provenance/river-rock-work/export_rock_library.py",
+      "bytes": 3616,
+      "sha256": "2427ab3255852f7296c7fd60a73e26ab3c4d23bb6689ec4c8fad48ea132d85ee"
+    },
+    {
+      "path": "provenance/river-rock-work/extract_real_rocks.py",
+      "bytes": 3653,
+      "sha256": "19155d562ba550fc779267d11c7816e175e753b801ed720d3920a77c5b860e7c"
+    },
+    {
+      "path": "provenance/river-rock-work/inspect.py",
+      "bytes": 1023,
+      "sha256": "4d62d344df52a8bb4574a8b488957e48869ae98fc55646679ece14dae00392f6"
+    },
+    {
+      "path": "provenance/river-rock-work/real-rock-Group.012-lod0.json",
+      "bytes": 524220,
+      "sha256": "7220009997878459e6af0ff6111ab4d8f6d462e55d997b54b3dd300a328d66e4"
+    },
+    {
+      "path": "provenance/river-rock-work/real-rock-Group.012-lod1.json",
+      "bytes": 524220,
+      "sha256": "3a679adba3eec0cada7126e092589cec9f47427ec6ba1a50e72b3a5e60c4d48a"
+    },
+    {
+      "path": "provenance/scatter-groups.json",
+      "bytes": 5901,
+      "sha256": "6b5278a0870b7c39dda2d96472c18bbfd11ed7d6c694c018f17d79be806eed23"
+    },
+    {
+      "path": "provenance/test_tree_extract.py",
+      "bytes": 1697,
+      "sha256": "08d1f04a686e05febe341b6d89c8b07af3004093eaee1ce0128b116edc8fc4a0"
+    },
+    {
+      "path": "provenance/tree-far-receipt.json",
+      "bytes": 202,
+      "sha256": "605ecd8690766a5a26435620231df4f34809de56e0ecb089def3a8220e96cc34"
+    },
+    {
+      "path": "provenance/twig-bake-receipt.json",
+      "bytes": 210,
+      "sha256": "3224e582c62acc358829e09eb1894988981628574800a4a9c4d764259c3d3a91"
+    },
+    {
+      "path": "provenance/twig-source-receipt.json",
+      "bytes": 792,
+      "sha256": "6f18848336546992930b8ba02af0813cc4dae2720d7af2a8974025b56dd00677"
+    },
+    {
+      "path": "source-layout/groundcover-work/groundcover-render-full-layout.jsonl.gz",
+      "bytes": 20051236,
+      "sha256": "9828af836d641798c301f5e72ca7462e3ab6b6804ae1a2ac5b3a3177565c68f6"
+    },
+    {
+      "path": "source-layout/layout-full-source.json",
+      "bytes": 1876183,
+      "sha256": "e9ed0bfc0b3fc030f3c08fb3e6aca2a2366ea37177dc070498be5f87de4217d2"
+    },
+    {
+      "path": "source-layout/original-layout.json",
+      "bytes": 1787663,
+      "sha256": "bfca4d4101f96722b0bf2e230bf0e5dea809a967ee9f60a0afadb52b801302d3"
+    },
+    {
+      "path": "source-layout/river-rock-work/real-rock-Group.002-lod0.json",
+      "bytes": 11270904,
+      "sha256": "859f7d7fdacbb3a7072c8b217639c9253613cb63dfbd43120633fc64c0ed79fc"
+    },
+    {
+      "path": "source-layout/river-rock-work/real-rock-Group.011-lod0.json",
+      "bytes": 29450573,
+      "sha256": "89a1c975b2ba42b33fd580ddb879cb6bde1e0432b4d3234012fc03a404b5bc54"
+    },
+    {
+      "path": "source-layout/river-rock-work/real-rock-Group.012-lod0.json",
+      "bytes": 524220,
+      "sha256": "7220009997878459e6af0ff6111ab4d8f6d462e55d997b54b3dd300a328d66e4"
+    },
+    {
+      "path": "source-layout/terrain-geometry.json",
+      "bytes": 13887532,
+      "sha256": "4224079b2d5a7b160cea523f44efed4a0c59926875ea5e035f818627f4890fa2"
+    },
+    {
+      "path": "source-layout/terrain-nodes.json",
+      "bytes": 3083231,
+      "sha256": "e3495d8116733f6ec0dc5fa9297d80a066f164d453d48c0c7625a012302d30f9"
+    },
+    {
+      "path": "source-layout/tree-render-layout.jsonl.gz",
+      "bytes": 373155,
+      "sha256": "299cb2602249e0aa42d5d867895921f41d8720785d940bfecb6fef622d66641b"
+    }
+  ]
+}

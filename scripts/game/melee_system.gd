@@ -150,7 +150,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		if event.is_action_pressed("weapon_"+kind):equip_weapon(kind);return
 	if event.is_action_pressed("weapon_stow"):
 		stow_weapon("main");stow_weapon("off")
-	elif event.is_action_pressed("training_toggle"):
+	elif event.is_action_pressed("training_toggle") and training_targets.size()>1:
 		var rig:Node3D=training_targets[1];rig.armed=not rig.armed;rig.clock=0.0;rig._update_label()
 		feedback.emit("格挡训练器 "+("已启用 · 每 2.1 秒攻击" if rig.armed else "已关闭"))
 
