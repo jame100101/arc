@@ -29,6 +29,8 @@ var melee:Node3D
 var pose:SkeletonModifier3D
 const ITEM_SPAN := Vector2i(2,4)
 var targets:Array[Dictionary]=[]
+var holstering:=false
+var holster_time:=0.0
 var equipped:=false
 var ammo:=CAPACITY
 var reserve:=INITIAL_RESERVE
@@ -95,7 +97,7 @@ func _unhandled_input(event:InputEvent) -> void:
 	if event.is_action_pressed("melee_attack") and not release_latch:_press_pending=true
 
 func _can_act() -> bool:
-	return player.input_enabled and melee.vitals.health>0 and not mission.completed and player.state==PlayerController.State.GROUND and player.is_on_floor() and not player.is_pushing and not Input.is_action_pressed("interact") and not player.get_node("Model").pickup_motion.is_busy()
+	return not holstering and player.input_enabled and melee.vitals.health>0 and not mission.completed and player.state==PlayerController.State.GROUND and player.is_on_floor() and not player.is_pushing and not Input.is_action_pressed("interact") and not player.get_node("Model").pickup_motion.is_busy()
 
 func owns_rifle() -> bool:
 	return melee._find("rifle") >= 0
@@ -130,6 +132,7 @@ func equip(from_inventory:=false) -> bool:
 	if not owns_rifle():
 		melee.feedback.emit("此地图尚未配置步枪拾取点" if targets.is_empty() else "先拾取训练步枪")
 		return false
+	if holstering:return false
 	if equipped:return true
 	if (not from_inventory and not _can_act()) or melee.phase not in ["idle","block"] or melee.vitals.health<=0 or mission.completed:return false
 	var before:Array[Dictionary]=melee.items.duplicate(true)
@@ -139,19 +142,29 @@ func equip(from_inventory:=false) -> bool:
 		if not melee._stow_record(kind):
 			melee.items=before;melee.feedback.emit("武器背包空间不足");return false
 	melee.main_hand="";melee.off_hand=""
+	pose.abort_stow()
 	melee.cancel_combat();equipped=true;release_latch=Input.is_action_pressed("melee_attack")
 	_press_pending=false;melee._update_pose();_sync_pose()
 	melee.feedback.emit("训练步枪")
 	return true
 
-func unequip() -> bool:
+func unequip(allow_interact:=false) -> bool:
 	if not equipped:return true
-	if not melee._stow_record("rifle"):
+	if holstering:return false
+	# Preflight without changing inventory: the final transfer remains atomic.
+	var before:Array[Dictionary]=melee.items.duplicate(true)
+	var fits:bool=melee._stow_record("rifle")
+	melee.items=before
+	if not fits:
 		melee.feedback.emit("武器背包空间不足");return false
-	_deactivate()
-	return true
+	if not player.input_enabled or melee.vitals.health<=0 or mission.completed or player.state!=PlayerController.State.GROUND or not player.is_on_floor() or player.is_pushing:return false
+	if not allow_interact and Input.is_action_pressed("interact"):return false
+	cancel();holstering=true;holster_time=0.0
+	pose.begin_stow()
+	return false # callers must wait before starting another hand-owned action
 
 func _deactivate() -> void:
+	holstering=false;holster_time=0.0;pose.abort_stow()
 	equipped=false;cancel();player.melee_busy=false;player.melee_speed_limit=99.0
 	pose.equipped=false;pose.weapon.visible=false
 	melee._release_latch=true;melee._update_pose()
@@ -174,6 +187,23 @@ func request_reload() -> bool:
 	return true
 
 func _physics_process(delta:float) -> void:
+	if holstering:
+		if melee.vitals.health<=0 or mission.completed:
+			_deactivate();return
+		# Menus/focus loss pause the same action; no inventory mutation while paused.
+		if not player.input_enabled:return
+		if player.state!=PlayerController.State.GROUND or player.is_pushing:
+			holstering=false;pose.abort_stow();_sync_pose();return
+		player.melee_busy=true;player.melee_speed_limit=1.4
+		holster_time=minf(holster_time+delta,pose.Stow.DURATION)
+		pose.stow_time=holster_time
+		if holster_time>=pose.Stow.DURATION:
+			if melee._stow_record("rifle"):
+				_deactivate();pose.back_stowed=true;pose.weapon.visible=true
+				melee.feedback.emit("训练步枪已收起")
+			else:
+				holstering=false;pose.abort_stow();_sync_pose()
+		return
 	var rig:CameraRig=player.get_node("CameraRig")
 	var look:=Vector2(rig.yaw,rig.pitch)
 	var angular_speed:=0.0
