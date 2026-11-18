@@ -13,3 +13,6 @@ Evidence: current headless original-controller route uses no teleports and passe
 Failure test deliberately detaches scene then uses invalid terrain placement. Exposes visible failure UI and returns to menu. First test found robot skeleton callback accessing detached node global transform; lifecycle guards fixed this, final log clean. Test prints failure_layer false after the original layer has been freed; earlier assertion verifies layer existed before recovery. Missing/corrupt asset packs are not covered.
 
 Three actual 960x640 software-rendered views inspected for current robot/forest entry. No hardware GPU FPS or human play acceptance. Static water, incomplete rocks and current synthetic loot props remain. Menu remains disabled pending further scene/pixel/performance checks. No release, no main merge.
+
+## Review follow-up
+Added final-skeleton callback tree guards for back-stowed rifle as well as robot shell. New test performs original E pickup, equips/stows, detaches the actual scene, injects a late skeleton-updated signal, frees it and opens menu: no errors, failures empty. This is bounded lifecycle regression, not exhaustive concurrency coverage. Forest duplicate/full-backpack rifle refusal now uses the same feedback line as training. Original fixed-60 regressions: 18 stow +30 inventory +40 firearm +8 harness =96 PASS, logs retained.

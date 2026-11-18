@@ -122,8 +122,10 @@ func _ready() -> void:
 	sk.skeleton_updated.connect(_sync_stowed_final_pose)
 
 func _sync_stowed_final_pose() -> void:
+	if not is_inside_tree():return
 	if not back_stowed or equipped or stowing or not is_instance_valid(weapon):return
 	var sk:=get_skeleton()
+	if not is_instance_valid(sk) or not sk.is_inside_tree() or not weapon.is_inside_tree():return
 	weapon.transform=_stow_chest(sk)*Stow.dock()
 	_update_stow_harness(sk)
 

@@ -292,6 +292,7 @@ func get_ui_state() -> Dictionary:
 		marker = target["point"]
 		marker_label = _target_label(target["id"])
 	var label := str(target.get("label", ""))
+	if target.get("kind","")=="rifle" and not firearm.can_pickup(target):label="已持有训练步枪或武器背包空间不足"
 	if target.get("kind","") == "weapon":
 		if not melee.can_pickup(target): label = "已持有该武器或背包空间不足"
 		elif not melee.can_reach_pickup(target): label = "靠近并面向武器，站稳后按住 E 拾取"
