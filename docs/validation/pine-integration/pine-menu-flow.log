@@ -1,0 +1,4 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PINE_MENU_FLOW {"evidence":[{"forest_ready":true,"robot_shell":true},{"training_scene":"res://scenes/field_run.tscn","training_targets":2}],"failures":[],"method":"headless synthetic UI method calls; real threaded scene loading and transitions"}

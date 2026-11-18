@@ -1,0 +1,53 @@
+{
+  "completed": true,
+  "evidence": [
+    {
+      "position": "(17.61157, -0.298115, 33.86647)",
+      "walk": "FOREST / SUPPLY A"
+    },
+    {
+      "battery": false,
+      "cargo": 1,
+      "interact": "supply_a",
+      "powered": false
+    },
+    {
+      "position": "(17.17264, -0.298998, 30.80944)",
+      "walk": "BATTERY"
+    },
+    {
+      "battery": true,
+      "cargo": 1,
+      "interact": "battery",
+      "powered": false
+    },
+    {
+      "position": "(17.85265, -0.298997, 27.43906)",
+      "walk": "SUPPLY B"
+    },
+    {
+      "battery": true,
+      "cargo": 2,
+      "interact": "supply_b",
+      "powered": false
+    },
+    {
+      "position": "(21.50621, -0.298999, 19.26344)",
+      "walk": "POWER CONSOLE"
+    },
+    {
+      "battery": true,
+      "cargo": 2,
+      "interact": "console",
+      "powered": true
+    },
+    {
+      "position": "(21.75324, -0.297108, 16.18501)",
+      "walk": "EXTRACTION"
+    }
+  ],
+  "failures": [],
+  "fps": 12,
+  "frames": 218,
+  "method": "actual scene, original controller, synthetic input, software rendering, no route teleports"
+}
