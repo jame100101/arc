@@ -351,6 +351,12 @@ func _ready() -> void:
 		_prev_yaw = _yaw
 		rotation.y = _yaw
 	anim_tree.advance(0.0)
+	# Reversible appearance only; animation, skeleton and collision are unchanged.
+	if OS.get_environment("ARC_HUMAN_APPEARANCE") != "1":
+		var robot = preload("res://scripts/player/robot_shell.gd").new()
+		robot.name = "RobotShell"
+		skeleton.add_child(robot)
+		robot.setup(skeleton)
 
 
 var _final_pose: Array[Transform3D] = []
