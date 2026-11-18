@@ -8,4 +8,4 @@ Actual complete original-controller forest-route headless A/B at the same fixed1
 
 Fix uses exact critically damped landing response, retaining impact strength, clamp, camera follow/collision, character motion and original 65-bone system. Synthetic impulse tests at6/12/20/30/60/120/240Hz show no positive overshoot and settle; 0.5s single step equals30x1/60 within1e-10. Training actual movement/turn/jump/landing check separately recorded. These are bounded tests, not exhaustive camera acceptance.
 
-Full new forest video including left/right camera turns is rendering at same12fps. Until finished, decoded and all frames reviewed, do not call visual acceptance complete or send old video as fixed.
+Full new forest video including left/right camera turns subsequently finished at the same12fps; see VISUAL_CLOSEOUT.md for all-frame review and remaining limitations.

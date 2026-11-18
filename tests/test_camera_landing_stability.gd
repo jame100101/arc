@@ -10,6 +10,15 @@ func _initialize():
  var a=C.new();var b=C.new();a._on_landed(7.0,0);b._on_landed(7.0,0)
  a._advance_landing_dip(.5)
  for i in 30:b._advance_landing_dip(1.0/60)
- if absf(a._dip-b._dip)>1e-10 or absf(a._dip_v-b._dip_v)>1e-10:failures.append('dt partition mismatch')
+ var partition_ok=absf(a._dip-b._dip)<=1e-10 and absf(a._dip_v-b._dip_v)<=1e-10
+ if not partition_ok:failures.append('dt partition mismatch')
  a.free();b.free()
- print('CAMERA_LANDING ',JSON.stringify({'failures':failures,'rows':rows,'partition_equivalence':true}));quit(1 if failures.size() else 0)
+ var stress=C.new();var limited_samples:=0
+ for i in 120:
+  stress._on_landed(10.0,0);stress._advance_landing_dip(1.0/120)
+  if absf(stress._dip)>=.199999:limited_samples+=1
+  if absf(stress._dip)>.200001 or not is_finite(stress._dip_v):failures.append('overlapping impulse escaped limit')
+ for delta in [.5,.016,.2,.033,.4,1.0,1.0]:stress._advance_landing_dip(delta)
+ if limited_samples==0 or absf(stress._dip)>.000001 or absf(stress._dip_v)>.000001:failures.append('overlap stress did not limit and settle')
+ stress.free()
+ print('CAMERA_LANDING ',JSON.stringify({'failures':failures,'rows':rows,'partition_equivalence':partition_ok,'limited_stress_samples':limited_samples}));quit(1 if failures.size() else 0)
