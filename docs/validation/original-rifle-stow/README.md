@@ -1,3 +1,5 @@
+> Historical v1 evidence; its live gameplay video is rejected for capture-clock mismatch (see v3 correction). Current synchronized candidate and tests: [v3](v3/README.md). Do not use these older videos to assess current source.
+
 # Original over-shoulder rifle stow
 
 Authored for ARC, 2026-11-18. No newly sourced third-party animation.

@@ -1,0 +1,46 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|Rifle starts unequipped
+PASS|Rifle acquisition fixture grants owned inventory before shot regression
+PASS|Actual 5 equips rifle
+POSE|{ "spread_degrees": 2.0, "last_spread_degrees": 0.0, "precision_focus": 0.0, "bloom": 0.0, "turn_load": 0.0, "shot_direction": (0.0, 0.0, -1.0), "view_direction": (0.0, 0.0, -1.0), "equipped": true, "ammo": 24, "reserve": 96, "reloading": false, "reload_progress": 0.0, "shots": 0, "shot_id": 1000000, "hits": 0, "recoil": 0.0, "cooldown": 0.0, "pose": { "gait_offset": (0.0, 0.0, 0.0), "gait_angles": (0.0, 0.0, 0.0), "firing_level": 0.0, "sprint_weight": 0.0, "reload_empty": false, "recoil_gun": 0.0, "recoil_chest": 0.0, "recoil_hips": 0.0, "precision_focus": 0.0, "gaze_error": 0.5126296877861, "head_rest_error": 0.0, "eye_line_error": 0.1489951312542, "eye_relief": 0.34895810484886, "eye": (0.092075, 1.625226, 11.94635), "sight": (0.206656, 1.387835, 11.67342), "aim_blend": 0.0, "aiming": false, "ready": true, "right_grip_error": 0.00000023888379, "left_grip_error": 0.00000024439723, "reach_clamp": 0.0, "reload": -1.0, "recoil": 0.0, "flash": false, "flash_time": 0.0, "muzzle": (0.206956, 0.988942, 11.1108), "shoulder": (0.191656, 1.396475, 12.16047), "stock": (0.206656, 1.346536, 11.96735), "stock_forward_clearance": 0.19311073422432, "skin_front_clearance": 0.01399099006605, "dominant_hand": "hand_r", "reload_stage": "ready", "left_contact_object": "handguard", "magazine_handoffs": 0, "body": { "reference_ready": true, "reference_phase": 0.9385214263621, "reference_offset": -0.0614785736379, "reference_weight": 0.0, "reference_pose_weight": 1.0, "source_torso_preserve": 0.0, "source_chest_motion": (0.524735, -0.231156, 0.0013), "gait_swing": 0.90231379637351, "carry_motion": 0.0, "gait_lift": 0.0, "shoulder_response": 0.0, "chest_response": 0.0, "pelvis_response": 0.0, "pelvis_shift": (0.0, -0.02, 0.013), "reload_weight": 0.0, "pocket_weight": 0.0, "seat_impulse": 0.0, "torso_yaw": -0.42, "torso_lean": 0.1 } } }
+PASS|Both hands acquire rigid rifle
+PASS|Both palm markers agree within 2mm
+PASS|No reach clamping needed at ready
+PASS|Low-ready shot waits for actual level barrel
+PASS|First shot accepted after revised visible raise
+PASS|Shot spends one finite round
+PASS|Immediate repeated fire rejected by cadence
+PASS|Muzzle flash exists briefly
+PASS|Muzzle flash expires
+PASS|Recoil decays rather than accumulates forever
+PASS|Actual R starts reload
+PASS|R reload does not respawn equipped player
+PASS|Repeated reload cannot restart timer
+PASS|Reload does not grant ammo early
+PASS|Firing blocked during reload
+PASS|Menu cancels reload without ammo transfer
+PASS|Menu clears transient flash and recoil
+PASS|Resume cannot restart cancelled reload
+PASS|New deliberate reload accepted
+PASS|Completed reload commits one exact transfer
+PASS|Hands reachable throughout complete reload
+PASS|Arm local bone lengths remain unchanged
+METRICS|reload_max_grip_error=0.00375173310749|bone_length_error=0.0
+PASS|Empty magazine cannot fire
+PASS|No reserve cannot reload
+PASS|Partial reserve reload accepted
+PASS|Reload conserves finite total rounds
+PASS|Real hitscan reaches skeletal training target
+PASS|Muzzle ray stops at real world cover
+PASS|Shoulder-to-muzzle check blocks gun protruding through wall
+PASS|Unequip cancels reload without ammo gift
+PASS|Held fire across menu requires release
+PASS|Held auto fire obeys finite cadence
+PASS|Stopped firing clears effects
+PASS|Existing melee switch restores sword
+PASS|F stows rifle
+PASS|Only requested reusable rifle audio emitter
+PASS|Run restart restores issued loadout
+SUMMARY|40 passed|0 failed
