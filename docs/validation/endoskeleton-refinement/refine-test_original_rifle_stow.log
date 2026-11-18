@@ -1,0 +1,22 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|fixture takes registered rifle pickup
+PASS|rifle equipped
+PASS|stow starts without hiding or inventory transfer
+PASS|repeated stow rejected
+PASS|reload rejected during stow
+PASS|equipment changes blocked during stow
+PASS|no firing during stow
+PASS|disabled input pauses stow
+PASS|stow completes
+PASS|rifle remains on back
+PASS|inventory transferred only at completion
+PASS|root does not move
+PASS|re-equip remains available
+PASS|re-equip clears back state
+PASS|pickup-triggered stow allowed while E held
+PASS|pickup-triggered stow completes
+PASS|switch queues behind real stow
+PASS|queued sword equips after rifle docks
+SUMMARY|18 passed|0 failed

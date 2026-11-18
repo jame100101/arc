@@ -1,0 +1,9 @@
+# Mechanical harness and satin finish refinement
+
+Local candidate refinement from e57cc41758c5984b00dd52e1cb278cb4886c7391. Original GLB and rig unchanged. Only endoskeleton appearance uses narrower 18 mm rib-bound harness, 22 mm pelvis-bound belt and narrow pouch suspension. Human and box-robot rollback dimensions remain unchanged. Rifle dock transforms, animation, pocket/reload targets and firearm state logic unchanged. Runtime instance-local material copies increase roughness to at least .50, cap metallic .75 and set specular .30; source materials remain intact.
+
+`compare.jpg`: left previous, right refined; identical synthetic poses/camera/light, back and front. Original 28 full PNGs remain in cloud `.audit/endoskeleton-views` and prior copies in `.audit/endoskeleton-refine-before`.
+
+Godot 4.6.3 Compatibility Mesa llvmpipe software render, not hardware/real-device acceptance. 28 static samples (7 times x4 views): zero pose synchronization failures, max right-grip error 2.996e-7 m, zero reach clamp. Actual field_run synthetic F capture: 105 frames at fixed 60Hz, 77 active stow frames, zero timing errors, ends back-stowed/visible and unequipped. MP4 preserves 60fps timing. Rifle stow 18/18, inventory30/30, firearm40/40; new harness regression8/8. No script errors; software driver reports unsupported VSync as previously.
+
+Independent readonly visual/source review: reduced floating waist webbing; ribs/spine clearer; satin highlights still present, no new gross disconnection/major overlap in sampled views. Short dorsal connectors and slightly outboard magazine pouches remain deliberately because original rifle endpoints and reload targets are unchanged. This is not full continuous collision, aim/run/jump or human acceptance. Earlier unbounded-framerate firearm timing failure remains documented in previous robot-shell evidence, not erased or claimed fixed here.

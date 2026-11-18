@@ -163,17 +163,24 @@ func _strap_segment(node:MeshInstance3D,a:Vector3,b:Vector3) -> void:
 	node.transform=Transform3D(Basis(side,direction,side.cross(direction)),(a+b)*0.5)
 	node.scale=Vector3(0.028,a.distance_to(b),0.004)
 
+func _mechanical_harness() -> bool:
+	return OS.get_environment("ARC_HUMAN_APPEARANCE")!="1" and OS.get_environment("ARC_BOX_ROBOT_APPEARANCE")!="1"
+
 func _update_pockets() -> void:
 	var sk:=get_skeleton();var pelvis_bone:=_bone("pelvis")
 	var motion:=sk.get_bone_global_pose(pelvis_bone)*sk.get_bone_global_rest(pelvis_bone).affine_inverse()
+	var mechanical:=_mechanical_harness()
+	var rx:=0.14 if mechanical else 0.155
+	var rz:=0.07 if mechanical else 0.115
+	var height:=1.015 if mechanical else 1.125
 	for i in belt_segments.size():
 		var a:=TAU*float(i)/24.0;var b:=TAU*float(i+1)/24.0
-		var start:=Vector3(cos(a)*0.155,1.125,sin(a)*0.115)
-		var end:=Vector3(cos(b)*0.155,1.125,sin(b)*0.115)
+		var start:=Vector3(cos(a)*rx,height,sin(a)*rz)
+		var end:=Vector3(cos(b)*rx,height,sin(b)*rz)
 		var tangent:=(end-start).normalized()
 		belt_segments[i].visible=equipped
 		belt_segments[i].transform=motion*Transform3D(Basis(tangent,Vector3.UP,tangent.cross(Vector3.UP)),(start+end)*0.5)
-		belt_segments[i].scale=Vector3(start.distance_to(end)+0.002,0.045,0.008)
+		belt_segments[i].scale=Vector3(start.distance_to(end)+0.002,0.022 if mechanical else 0.045,0.008)
 	for i in pocket_visuals.size():
 		var pocket:=_pocket_pose(i);pocket_visuals[i].visible=equipped;pocket_visuals[i].transform=pocket
 		# Short belt loops remain in the pouch's pelvis-local frame, not a
@@ -183,10 +190,11 @@ func _update_pockets() -> void:
 			var z:=(-0.030 if j==0 else 0.030)
 			var b:=pocket*Vector3(-0.038,-0.035,z)
 			var local_end:=motion.affine_inverse()*b
-			var belt_z:=clampf(local_end.z,-0.105,0.105)
-			var belt_x:=0.155*sqrt(maxf(0.0,1.0-pow(belt_z/0.115,2.0)))
-			var a:=motion*Vector3(belt_x,1.125,belt_z)
+			var belt_z:=clampf(local_end.z,-rz*0.91,rz*0.91)
+			var belt_x:=rx*sqrt(maxf(0.0,1.0-pow(belt_z/rz,2.0)))
+			var a:=motion*Vector3(belt_x,height,belt_z)
 			_strap_segment(attachment_straps[i*2+j],a,b)
+			if mechanical:attachment_straps[i*2+j].scale.x=0.016
 
 func finish_reload() -> void:
 	# Swap the identities of two continuously visible original mesh objects.
@@ -787,12 +795,20 @@ func _update_stow_harness(sk:Skeleton3D) -> void:
 	# Torso-bound webbing and two receiver cradles exist before docking.
 	# The rifle meets these same fixed points; no floating world-space prop.
 	var path:=[Vector3(-0.10,1.08,0.13),Vector3(0.14,1.40,0.10),Vector3(0.16,1.49,-0.02),Vector3(0.13,1.40,-0.15),Vector3(-0.12,1.10,-0.15),Vector3(-0.10,1.08,0.13)]
+	var mechanical:=_mechanical_harness()
+	if mechanical:
+		# Follow the rib casting instead of spanning empty abdominal volume.
+		# The two receiver cradles retain their exact original rifle endpoints.
+		path=[Vector3(-0.065,1.29,0.095),Vector3(0.10,1.43,0.075),Vector3(0.12,1.49,-0.02),Vector3(0.10,1.42,-0.065),Vector3(-0.065,1.29,-0.065),Vector3(-0.065,1.29,0.095)]
 	for i in stow_harness.size():stow_harness[i].visible=equipped or stowing or back_stowed
 	for i in 5:
-		_strap_segment(stow_harness[i],chest*path[i],chest*path[i+1]);stow_harness[i].scale.x=0.04
+		_strap_segment(stow_harness[i],chest*path[i],chest*path[i+1]);stow_harness[i].scale.x=0.018 if mechanical else 0.04
 	var dock:=chest*Stow.dock()
-	_strap_segment(stow_harness[5],chest*Vector3(-0.08,1.40,-0.15),dock*Vector3(0,-0.025,0.14))
-	_strap_segment(stow_harness[6],chest*Vector3(-0.12,1.12,-0.15),dock*Vector3(0,-0.025,-0.14))
+	_strap_segment(stow_harness[5],chest*(Vector3(-0.06,1.40,-0.065) if mechanical else Vector3(-0.08,1.40,-0.15)),dock*Vector3(0,-0.025,0.14))
+	_strap_segment(stow_harness[6],chest*(Vector3(-0.065,1.29,-0.065) if mechanical else Vector3(-0.12,1.12,-0.15)),dock*Vector3(0,-0.025,-0.14))
+
+	if mechanical:
+		stow_harness[5].scale.x=0.018;stow_harness[6].scale.x=0.018
 
 func _stow_bone_parts() -> Array[String]:
 	return ["upperarm_","lowerarm_","hand_","index_01_","index_02_","index_03_","middle_01_","middle_02_","middle_03_","ring_01_","ring_02_","ring_03_","pinky_01_","pinky_02_","pinky_03_","thumb_01_","thumb_02_","thumb_03_"]
