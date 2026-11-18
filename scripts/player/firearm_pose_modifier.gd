@@ -751,11 +751,14 @@ func _apply_stow(sk:Skeleton3D) -> void:
 		var upper_parent:=sk.get_bone_parent(upper_id)
 		original_global=sk.get_bone_global_pose(upper_parent)*(incoming[upper_id] as Transform3D)*(incoming[lower_id] as Transform3D)*(incoming[hand_id] as Transform3D)
 		var start_wrist:=target
-		var via:=chest*Vector3(-0.46,1.24,-0.16)
+		var via:=chest*Vector3(-0.48,0.98,-0.05)
 		var wrist:=start_wrist*(1.0-u)*(1.0-u)+via*2.0*u*(1.0-u)+original_global.origin*u*u
 		var release_basis:=hb.slerp(original_global.basis.orthonormalized(),smoothstep(0.0,0.65,u))
-		_solve_arm(sk,"r",wrist,chest*Vector3(-0.70,1.12,-0.12),release_basis,chest.basis.orthonormalized())
-		_set_basis(sk,hand_id,release_basis)
+		_solve_arm(sk,"r",wrist,chest*Vector3(-0.48,0.96,0.03),release_basis,chest.basis.orthonormalized())
+		# Once the grasp releases, keep the palm aligned with the solved
+		# forearm instead of forcing the idle world-space hand onto a bent arm.
+		var neutral_hand:=sk.get_bone_global_pose(lower_id).basis*(incoming[hand_id] as Transform3D).basis
+		_set_basis(sk,hand_id,release_basis.slerp(neutral_hand.orthonormalized(),smoothstep(0.0,0.42,u)))
 		for part in ["upperarm_","lowerarm_","hand_"]:
 			var bone:=_bone(part+"r")
 			sk.set_bone_pose(bone,sk.get_bone_pose(bone).interpolate_with(incoming[bone],smoothstep(0.72,1.0,u)))

@@ -21,4 +21,4 @@ static func sample(t:float,start:Transform3D) -> Transform3D:
 static func right_pole(t:float) -> Vector3:
  var raise:=smoothstep(0.18,0.52,t)
  var lower:=smoothstep(0.76,DOCK_TIME,t)
- return Vector3(-0.74,lerpf(lerpf(0.98,1.68,raise),1.28,lower),lerpf(0.13,-0.17,smoothstep(0.50,0.82,t)))
+ return Vector3(-0.74,lerpf(lerpf(0.98,1.28,raise),1.12,lower),lerpf(0.13,-0.17,smoothstep(0.50,0.82,t)))
