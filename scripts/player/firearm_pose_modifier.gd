@@ -117,6 +117,15 @@ func _ready() -> void:
 	var core_mat:=StandardMaterial3D.new();core_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;core_mat.albedo_color=Color(1.0,0.98,0.78)
 	core.mesh=cone;core.material_override=core_mat;core.rotation.x=PI/2;core.position.z=0.045;flash.add_child(core)
 	flash.visible=false
+	# Pickup modifies the chest after this modifier. Resolve passive equipment
+	# against the final skeleton, never the pre-pickup intermediate pose.
+	sk.skeleton_updated.connect(_sync_stowed_final_pose)
+
+func _sync_stowed_final_pose() -> void:
+	if not back_stowed or equipped or stowing or not is_instance_valid(weapon):return
+	var sk:=get_skeleton()
+	weapon.transform=_stow_chest(sk)*Stow.dock()
+	_update_stow_harness(sk)
 
 func _bone(n:String) -> int:
 	if not _bones.has(n):_bones[n]=get_skeleton().find_bone(n)
