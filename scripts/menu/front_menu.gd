@@ -103,6 +103,7 @@ func _start_path(path:String)->void:
   pending_paths[path]=true
  loading=true;start_button.disabled=true;quit_button.disabled=true
  for button in map_buttons:button.disabled=true
+ for button in character_buttons:button.disabled=true
  status_label.text="正在加载…";progress_bar.value=0;progress_bar.show();back_button.show();back_button.grab_focus()
 func cancel_loading()->void:
  if not loading:return
@@ -111,6 +112,7 @@ func cancel_loading()->void:
 func _restore_buttons()->void:
  start_button.disabled=false;quit_button.disabled=false;back_button.hide();progress_bar.hide()
  for i in map_buttons.size():map_buttons[i].disabled=not bool(entries[i].enabled)
+ for button in character_buttons:button.disabled=_appearance_override()
 func _fail(message:String)->void:
  loading=false;last_error=message;status_label.text=message;requested_path=""
  _restore_buttons();start_button.text="重试";start_button.grab_focus()
@@ -144,5 +146,10 @@ func _unhandled_key_input(event:InputEvent)->void:
 func select_character(id:String)->void:
  if loading or not Appearance.choose(id):return
  for i in character_buttons.size():
-  var active=(id==Appearance.ROBOT if i==0 else id==Appearance.HUMAN)
+  var active=(Appearance.active_id()==Appearance.ROBOT if i==0 else Appearance.active_id()==Appearance.HUMAN)
+  character_buttons[i].disabled=_appearance_override()
+  character_buttons[i].tooltip_text="调试外观覆盖已启用" if _appearance_override() else ""
   character_buttons[i].add_theme_stylebox_override("normal",UI.style(Color("30382c") if active else Color("20231f"),Color("9aa88b") if active else Color("4c5248"),1))
+
+func _appearance_override()->bool:
+ return OS.get_environment("ARC_HUMAN_APPEARANCE")=="1" or OS.get_environment("ARC_BOX_ROBOT_APPEARANCE")=="1"
