@@ -31,6 +31,8 @@ const ITEM_SPAN := Vector2i(2,4)
 var targets:Array[Dictionary]=[]
 var holstering:=false
 var holster_time:=0.0
+var pending_equipment:=""
+var pending_inventory_move:Dictionary={}
 var equipped:=false
 var ammo:=CAPACITY
 var reserve:=INITIAL_RESERVE
@@ -148,7 +150,7 @@ func equip(from_inventory:=false) -> bool:
 	melee.feedback.emit("训练步枪")
 	return true
 
-func unequip(allow_interact:=false) -> bool:
+func unequip(allow_interact:=false,allow_menu:=false) -> bool:
 	if not equipped:return true
 	if holstering:return false
 	# Preflight without changing inventory: the final transfer remains atomic.
@@ -157,14 +159,15 @@ func unequip(allow_interact:=false) -> bool:
 	melee.items=before
 	if not fits:
 		melee.feedback.emit("武器背包空间不足");return false
-	if not player.input_enabled or melee.vitals.health<=0 or mission.completed or player.state!=PlayerController.State.GROUND or not player.is_on_floor() or player.is_pushing:return false
+	if (not player.input_enabled and not allow_menu) or melee.vitals.health<=0 or mission.completed or player.state!=PlayerController.State.GROUND or not player.is_on_floor() or player.is_pushing:return false
+	if player.get_node("Model").pickup_motion.is_busy():return false
 	if not allow_interact and Input.is_action_pressed("interact"):return false
-	cancel();holstering=true;holster_time=0.0
-	pose.begin_stow()
+	holstering=true;holster_time=0.0
+	pose.begin_stow();cancel()
 	return false # callers must wait before starting another hand-owned action
 
 func _deactivate() -> void:
-	holstering=false;holster_time=0.0;pose.abort_stow()
+	holstering=false;holster_time=0.0;pending_equipment="";pending_inventory_move.clear();pose.abort_stow()
 	equipped=false;cancel();player.melee_busy=false;player.melee_speed_limit=99.0
 	pose.equipped=false;pose.weapon.visible=false
 	melee._release_latch=true;melee._update_pose()
@@ -193,16 +196,21 @@ func _physics_process(delta:float) -> void:
 		# Menus/focus loss pause the same action; no inventory mutation while paused.
 		if not player.input_enabled:return
 		if player.state!=PlayerController.State.GROUND or player.is_pushing:
-			holstering=false;pose.abort_stow();_sync_pose();return
+			holstering=false;pending_equipment="";pending_inventory_move.clear();pose.abort_stow();_sync_pose();return
 		player.melee_busy=true;player.melee_speed_limit=1.4
 		holster_time=minf(holster_time+delta,pose.Stow.DURATION)
 		pose.stow_time=holster_time
 		if holster_time>=pose.Stow.DURATION:
 			if melee._stow_record("rifle"):
+				var next_equipment:=pending_equipment
+				var next_move:=pending_inventory_move.duplicate()
 				_deactivate();pose.back_stowed=true;pose.weapon.visible=true
 				melee.feedback.emit("训练步枪已收起")
+				if not next_equipment.is_empty():melee.equip_weapon(next_equipment)
+				if not next_move.is_empty() and not melee.move_item("rifle",next_move.grid,next_move.cell):melee.feedback.emit("步枪已收起，原目标格已被占用")
 			else:
-				holstering=false;pose.abort_stow();_sync_pose()
+				holstering=false;pending_equipment="";pending_inventory_move.clear();pose.abort_stow();_sync_pose()
+				melee.feedback.emit("武器背包空间不足，未收起步枪")
 		return
 	var rig:CameraRig=player.get_node("CameraRig")
 	var look:=Vector2(rig.yaw,rig.pitch)

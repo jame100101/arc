@@ -18,12 +18,13 @@ func run():
  root.size=Vector2i(640,640)
  DirAccess.make_dir_recursive_absolute("res://.audit/stow-frames")
  var frames=[];var max_grip:=0.0;var max_reach:=0.0
- for i in 79:
-  pose.stow_time=float(i)/60.0
+ for i in 91:
+  pose.stow_time=minf(float(i)/60.0,1.30)
+  if i>=78:pose.stowing=false;pose.equipped=false;pose.back_stowed=true
   await process_frame;await process_frame
-  if i%6==0:
+  if true:
    for angle in [0,90,180,270]:
-    var a=deg_to_rad(float(angle));camera.position=Vector3(sin(a)*3.0,1.45,cos(a)*3.0);camera.look_at(Vector3(0,1.1,0));await RenderingServer.frame_post_draw
+    var a=deg_to_rad(float(angle));camera.position=Vector3(sin(a)*1.8,1.55,cos(a)*1.8);camera.look_at(Vector3(0,1.36,0));camera.make_current();await process_frame;await process_frame;await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_png('res://.audit/stow-frames/f%02d_a%03d.png'%[i,angle])
   var s=am.skeleton;var d:Dictionary=pose.stow_debug.duplicate(true)
   max_grip=maxf(max_grip,d.get('right_grip_error',0.0));max_reach=maxf(max_reach,d.get('reach_error',0.0))

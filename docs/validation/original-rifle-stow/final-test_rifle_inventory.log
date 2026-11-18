@@ -1,0 +1,34 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|unowned cannot equip or generate
+PASS|whitebox physical pickup exists
+PASS|nearest target uses rifle actual body
+PASS|partial hold cannot grant
+PASS|cancel hold preserves ground item
+PASS|hold atomically grants unique inventory item
+PASS|repeat pickup rejected
+PASS|inventory equips actual rifle
+PASS|shared main hand starts visible stow
+PASS|shared main hand stows rifle after animation
+PASS|equipment switch preserves finite ammo
+PASS|melee can be acquired with rifle owned
+PASS|queued pickup equips sword after rifle stow
+PASS|sword replaces rifle via shared inventory
+PASS|independent shield acquired alongside sword
+PASS|rifle atomically clears actual melee hands
+PASS|drag waits for visible stow
+PASS|drag applies original cell after stow
+PASS|invalid footprint denied
+PASS|Wenrexa displays owned authoritative rifle
+PASS|rifle pickup feedback names rifle, not battery
+PASS|inventory signal reaches rifle authority
+PASS|full backpack refuses stow without dropping owned rifle
+PASS|legal packed layout still fits spear but not rifle
+PASS|near-melee pickup denies missing rifle stow footprint
+PASS|failed rifle stow cannot start competing pickup pose
+PASS|failed rifle-to-sword switch rolls back full inventory
+PASS|restart resets ownership and physical pickup
+PASS|restart alone restores original ammunition
+PASS|unregistered forest placement creates no whitebox rifle
+SUMMARY|30|0

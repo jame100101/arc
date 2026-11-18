@@ -569,6 +569,11 @@ func _equipment_changed() -> void:
 
 func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 	if is_instance_valid(mission.firearm) and mission.firearm.holstering:return false
+	if id=="rifle" and _firearm_active():
+		if not can_place(id,grid,cell):return false
+		mission.firearm.unequip(false,true)
+		if mission.firearm.holstering:mission.firearm.pending_inventory_move={"grid":grid,"cell":cell}
+		return false
 	var index:=_find(id)
 	if index<0 or phase not in ["idle","block"] or not can_place(id,grid,cell):return false
 	var before:=items.duplicate(true)
@@ -587,6 +592,10 @@ func equip_weapon(kind:String) -> bool:
 	if kind=="rifle":return is_instance_valid(mission.firearm) and mission.firearm.equip(true)
 	cancel_inspection()
 	if not Catalog.DATA.has(kind) or _find(kind)<0 or phase not in ["idle","block"] or vitals.health<=0:return false
+	if _firearm_active():
+		mission.firearm.unequip(false,true)
+		if mission.firearm.holstering:mission.firearm.pending_equipment=kind
+		return false
 	if kind=="sword_off" and main_hand!="sword":
 		feedback.emit("副手剑需搭配主手剑 · 先按 1 装备主手剑");return false
 	var to_off:=kind in ["shield","sword_off"]

@@ -6,7 +6,10 @@ var stowing := false
 var stow_time := 0.0
 var back_stowed := false
 var stow_start := Transform3D.IDENTITY
+var _last_stow_chest := Transform3D.IDENTITY
+var stow_compact_ads:=0.0
 var stow_debug := {}
+var stow_harness:Array[MeshInstance3D]=[]
 
 const Visual = preload("res://scripts/game/firearm_visual.gd")
 const Anatomy = preload("res://scripts/player/melee_grip_anatomy.gd")
@@ -92,6 +95,7 @@ func _ready() -> void:
 		magazine_rest=magazine.transform
 		spare_magazine=magazine.duplicate() as Node3D;spare_magazine.name="RifleReserveMagazine";sk.add_child(spare_magazine)
 	_build_pockets(sk)
+	_build_stow_harness(sk)
 	_cache_torso_skin(sk)
 	_cache_stock_points()
 	flash=Node3D.new();flash.name="MuzzleFlash";weapon.get_node("Muzzle").add_child(flash)
@@ -202,9 +206,11 @@ func marker(n:String) -> Vector3:
 func _process_modification() -> void:
 	if not is_instance_valid(weapon):return
 	var sk:=get_skeleton();var dt:=minf(get_process_delta_time(),0.05)
+	_last_stow_chest=_stow_chest(sk)
 	flash_time=maxf(0.0,flash_time-dt)
 	weapon.visible=equipped or stowing or back_stowed
 	_update_pockets()
+	_update_stow_harness(sk)
 	if is_instance_valid(spare_magazine):spare_magazine.visible=equipped
 	flash.visible=equipped and usable and flash_time>0.0
 	pose_ready=false
@@ -705,7 +711,8 @@ func _stow_chest(sk:Skeleton3D) -> Transform3D:
 	return sk.get_bone_global_pose(b)*sk.get_bone_global_rest(b).affine_inverse()
 
 func begin_stow() -> void:
-	stow_start=_stow_chest(get_skeleton()).affine_inverse()*weapon.transform
+	stow_start=_last_stow_chest.affine_inverse()*weapon.transform
+	stow_compact_ads=smoothstep(0.0,1.0,aim_blend)*smoothstep(0.0,1.0,ads_alignment_weight)
 	stowing=true;stow_time=0.0;back_stowed=false
 	clear_transients()
 
@@ -716,7 +723,7 @@ func _apply_stow(sk:Skeleton3D) -> void:
 	var chest:=_stow_chest(sk)
 	var incoming:Dictionary={}
 	for side in ["r","l"]:
-		for part in ["upperarm_","lowerarm_","hand_"]:
+		for part in _stow_bone_parts():
 			var b:=_bone(part+side);incoming[b]=sk.get_bone_pose(b)
 	weapon.transform=chest*Stow.sample(stow_time,stow_start)
 	reach_error=0.0
@@ -731,12 +738,58 @@ func _apply_stow(sk:Skeleton3D) -> void:
 	# Any unreachable target is reported rather than hidden by bone stretching.
 	var dominant_reach:=reach_error
 	var right_weight:=1.0-smoothstep(Stow.DOCK_TIME,Stow.DURATION,stow_time)
-	for part in ["upperarm_","lowerarm_","hand_"]:
+	if stow_time>Stow.DOCK_TIME:
+		# Release by a bent-arm wrist path outside the ribs. Blending the whole
+		# arm directly to idle previously straightened the elbow and flipped wrist.
+		var u:=smoothstep(Stow.DOCK_TIME,Stow.DURATION,stow_time)
+		var hand_id:=_bone("hand_r")
+		var parent_id:=sk.get_bone_parent(hand_id)
+		var original_global:=sk.get_bone_global_pose(parent_id)*(incoming[hand_id] as Transform3D)
+		# Reconstruct the animation's wrist from the saved local chain, not the
+		# just-solved arm. This remains valid while the underlying idle advances.
+		var upper_id:=_bone("upperarm_r");var lower_id:=_bone("lowerarm_r")
+		var upper_parent:=sk.get_bone_parent(upper_id)
+		original_global=sk.get_bone_global_pose(upper_parent)*(incoming[upper_id] as Transform3D)*(incoming[lower_id] as Transform3D)*(incoming[hand_id] as Transform3D)
+		var start_wrist:=target
+		var via:=chest*Vector3(-0.46,1.24,-0.16)
+		var wrist:=start_wrist*(1.0-u)*(1.0-u)+via*2.0*u*(1.0-u)+original_global.origin*u*u
+		var release_basis:=hb.slerp(original_global.basis.orthonormalized(),smoothstep(0.0,0.65,u))
+		_solve_arm(sk,"r",wrist,chest*Vector3(-0.70,1.12,-0.12),release_basis,chest.basis.orthonormalized())
+		_set_basis(sk,hand_id,release_basis)
+		for part in ["upperarm_","lowerarm_","hand_"]:
+			var bone:=_bone(part+"r")
+			sk.set_bone_pose(bone,sk.get_bone_pose(bone).interpolate_with(incoming[bone],smoothstep(0.72,1.0,u)))
+	for part in _stow_bone_parts():
+		if part in ["upperarm_","lowerarm_","hand_"]:continue
 		var b:=_bone(part+"r");sk.set_bone_pose(b,(incoming[b] as Transform3D).interpolate_with(sk.get_bone_pose(b),right_weight))
 	# Support hand releases before the dominant hand moves beyond shoulder width.
 	var left_weight:=1.0-smoothstep(0.0,0.12,stow_time)
 	if left_weight>0.0:
 		_grip(sk,"l",chest*stow_start*marker("LeftGrip"),_hand_basis(sk,"l",(chest*stow_start).basis,false),chest)
-		for part in ["upperarm_","lowerarm_","hand_"]:
+		for part in _stow_bone_parts():
 			var b:=_bone(part+"l");sk.set_bone_pose(b,(incoming[b] as Transform3D).interpolate_with(sk.get_bone_pose(b),left_weight))
 	stow_debug={"time":stow_time,"docked":stow_time>=Stow.DOCK_TIME,"right_grip_error":right_error,"reach_error":dominant_reach,"right_weight":right_weight,"left_weight":left_weight}
+
+func _build_stow_harness(sk:Skeleton3D) -> void:
+	var material:=StandardMaterial3D.new()
+	material.albedo_color=Color("343c34");material.roughness=0.9
+	for i in 7:
+		var node:=MeshInstance3D.new();node.name="RifleBackHarness%d"%i
+		var mesh:=BoxMesh.new();mesh.size=Vector3.ONE
+		node.mesh=mesh;node.material_override=material;sk.add_child(node)
+		stow_harness.append(node)
+
+func _update_stow_harness(sk:Skeleton3D) -> void:
+	var chest:=_stow_chest(sk)
+	# Torso-bound webbing and two receiver cradles exist before docking.
+	# The rifle meets these same fixed points; no floating world-space prop.
+	var path:=[Vector3(-0.10,1.08,0.13),Vector3(0.14,1.40,0.10),Vector3(0.16,1.49,-0.02),Vector3(0.13,1.40,-0.15),Vector3(-0.12,1.10,-0.15),Vector3(-0.10,1.08,0.13)]
+	for i in stow_harness.size():stow_harness[i].visible=equipped or stowing or back_stowed
+	for i in 5:
+		_strap_segment(stow_harness[i],chest*path[i],chest*path[i+1]);stow_harness[i].scale.x=0.04
+	var dock:=chest*Stow.dock()
+	_strap_segment(stow_harness[5],chest*Vector3(-0.08,1.40,-0.15),dock*Vector3(0,-0.025,0.14))
+	_strap_segment(stow_harness[6],chest*Vector3(-0.12,1.12,-0.15),dock*Vector3(0,-0.025,-0.14))
+
+func _stow_bone_parts() -> Array[String]:
+	return ["upperarm_","lowerarm_","hand_","index_01_","index_02_","index_03_","middle_01_","middle_02_","middle_03_","ring_01_","ring_02_","ring_03_","pinky_01_","pinky_02_","pinky_03_","thumb_01_","thumb_02_","thumb_03_"]

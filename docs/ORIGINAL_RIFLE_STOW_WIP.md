@@ -1,18 +1,7 @@
-# Original rifle stow checkpoint — NOT acceptance complete
+# Original rifle stow checkpoint history
 
-2026-11-18. Based on abdaa27caf04b39a4b60be89765a887eb4d34749.
-Original authored 1.30-second motion, no newly acquired third-party animation.
-
-Implemented draft: support-hand release, dominant-hand raised shoulder route,
-back dock, return to locomotion; two-bone arm IK without bone stretching;
-inventory preflight and final transfer, firing and repeated stow lockout.
-
-Evidence so far: Godot 4.6.3 headless 79 time samples with right grip maximum
-error below 0.000001 m and no dominant-arm reach clamp. Real Compatibility
-renderer / Mesa llvmpipe generated 56 images across four views. This is software
-rendering, not physical input or hardware performance acceptance.
-
-OPEN: close-range wrist/shoulder and body/rifle collision review; visible back
-attachment (avoid floating rifle); finger release refinement; complete inventory,
-menu, pickup, interrupted motion, re-equip and traversal regression; final real
-frame-by-frame review. Do not merge as a finished gameplay feature yet.
+The first preservation checkpoint was 0f1d75b709a634658dc6626a31d8e00b30219939,
+explicitly not acceptance complete. Follow-up iterations corrected wrist release,
+back spacing/magazine direction, visible mounting, body fade and asynchronous
+inventory operations. See `validation/original-rifle-stow/README.md` for the
+current validation scope and remaining user/device acceptance boundaries.
