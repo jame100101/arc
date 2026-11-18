@@ -5,6 +5,8 @@ const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
 var canvas: Control
 var map_buttons: Array[Button] = []
+const Appearance=preload("res://scripts/player/appearance_catalog.gd")
+var character_buttons:Array[Button]=[]
 var start_button: Button
 var back_button: Button
 var quit_button: Button
@@ -30,6 +32,9 @@ func _ready() -> void:
  add_child(bg)
  canvas = Control.new();canvas.name="MenuCanvas";canvas.size=DESIGN
  add_child(canvas)
+ _text("角色",Rect2(740,84,500,36),22,Color("b4b5af"))
+ character_buttons.append(_button("机械骨骼",Rect2(740,140,270,60),func():select_character(Appearance.ROBOT)))
+ character_buttons.append(_button("人类 · 贴身裤",Rect2(1040,140,300,60),func():select_character(Appearance.HUMAN)))
  _text("ARC",Rect2(96,72,500,96),76,Color("f2f0e8"))
  _text("选择地图",Rect2(99,237,480,44),22,Color("b4b5af"))
  for i in entries.size():
@@ -56,7 +61,7 @@ func _ready() -> void:
  back_button=_button("取消",Rect2(380,742,200,60),cancel_loading);back_button.name="Cancel";back_button.hide()
  quit_button=_button("退出",Rect2(1144,742,200,60),func():get_tree().quit());quit_button.name="Quit"
  get_viewport().size_changed.connect(_resize)
- _resize();select_map(0);start_button.grab_focus()
+ _resize();select_map(0);select_character(Appearance.selected_id);start_button.grab_focus()
 func _text(text:String,rect:Rect2,font_size:int,color:Color)->Label:
  var label:=Label.new();label.text=text;label.position=rect.position;label.size=rect.size
  var font:Font=UI.FONT.duplicate();font.fallbacks=[load("res://assets/ui/NotoSansSC.otf")]
@@ -135,3 +140,9 @@ func _process(_delta:float)->void:
 func _unhandled_key_input(event:InputEvent)->void:
  if event.is_action_pressed("ui_cancel") and not event.is_echo() and loading:
   cancel_loading();get_viewport().set_input_as_handled()
+
+func select_character(id:String)->void:
+ if loading or not Appearance.choose(id):return
+ for i in character_buttons.size():
+  var active=(id==Appearance.ROBOT if i==0 else id==Appearance.HUMAN)
+  character_buttons[i].add_theme_stylebox_override("normal",UI.style(Color("30382c") if active else Color("20231f"),Color("9aa88b") if active else Color("4c5248"),1))

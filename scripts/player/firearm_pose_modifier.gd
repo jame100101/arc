@@ -175,7 +175,7 @@ func _strap_segment(node:MeshInstance3D,a:Vector3,b:Vector3) -> void:
 	node.scale=Vector3(0.028,a.distance_to(b),0.004)
 
 func _mechanical_harness() -> bool:
-	return OS.get_environment("ARC_HUMAN_APPEARANCE")!="1" and OS.get_environment("ARC_BOX_ROBOT_APPEARANCE")!="1"
+	return preload("res://scripts/player/appearance_catalog.gd").mechanical()
 
 func _update_pockets() -> void:
 	var sk:=get_skeleton();var pelvis_bone:=_bone("pelvis")

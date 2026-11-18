@@ -352,11 +352,13 @@ func _ready() -> void:
 		rotation.y = _yaw
 	anim_tree.advance(0.0)
 	# Reversible appearance only; animation, skeleton and collision are unchanged.
-	if OS.get_environment("ARC_HUMAN_APPEARANCE") != "1":
-		var robot = (preload("res://scripts/player/robot_shell.gd").new() if OS.get_environment("ARC_BOX_ROBOT_APPEARANCE") == "1" else preload("res://scripts/player/endoskeleton_shell.gd").new())
+	if preload("res://scripts/player/appearance_catalog.gd").active_id() != "human":
+		var robot = (preload("res://scripts/player/robot_shell.gd").new() if preload("res://scripts/player/appearance_catalog.gd").active_id() == "box_robot" else preload("res://scripts/player/endoskeleton_shell.gd").new())
 		robot.name = "RobotShell"
 		skeleton.add_child(robot)
 		robot.setup(skeleton)
+	else:
+		preload("res://scripts/player/human_outfit.gd").setup(skeleton)
 
 
 var _final_pose: Array[Transform3D] = []
