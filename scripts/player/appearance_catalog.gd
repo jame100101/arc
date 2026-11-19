@@ -2,7 +2,7 @@ extends RefCounted
 ## Session-level selection. Future outfits register by id; no inventory authority here.
 const ROBOT='endoskeleton'
 const HUMAN='human'
-static var selected_id:String=ROBOT
+static var selected_id:String=HUMAN
 static func choose(id:String)->bool:
  if id not in [ROBOT,HUMAN]:return false
  selected_id=id;return true
