@@ -150,8 +150,11 @@ func _process(_delta:float)->void:
   if error!=OK:_fail("地图无法打开，请重试。")
  elif state in [ResourceLoader.THREAD_LOAD_FAILED,ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
   _fail("加载失败，请重试。")
-func _unhandled_key_input(event:InputEvent)->void:
- if event.is_action_pressed("ui_cancel") and not event.is_echo() and loading:
+func _unhandled_input(event:InputEvent)->void:
+ # Loading-only local pad fallback. Do not mutate the shared InputMap or gameplay bindings.
+ if not loading or event.is_echo():return
+ var pad_cancel=event is InputEventJoypadButton and event.button_index==JOY_BUTTON_B and event.pressed
+ if event.is_action_pressed("ui_cancel") or pad_cancel:
   cancel_loading();get_viewport().set_input_as_handled()
 
 func select_character(id:String)->void:

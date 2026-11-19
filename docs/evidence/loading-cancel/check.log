@@ -1,0 +1,4 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+LOADING_CANCEL_CHECK {"boundary":"cloud headless, synthetic keyboard/pad events; not physical controller","failures":[],"menu_input_map_unchanged":true,"results":[{"cancel_hidden":true,"cancelled":true,"focus_start":true,"mode":"escape","progress_hidden":true,"relaunch_entered":true,"selection_restored":true,"start_enabled":true,"summary_restored":true},{"cancel_hidden":true,"cancelled":true,"focus_start":true,"mode":"controller_b","progress_hidden":true,"relaunch_entered":true,"selection_restored":true,"start_enabled":true,"summary_restored":true},{"cancel_hidden":true,"cancelled":true,"focus_start":true,"mode":"focused_cancel","progress_hidden":true,"relaunch_entered":true,"selection_restored":true,"start_enabled":true,"summary_restored":true}]}
