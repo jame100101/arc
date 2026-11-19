@@ -163,6 +163,11 @@ func _ready() -> void:
 		elif _armor_details_visible: _show_armor_details()
 		elif _weapon_details_visible: _show_weapon_details())
 
+func focus_for_controller() -> void:
+	# Re-enter at the selected armor slot without changing the selected slot.
+	var target: Button = armor_slots.get(selected_armor_slot, close_button)
+	if is_instance_valid(target) and target.is_visible_in_tree(): target.grab_focus()
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey or not event.pressed or event.echo: return
 	var choices := {KEY_5:"rifle",KEY_1:"sword",KEY_2:"axe",KEY_3:"spear",KEY_4:"shield"}

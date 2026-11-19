@@ -194,7 +194,7 @@ func get_ui_state() -> Dictionary:
 	if target.get("kind","") == "weapon":
 		if not melee.can_pickup(target): label = "已持有该武器或背包空间不足"
 		elif not melee.can_reach_pickup(target): label = "靠近并面向武器，站稳后按住 E 拾取"
-	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久更好 · G 卸下"
+	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久不低于此件 · 在背包中选择部位卸下"
 	if not target.is_empty() and target["kind"] == "console" and not _can_use(target):
 		label = "Requires 2 supplies + power cell"
 	return {"objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 2, "supplies": cargo, "battery": battery,

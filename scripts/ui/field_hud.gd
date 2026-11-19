@@ -249,6 +249,7 @@ func _rebuild_buttons() -> void:
 	_inventory.visible = _menu == "inventory"
 	if _menu == "inventory":
 		_inventory.set_field_state(_state)
+		if _using_pad: _inventory.focus_for_controller()
 		return
 	if _menu.is_empty():
 		return
@@ -497,7 +498,7 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		var detail := "松开后重新按住" if requires_release else "松开取消" if progress>0 else "按住交互"
 		if blocked:
 			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
-			detail = str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else "当前部位耐久更好 · G 卸下" if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell]
+			detail = str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else _blocked_armor_detail() if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell]
 		var holding := progress>0 and not blocked and not requires_release
 		var extent := _active_prompt_size(title,detail,holding)
 		p.x = clampf(p.x,40,1280-extent.x-30)
@@ -516,6 +517,10 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 	else:
 		_scene_text(p+Vector2(10,4),"%s · %.0f m" % [caption,distance],11,FIELD_MUTED)
 
+
+func _blocked_armor_detail() -> String:
+	# G drops the inventory-selected slot, not necessarily this world target.
+	return "现有耐久不低于此件 · %s 背包" % ("Back" if _using_pad else "Tab")
 
 func _active_prompt_size(title:String,detail:String,holding:bool)->Vector2:
 	var text_width := maxf(_field_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x,_field_font.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x)
