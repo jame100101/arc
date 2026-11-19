@@ -492,32 +492,43 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 	_surface.draw_circle(p,3.4,Color(0.06,0.07,0.07,0.45))
 	_surface.draw_circle(p,1.8,FIELD_WHITE)
 	if ready or blocked:
-		var anchor := p+Vector2(14,-14)
-		_field_key(anchor,"X" if _using_pad else "E",false,not blocked)
-		var text_pos := anchor+Vector2(27,14)
 		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else ("拾取 · "+caption) if _state.get("interaction_kind", "") == "rifle" else caption if _state.get("interaction_kind", "") == "weapon" else "拾取动力电池"
-		_scene_text(text_pos,caption if blocked else action,13)
+		var title := caption if blocked else action
+		var detail := "松开后重新按住" if requires_release else "松开取消" if progress>0 else "按住交互"
 		if blocked:
 			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
-			_scene_text(text_pos+Vector2(0,16),str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else "当前部位耐久更好 · G 卸下" if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell],10,Color("e8d6b9"))
-		elif requires_release:
-			_scene_text(text_pos+Vector2(0,16),"松开后重新按住",10,FIELD_MUTED)
-		else:
-			_scene_text(text_pos+Vector2(0,16),"松开取消" if progress>0 else "按住交互",10,FIELD_MUTED)
-			if progress>0:
-				_field_progress(progress,628)
+			detail = str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else "当前部位耐久更好 · G 卸下" if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell]
+		var holding := progress>0 and not blocked and not requires_release
+		var extent := _active_prompt_size(title,detail,holding)
+		p.x = clampf(p.x,40,1280-extent.x-30)
+		p = _safe_prompt_position(p,extent,Vector2(8,-20))
+		var anchor := p+Vector2(14,-14)
+		_surface.draw_rect(Rect2(anchor-Vector2(6,6),extent),Color(0.025,0.035,0.035,0.78))
+		_field_key(anchor,"X" if _using_pad else "E",false,not blocked)
+		var text_pos := anchor+Vector2(27,14)
+		_scene_text(text_pos,title,13)
+		_scene_text(text_pos+Vector2(0,16),detail,10,Color("e8d6b9") if blocked else FIELD_MUTED)
+		if holding:
+			var bar := Rect2(anchor+Vector2(0,38),Vector2(extent.x-12,3))
+			_surface.draw_rect(bar,Color(1,1,1,0.24))
+			_surface.draw_rect(Rect2(bar.position,Vector2(bar.size.x*progress,bar.size.y)),FIELD_WHITE)
+
 	else:
 		_scene_text(p+Vector2(10,4),"%s · %.0f m" % [caption,distance],11,FIELD_MUTED)
 
 
-func _safe_prompt_position(candidate: Vector2) -> Vector2:
+func _active_prompt_size(title:String,detail:String,holding:bool)->Vector2:
+	var text_width := maxf(_field_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x,_field_font.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x)
+	return Vector2(ceilf(text_width)+39,53 if holding else 44)
+
+func _safe_prompt_position(candidate: Vector2,extent:Vector2=FIELD_PROMPT_SIZE,inset:Vector2=Vector2(14,-14)) -> Vector2:
 	var pos := candidate
-	var prompt := Rect2(pos+Vector2(14,-14),FIELD_PROMPT_SIZE)
+	var prompt := Rect2(pos+inset,extent)
 	if _minimap_visible and prompt.intersects(_instruments.MAP_PANEL.grow(6)):
-		pos.x = _instruments.MAP_PANEL.position.x-FIELD_PROMPT_SIZE.x-26
-	prompt = Rect2(pos+Vector2(14,-14),FIELD_PROMPT_SIZE)
+		pos.x = _instruments.MAP_PANEL.position.x-extent.x-26
+	prompt = Rect2(pos+inset,extent)
 	if _status_visible and prompt.intersects(_instruments.STATUS_PANEL.grow(6)):
-		pos.x = _instruments.STATUS_PANEL.position.x-FIELD_PROMPT_SIZE.x-26
+		pos.x = _instruments.STATUS_PANEL.position.x-extent.x-26
 	return pos
 
 func _draw_toast() -> void:

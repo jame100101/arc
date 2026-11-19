@@ -1,0 +1,38 @@
+{
+  "02_after_matched.png": {
+    "bytes": 2060502,
+    "sha256": "35b600d614fe8a3dab2ee419e26d8a2b8b9e37e96dc7518507c69b9436419732"
+  },
+  "02_before_matched.png": {
+    "bytes": 2059026,
+    "sha256": "76a0f99a8a457d293f6b286df720d612964381fc4948e42b4f368eb976ebfba7"
+  },
+  "04_recovery.png": {
+    "bytes": 1992692,
+    "sha256": "a6208ac57be6a7c33f1c0a227c83c57359c72f4047b53f32cf0f5ad7c4d979d2"
+  },
+  "03_pickup.png": {
+    "bytes": 2055392,
+    "sha256": "7d6c63e4c26e26b4ce0d87e153363cc827a3e1c6a47c0d81882888749d53efdf"
+  },
+  "02_cancel.png": {
+    "bytes": 2060325,
+    "sha256": "2611fb78d357aa89f32abde135c45869058f74e3866fb4bb6a2d407358647f97"
+  },
+  "02_narrow.png": {
+    "bytes": 704509,
+    "sha256": "3495122fabc2be397d9d2101e12021f440559309504d1b037afe4f6c1b3bac51"
+  },
+  "02_hold.png": {
+    "bytes": 2060502,
+    "sha256": "35b600d614fe8a3dab2ee419e26d8a2b8b9e37e96dc7518507c69b9436419732"
+  },
+  "01_approach.png": {
+    "bytes": 2129319,
+    "sha256": "4ebd3cd312e923d8ac29b4beffe1cfb51aae8c3cb31ac2b386b4b38d04a60104"
+  },
+  "00_spawn.png": {
+    "bytes": 2235202,
+    "sha256": "004e2d9ef66ab605d77fe41511e3c3f3ac0a308f00fc722cfbc46003307be600"
+  }
+}
