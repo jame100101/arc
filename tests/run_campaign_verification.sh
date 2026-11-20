@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+project="$(realpath "${1:?project path required}")"
+out="$(realpath -m "${2:?evidence directory required}")"
+godot="${GODOT_BIN:-godot}"
+mkdir -p "$out"
+export UAL_EXTRAS=0
+for suite in profile input; do
+  dir="$out/$suite"
+  export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+  mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+  if [[ "$suite" == profile ]]; then
+    for mode in write read recover; do
+      timeout 40 "$godot" --headless --path "$project" --script res://tests/test_sortie_service.gd -- "$mode" 2>&1 | tee "$dir/$mode.log"
+      ! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$dir/$mode.log"
+      grep -Eq 'ARC_CAMPAIGN_SUMMARY [1-9][0-9]* PASS 0 FAIL' "$dir/$mode.log"
+    done
+  else
+    for mode in success verify verify_replay verify_failure; do
+      timeout 110 "$godot" --headless --path "$project" --fixed-fps 60 --script res://tests/test_normal_sortie.gd -- "--mode=$mode" "--evidence=$dir/$mode.json" 2>&1 | tee "$dir/$mode.log"
+      ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/$mode.log"
+      test -s "$dir/$mode.json"
+    done
+  fi
+done

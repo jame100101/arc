@@ -94,6 +94,7 @@ func _ready() -> void:
 		var melee := _melee_system()
 		if melee != null: melee.move_item(id,grid,cell); _refresh_inventory_state())
 	_instruments = preload("res://scripts/ui/field_instruments.gd").new(self)
+	ArcCampaign.settlement_changed.connect(_on_campaign_settlement)
 	call_deferred("_bind")
 
 func _armor_system() -> Node:
@@ -152,7 +153,18 @@ func _on_menu_changed(open: bool) -> void:
 		_menu = ""
 	_rebuild_buttons()
 
+func _on_campaign_settlement() -> void:
+	if not ArcCampaign.has_outcome(_mission):
+		return
+	_open_menu("settlement")
+
 func _input(event: InputEvent) -> void:
+	# The settlement buttons retain focus and receive keyboard/controller input,
+	# while the original pause/inventory toggles cannot resume a finished sortie.
+	if _menu == "settlement":
+		if event.is_action_pressed("field_inventory") or event.is_action_pressed("field_menu"):
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.25):
 		_using_pad = true
 	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 1.0):
@@ -223,6 +235,11 @@ func _restart() -> void:
 		get_tree().reload_current_scene()
 
 func _return_to_front_menu(path: String = "res://scenes/front_menu.tscn") -> void:
+	if ArcCampaign.owns(_mission):
+		var save_error: Error = ArcCampaign.leave(_mission)
+		if save_error != OK:
+			_open_menu("settlement")
+			return
 	_open_menu("")
 	var error := get_tree().change_scene_to_file(path)
 	if error != OK:
@@ -239,19 +256,29 @@ func _return_to_front_menu(path: String = "res://scenes/front_menu.tscn") -> voi
 
 func _rebuild_buttons() -> void:
 	for button in _buttons:
+		_surface.remove_child(button)
 		button.queue_free()
 	_buttons.clear()
 	for control in _settings_controls:
 		control.queue_free()
 	_settings_controls.clear()
 	_surface.mouse_filter = Control.MOUSE_FILTER_STOP if not _menu.is_empty() else Control.MOUSE_FILTER_IGNORE
-	_pause_backdrop.visible = _menu == "pause"
+	_pause_backdrop.visible = _menu == "pause" or _menu == "settlement"
 	_inventory.visible = _menu == "inventory"
 	if _menu == "inventory":
 		_inventory.set_field_state(_state)
 		if _using_pad: _inventory.focus_for_controller()
 		return
 	if _menu.is_empty():
+		return
+	if _menu == "settlement":
+		if ArcCampaign.last_error != OK:
+			_button("重试保存", Vector2(92, 412), func(): ArcCampaign.retry_settlement())
+			_buttons[-1].name = "CampaignRetrySave"
+		else:
+			_button("返回主菜单", Vector2(92, 412), _return_to_front_menu)
+			_buttons[-1].name = "CampaignReturn"
+		_buttons[-1].grab_focus()
 		return
 	_button("返回行动   /   RESUME", Vector2(92, 412), func(): _open_menu(""))
 	if _menu == "pause":
@@ -578,6 +605,9 @@ func _draw_completed() -> void:
 	_scene_text(Vector2(539,205),"Start 菜单 → 重新部署" if _using_pad else "物资已回收 · Enter 重新部署",11,FIELD_MUTED)
 
 func _draw_menu(cargo: int, battery: bool) -> void:
+	if _menu == "settlement":
+		_draw_campaign_settlement()
+		return
 	# One uniform scene dimmer, never framed backplates or top-edge trim.
 	_text(Vector2(92,173),"PAUSED / 已暂停",30,PAPER,true)
 	_text(Vector2(94,247),"当前目标",13,MUTED)
@@ -592,3 +622,20 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 	_text(Vector2(152,648),"返回行动",13,MUTED)
 	_key(Vector2(280,628),"VIEW" if _using_pad else "TAB")
 	_text(Vector2(340,648),"背包",13,MUTED)
+
+func _draw_campaign_settlement() -> void:
+	_text(Vector2(92, 173), "行动结算", 30)
+	if ArcCampaign.last_error != OK:
+		_text(Vector2(94, 247), "结算尚未保存，重试前不会发放物资。", 17, MUTED)
+		return
+	var result: Dictionary = ArcCampaign.receipt
+	var outcome := str(result.get("outcome", ""))
+	var titles := {"extracted": "成功撤离", "abandoned": "主动放弃", "failed": "行动失败"}
+	_text(Vector2(94, 247), str(titles.get(outcome, "结算已保存")), 22)
+	var rewards: Dictionary = result.get("rewards", {})
+	var recovered := int(rewards.get("pine_recovery_token", 0))
+	var detail := "未获得本次行动收益。"
+	if outcome == "extracted":
+		detail = "已存入仓库：回收物资 ×%d" % recovered if recovered > 0 else "本次撤离已记录，无额外首通奖励。"
+	_text(Vector2(94, 295), detail, 17, MUTED)
+	_text(Vector2(94, 332), "进度已保存，可以返回菜单重新出击。", 15, MUTED)

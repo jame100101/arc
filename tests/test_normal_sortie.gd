@@ -1,0 +1,253 @@
+extends SceneTree
+## Actual menu buttons, physical keyboard InputEventKey and unchanged mission scenes.
+## No teleport, direct objective method, emit_signal, save writes, or campaign mutator.
+const MENU := "res://scenes/front_menu.tscn"
+const FOREST := "res://scenes/maps/pine_forest.tscn"
+const MOVE := [KEY_A, KEY_D, KEY_W, KEY_S]
+var mode := "success"
+var output := ""
+var failures: Array[String] = []
+var evidence: Array[Dictionary] = []
+var campaign: Node
+var mission: Node3D
+var player: CharacterBody3D
+var keys := {}
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mode="): mode = a.trim_prefix("--mode=")
+		if a.begins_with("--evidence="): output = a.trim_prefix("--evidence=")
+	run.call_deferred()
+
+func check(condition: bool, description: String, detail: Dictionary = {}) -> bool:
+	print("SORTIE|%s|%s|%s" % ["PASS" if condition else "FAIL", description, JSON.stringify(detail)])
+	evidence.append({"pass": condition, "step": description, "detail": detail})
+	if not condition: failures.append(description)
+	return condition
+
+func frames(n: int = 1) -> void:
+	for i in n: await process_frame
+
+func ticks(n: int = 1) -> void:
+	for i in n:
+		await physics_frame
+		await process_frame
+
+func push_key(code: Key, down: bool) -> void:
+	if bool(keys.get(code, false)) == down: return
+	keys[code] = down
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+
+func tap_key(code: Key) -> void:
+	push_key(code, true)
+	await frames(3)
+	push_key(code, false)
+	await frames(4)
+
+func click(control: Control) -> bool:
+	if not is_instance_valid(control) or not control.is_visible_in_tree(): return false
+	var p := control.get_global_transform_with_canvas() * (control.size * 0.5)
+	var motion := InputEventMouseMotion.new()
+	motion.position = p
+	motion.global_position = p
+	Input.parse_input_event(motion)
+	await frames(2)
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = p
+		event.global_position = p
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		Input.parse_input_event(event)
+		await frames(2)
+	return true
+
+func wait_scene(path: String) -> bool:
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 40000:
+		if is_instance_valid(current_scene) and current_scene.scene_file_path == path:
+			if path != FOREST or bool(current_scene.get("ready_for_play")):
+				await frames(5)
+				return true
+		await frames()
+		if DisplayServer.get_name() == "headless": OS.delay_msec(5)
+	return false
+
+func select_forest() -> bool:
+	var menu := current_scene
+	if not check(await click(menu.find_child("Map_pine_forest", true, false)), "Forest button was visible for mouse input"): return false
+	if not check(menu.selected == 1, "actual Forest menu button selected"): return false
+	return check(await click(menu.start_button), "Start button was visible for mouse input")
+
+func deploy() -> bool:
+	if not await select_forest(): return false
+	if not check(await wait_scene(FOREST), "actual async menu entry reached ready forest"): return false
+	mission = current_scene
+	player = mission.get_node("Player")
+	await ticks(12)
+	return check(player.input_enabled and not paused, "new sortie accepts player input", {"spawn": str(player.global_position)})
+
+func move_to(goal: Vector3, label: String, radius: float = 0.45) -> bool:
+	for i in 520:
+		var delta := goal - player.global_position
+		delta.y = 0.0
+		if delta.length() < radius: break
+		var v: Vector3 = delta.rotated(Vector3.UP, -player.get_camera_yaw())
+		push_key(KEY_A, v.x < -0.14)
+		push_key(KEY_D, v.x > 0.14)
+		push_key(KEY_W, v.z < -0.14)
+		push_key(KEY_S, v.z > 0.14)
+		await ticks()
+	for k: Key in MOVE: push_key(k, false)
+	await ticks(5)
+	var got := Vector2(player.global_position.x, player.global_position.z)
+	var want := Vector2(goal.x, goal.z)
+	return check(got.distance_to(want) < radius + 0.25, "WASD reached " + label, {"point": str(player.global_position), "error": got.distance_to(want)})
+
+func interact(id: String, hold: int = 2) -> bool:
+	var before: Dictionary = mission.get_ui_state()
+	if not check(before.get("interaction_id") == id and before.get("interaction_ready"), "actual prompt ready: " + id, {"prompt": before.get("interaction_id")}):
+		return false
+	push_key(KEY_E, true)
+	await ticks(hold)
+	push_key(KEY_E, false)
+	await ticks(4)
+	var after: Dictionary = mission.get_ui_state()
+	return check((id.begins_with("supply") and mission.cargo == (1 if id == "supply_a" else 2))
+		or (id == "battery" and mission.battery) or (id == "console" and mission.powered),
+		"physical E committed " + id, {"cargo": mission.cargo, "battery": mission.battery, "powered": mission.powered, "status": after.get("status")})
+
+func live_route() -> bool:
+	for step: Array in [[Vector3(17.7,0,34), "supply_a"], [Vector3(17.2,0,31), "battery"],
+		[Vector3(17.8,0,27.7), "supply_b"], [Vector3(21.4,0,19.5), "console", 88]]:
+		if not await move_to(step[0],step[1]) or not await interact(step[1], int(step[2]) if step.size() == 3 else 2):
+			return false
+	if not await move_to(mission.EXIT_CENTER, "extraction", 0.65): return false
+	await ticks(260)
+	return check(mission.completed and mission.extraction >= 1.0, "physical presence completed extraction without forced state",
+		{"cargo": mission.cargo, "powered": mission.powered, "countdown": mission.extraction, "status": mission.get_ui_state().get("status")})
+
+func get_button_named(n: String) -> Button:
+	for node in current_scene.find_children(n, "Button", true, false):
+		if node.is_visible_in_tree(): return node
+	return null
+
+func find_settlement_return() -> Button:
+	var named := get_button_named("CampaignReturn")
+	if named != null: return named
+	var hud := current_scene.get_node_or_null("HUD")
+	if hud == null or hud.get("_menu") != "settlement": return null
+	for node in hud.find_children("*", "Button", true, false):
+		if node.text == "返回主菜单" and node.is_visible_in_tree() and not node.is_queued_for_deletion(): return node
+	return null
+
+func return_after_settlement() -> bool:
+	var button: Button
+	for i in 15:
+		button = find_settlement_return()
+		if button != null: break
+		await frames()
+	var diagnostic := {"hud_menu": str(current_scene.get_node("HUD").get("_menu")), "paused": paused, "name": str(button.name) if button else ""}
+	if not check(button != null and button.name == "CampaignReturn", "stable unique settlement Return control", diagnostic): return false
+	if not check(await click(button), "actual visible settlement Return button", diagnostic): return false
+	return check(await wait_scene(MENU) and not paused, "settlement returns to unlocked main menu")
+
+func abandon() -> bool:
+	await tap_key(KEY_ESCAPE)
+	if not check(paused, "Escape opened actual pause menu"): return false
+	var button: Button
+	for node in current_scene.find_children("*", "Button", true, false):
+		if node.is_visible_in_tree() and node.text.contains("返回主菜单"):
+			button = node
+			break
+	if not check(await click(button), "actual pause Return button clicked"): return false
+	# New UI may show a real settlement panel here; accept it only by actual button.
+	for i in 12:
+		var back := get_button_named("CampaignReturn")
+		if back != null and current_scene.scene_file_path != MENU:
+			if not check(await click(back), "actual abandon settlement Return clicked"): return false
+			break
+		if is_instance_valid(current_scene) and current_scene.scene_file_path == MENU: break
+		await frames()
+	return check(await wait_scene(MENU) and not paused, "abandon returned to unlocked main menu")
+
+func snapshot() -> Dictionary:
+	return campaign.call("snapshot") if is_instance_valid(campaign) else {}
+
+func check_profile(expected_outcome: String, expected_receipts: int) -> bool:
+	var s := snapshot()
+	var receipts: Variant = s.get("receipts", [])
+	var stash: Variant = s.get("stash", {})
+	var completed: Variant = s.get("completed_missions", [])
+	var receipt: Dictionary = campaign.get("receipt")
+	var count := int(stash.get("pine_recovery_token", 0)) if stash is Dictionary else -1
+	return check(receipt.get("outcome") == expected_outcome and receipts.size() == expected_receipts
+		and s.get("active",{}).is_empty() and count == 1 and "pine_recovery" in completed,
+		"profile proves idempotent " + expected_outcome,
+		{"expected_receipts": expected_receipts, "token_count": count, "active": s.get("active"), "receipt": receipt, "all_receipts": receipts})
+
+func simulated_lethal_hit() -> bool:
+	var vitals := mission.get_node("FieldVitals")
+	var before: Dictionary = vitals.call("get_state")
+	# Explicit authority simulation: reach the actual game damage handler;
+	# this is not a claimed autonomous enemy encounter or input-origin hit.
+	var applied: int = vitals.call("apply_combat_damage", int(before["health"]))
+	await frames(9)
+	var after: Dictionary = vitals.call("get_state")
+	return check(bool(before["alive"]) and not bool(after["alive"]) and applied > 0 and not player.input_enabled,
+		"simulated lethal event through the production FieldVitals API", {"damage": applied, "before": before["health"], "after": after["health"]})
+
+func finish() -> void:
+	for k: Key in keys.keys(): push_key(k, false)
+	if not output.is_empty():
+		var f := FileAccess.open(output, FileAccess.WRITE)
+		if f != null:
+			f.store_string(JSON.stringify({"mode": mode, "failures": failures, "steps": evidence,
+				"method": "actual production scene/control tree; synthetic InputEventMouseButton/Key; no teleport or forced success; verify_failure alone calls production FieldVitals damage API"}, "  "))
+			f.close()
+	print("SORTIE_RESULT|%d steps|%d failures" % [evidence.size(), failures.size()])
+	quit(0 if failures.is_empty() else 1)
+
+func run() -> void:
+	root.size = Vector2i(1280, 720)
+	change_scene_to_file(MENU)
+	if not check(await wait_scene(MENU), "normal front menu loaded"):
+		finish(); return
+	campaign = root.get_node_or_null("ArcCampaign")
+	if mode != "baseline" and not check(is_instance_valid(campaign), "campaign singleton available"):
+		finish(); return
+	match mode:
+		"baseline":
+			if await deploy(): await live_route()
+		"success":
+			if await deploy() and await live_route():
+				check_profile("extracted", 1)
+				await return_after_settlement()
+		"verify":
+			check_profile("extracted", 1)
+			if await deploy():
+				check(not snapshot().get("active",{}).is_empty(), "fresh process can start a new persistent sortie")
+				if await abandon(): check_profile("abandoned", 2)
+		"verify_abandon":
+			check_profile("abandoned", 2)
+		"verify_replay":
+			check_profile("abandoned", 2)
+			if await deploy() and await live_route():
+				check_profile("extracted", 3)
+				await return_after_settlement()
+		"verify_failure":
+			check_profile("extracted", 3)
+			if await deploy() and await simulated_lethal_hit():
+				check_profile("failed", 4)
+				check(campaign.get("receipt").get("rewards", {}).is_empty(), "simulated death grants no payout")
+				if await return_after_settlement() and await deploy():
+					check(not snapshot().get("active", {}).is_empty() and mission.get_node("FieldVitals").get_state()["alive"], "actual menu redeploy after failure starts with live player and new sortie")
+					if await abandon(): check_profile("abandoned", 5)
+		_:
+			check(false, "unknown mode " + mode)
+	finish()

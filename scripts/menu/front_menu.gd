@@ -29,6 +29,10 @@ func _ready() -> void:
  get_tree().paused = false
  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
  entries = Catalog.maps()
+ ArcCampaign.disarm_launch()
+ var profile_error: Error = ArcCampaign.open_profile()
+ if profile_error == OK:
+  Appearance.choose(str(ArcCampaign.snapshot().get("character_id", Appearance.HUMAN)))
  var bg := ColorRect.new()
  bg.color = Color("101a20")
  var spectrum := Shader.new()
@@ -96,7 +100,8 @@ void fragment() {
  selection_summary=_text("",Rect2(440,742,640,32),20,Color("f2f0e8"))
  _text("方向键选择 · Enter 确认 · Tab 切换",Rect2(440,782,640,28),16,Color("b4b5af"))
  get_viewport().size_changed.connect(_resize)
- _wire_focus();_resize();select_map(0);select_character(Appearance.selected_id);start_button.grab_focus()
+ _wire_focus();_resize();select_map(0);_refresh_character_selection();start_button.grab_focus()
+ status_label.text=ArcCampaign.menu_summary() if profile_error==OK else "玩家档案未能读取；仍可进入训练场。"
 func _text(text:String,rect:Rect2,font_size:int,color:Color)->Label:
  var label:=Label.new();label.text=text;label.position=rect.position;label.size=rect.size
  var font:Font=UI.FONT.duplicate();font.fallbacks=[load("res://assets/ui/NotoSansSC.otf")]
@@ -176,8 +181,11 @@ func _process(_delta:float)->void:
   pending_paths.erase(requested_path)
   if scene==null:_fail("地图无法打开，请重试。");return
   loading=false;requested_path="";status_label.text="正在进入…";progress_bar.hide()
+  ArcCampaign.arm_launch(scene.resource_path)
   var error:=get_tree().change_scene_to_packed(scene)
-  if error!=OK:_fail("地图无法打开，请重试。")
+  if error!=OK:
+   ArcCampaign.disarm_launch()
+   _fail("地图无法打开，请重试。")
  elif state in [ResourceLoader.THREAD_LOAD_FAILED,ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
   _fail("加载失败，请重试。")
 func _unhandled_input(event:InputEvent)->void:
@@ -188,7 +196,15 @@ func _unhandled_input(event:InputEvent)->void:
   cancel_loading();get_viewport().set_input_as_handled()
 
 func select_character(id:String)->void:
- if loading or not Appearance.choose(id):return
+ if loading:return
+ var error: Error = ArcCampaign.choose_character(id)
+ if error!=OK:
+  status_label.text="角色选择未保存，请重试。"
+  return
+ if Appearance.choose(id):
+  _refresh_character_selection()
+
+func _refresh_character_selection()->void:
  for i in character_buttons.size():
   var active=(Appearance.active_id()==Appearance.ROBOT if i==0 else Appearance.active_id()==Appearance.HUMAN)
   character_buttons[i].disabled=_appearance_override()

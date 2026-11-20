@@ -66,13 +66,22 @@ func _ready() -> void:
 	if not placement_errors.is_empty():
 		_reject_map()
 		return
+	var campaign_error: Error = ArcCampaign.bind_forest(self)
+	if campaign_error != OK:
+		_reject_map("玩家档案未能保存，未开始行动。\n请返回主菜单重试。")
+		return
 	_bind_forest_map.call_deferred()
 	ready_for_play = placement_errors.is_empty()
 	player.set_physics_process(ready_for_play)
 	state_changed.emit(get_ui_state())
 	map_ready.emit()
 
-func _reject_map() -> void:
+func _exit_tree() -> void:
+	var session := get_node_or_null("/root/ArcCampaign")
+	if session != null:
+		session.leave_scene(self)
+
+func _reject_map(message: String = "地图准备失败，未进入任务。\n无法确认安全落点，请返回主菜单。") -> void:
 	ready_for_play = false
 	player.set_physics_process(false)
 	map_failed.emit(str(placement_errors))
@@ -80,7 +89,7 @@ func _reject_map() -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(layer)
 	var panel := ColorRect.new(); panel.color = Color(0.05,0.06,0.07,0.98)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); layer.add_child(panel)
-	var label := Label.new(); label.name = "Reason"; label.text = "地图准备失败，未进入任务。\n无法确认安全落点，请返回主菜单。"
+	var label := Label.new(); label.name = "Reason"; label.text = message
 	label.position = Vector2(80,80); label.size = Vector2(900,100)
 	label.add_theme_font_override("font",load("res://assets/ui/NotoSansSC.otf")); label.add_theme_font_size_override("font_size",24); panel.add_child(label)
 	var button := Button.new(); button.text = "返回主菜单"; button.position = Vector2(80,220); button.size = Vector2(280,56)
@@ -220,7 +229,7 @@ func _ensure_action(action: String, key: Key) -> void:
 		InputMap.action_add_event(action, event)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if completed and event.is_action_pressed("restart_run"):
+	if completed and not ArcCampaign.owns(self) and event.is_action_pressed("restart_run"):
 		restart_run()
 
 func _physics_process(delta: float) -> void:
@@ -428,6 +437,12 @@ func _target_label(id: String) -> String:
 	return {"supply_a": "物资箱 A", "supply_b": "物资箱 B", "battery": "电池", "console": "供电控制台"}.get(id, "撤离区 / 04")
 
 func restart_run() -> void:
+	if ArcCampaign.owns(self):
+		var error: Error = ArcCampaign.redeploy(self)
+		if error != OK:
+			ArcCampaign.last_error = error
+			ArcCampaign.settlement_changed.emit()
+			return
 	player.teleport(spawn_point, 0.0)
 	cargo = 0
 	battery = false

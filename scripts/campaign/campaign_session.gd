@@ -1,0 +1,178 @@
+extends Node
+## Owns one normal-menu forest deployment. Direct test/editor scene entry remains
+## sandboxed from the player profile; training never calls into this adapter.
+signal settlement_changed
+const Service = preload("res://scripts/campaign/sortie_service.gd")
+const MISSION := "pine_recovery"
+const FOREST_SCENE := "res://scenes/maps/pine_forest.tscn"
+const OBJECTIVE_IDS := ["supply_a", "supply_b", "battery", "console"]
+var _service := Service.new()
+var _opened := false
+var _pending_launch := false
+var _world: Node
+var _sortie_id := ""
+var _objective_events: Array[String] = []
+var _outcome := ""
+var receipt: Dictionary = {}
+var last_error := OK
+var recovered_open_sortie := false
+var recovered_backup := false
+
+func open_profile() -> Error:
+	if _opened:
+		return OK
+	var error: Error = _service.open()
+	if error != OK:
+		return error
+	recovered_backup = _service.recovery_source == "backup"
+	var active: Dictionary = _service.snapshot().get("active", {})
+	if not active.is_empty():
+		var result: Dictionary = _service.settle(str(active.get("id", "")), "extracted" if bool(active.get("extraction_confirmed", false)) else "abandoned")
+		error = int(result.error) as Error
+		if error != OK:
+			return error
+		receipt = result.get("receipt", {})
+		recovered_open_sortie = true
+	if receipt.is_empty():
+		receipt = _service.last_receipt()
+	_opened = true
+	return OK
+
+func choose_character(id: String) -> Error:
+	var error := open_profile()
+	if error != OK:
+		return error
+	return _service.choose_character(id)
+
+func current_outcome() -> String:
+	return _outcome
+
+func menu_summary() -> String:
+	if recovered_backup:
+		return "已从备份恢复玩家档案。"
+	if recovered_open_sortie and receipt.get("outcome") == "abandoned":
+		return "已收尾上次未完成的行动，未发放收益。"
+	if receipt.is_empty():
+		return ""
+	var messages := {"extracted": "上次行动：成功撤离", "failed": "上次行动：失败", "abandoned": "上次行动：已放弃"}
+	return str(messages.get(receipt.get("outcome"), ""))
+
+func arm_launch(path: String) -> void:
+	_pending_launch = path == FOREST_SCENE
+
+func disarm_launch() -> void:
+	_pending_launch = false
+
+func bind_forest(world: Node) -> Error:
+	if not _pending_launch or world.scene_file_path != FOREST_SCENE:
+		return OK
+	disarm_launch()
+	var error := open_profile()
+	if error != OK:
+		return error
+	_world = world
+	error = redeploy(world)
+	if error != OK:
+		_world = null
+		return error
+	world.interaction_committed.connect(_on_objective.bind(world))
+	world.mission_completed.connect(_on_extraction.bind(world))
+	var vitals := world.get_node("FieldVitals")
+	vitals.stats_changed.connect(_on_vitals.bind(world))
+	return OK
+
+func owns(world: Node) -> bool:
+	return world != null and is_instance_valid(_world) and world == _world
+
+func _on_objective(id: String, world: Node) -> void:
+	if not owns(world) or not _outcome.is_empty() or id not in OBJECTIVE_IDS or id in _objective_events:
+		return
+	_objective_events.append(id)
+	last_error = _service.record_interaction(_sortie_id, id)
+
+func _on_extraction(world: Node) -> void:
+	if owns(world) and _outcome.is_empty():
+		_outcome = "extracted"
+		_commit_if_current.call_deferred(_sortie_id)
+
+func _on_vitals(stats: Dictionary, world: Node) -> void:
+	if owns(world) and _outcome.is_empty() and not bool(stats.get("alive", true)):
+		_outcome = "failed"
+		_commit_if_current.call_deferred(_sortie_id)
+
+func _commit_if_current(id: String) -> void:
+	if id == _sortie_id and is_instance_valid(_world):
+		_commit_outcome()
+
+func _commit_outcome() -> Error:
+	if _outcome.is_empty() or _sortie_id.is_empty():
+		return ERR_UNCONFIGURED
+	if receipt.get("id") == _sortie_id:
+		return OK
+	var error := OK
+	if _outcome == "extracted":
+		# Recover from any earlier transient write failure in original game-event order.
+		for id in _objective_events:
+			error = _service.record_interaction(_sortie_id, id)
+			if error != OK:
+				break
+		if error == OK:
+			error = _service.confirm_extraction(_sortie_id)
+	if error == OK:
+		var result: Dictionary = _service.settle(_sortie_id, _outcome)
+		error = int(result.get("error", ERR_BUG)) as Error
+		if error == OK:
+			receipt = result.get("receipt", {})
+	last_error = error
+	settlement_changed.emit()
+	return error
+
+func retry_settlement() -> Error:
+	if not _sortie_id.is_empty() and receipt.get("id") == _sortie_id:
+		# A saved previous result may survive a failed immediate re-deploy.
+		# Return it to the HUD so the player can safely leave to the menu.
+		last_error = OK
+		settlement_changed.emit()
+		return OK
+	return _commit_outcome()
+
+func leave(world: Node) -> Error:
+	if not owns(world):
+		return OK
+	if _outcome.is_empty():
+		_outcome = "abandoned"
+	if not receipt.is_empty():
+		return OK
+	return _commit_outcome()
+
+func redeploy(world: Node) -> Error:
+	if not owns(world):
+		return ERR_UNAUTHORIZED
+	if not _sortie_id.is_empty():
+		var error := leave(world)
+		if error != OK:
+			return error
+	var result: Dictionary = _service.deploy(MISSION)
+	var error := int(result.get("error", ERR_BUG)) as Error
+	if error != OK:
+		return error
+	_sortie_id = str(result.sortie.id)
+	_objective_events.clear()
+	_outcome = ""
+	last_error = OK
+	receipt = {}
+	recovered_open_sortie = false
+	return OK
+
+func leave_scene(world: Node) -> void:
+	if owns(world):
+		_world = null
+		_sortie_id = ""
+		_objective_events.clear()
+		_outcome = ""
+
+func has_outcome(world: Node) -> bool:
+	return owns(world) and not _outcome.is_empty()
+
+func snapshot() -> Dictionary:
+	return _service.snapshot() if _opened else {}
