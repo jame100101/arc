@@ -224,11 +224,10 @@ func update_rig(dt: float) -> void:
 	if limited != _fy:
 		_fy_velocity = 0.0
 	_fy = limited
-	# Landing dip: critically damped spring.
-	var damping := 2.0 * sqrt(dip_stiffness)
-	_dip_v += (-dip_stiffness * _dip - damping * _dip_v) * dt
-	_dip += _dip_v * dt
-	_dip = clampf(_dip, -0.2, 0.2)
+	# Exact critically damped landing response, just like vertical follow above.
+	# Semi-implicit Euler becomes unstable at large render dt (e.g. 1/12 s),
+	# and clamping displacement alone leaves alternating velocity alive forever.
+	_advance_landing_dip(dt)
 
 	_zoom = lerpf(_zoom, _zoom_target, 1.0 - exp(-zoom_smooth * dt))
 	var pivot := Vector3(tp.x, minf(_fy + _height + _dip, pivot_max_y), tp.z)
@@ -276,3 +275,16 @@ func update_rig(dt: float) -> void:
 	var model := _target.get_node_or_null("Model") as Node3D
 	if model:
 		model.visible = _cur_dist >= min_distance
+
+
+func _advance_landing_dip(dt: float) -> void:
+	var rate := sqrt(maxf(dip_stiffness, 0.0))
+	var step := maxf(dt, 0.0)
+	var j := (_dip_v + rate * _dip) * step
+	var decay := exp(-rate * step)
+	_dip = (_dip + j) * decay
+	_dip_v = (_dip_v - rate * j) * decay
+	var limited := clampf(_dip, -0.2, 0.2)
+	if limited != _dip:
+		_dip_v = 0.0
+	_dip = limited

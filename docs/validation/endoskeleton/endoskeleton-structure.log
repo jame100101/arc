@@ -1,0 +1,13 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+REST pelvis (0.0, 0.9491, -0.043)
+REST spine_01 (0.0, 1.072, -0.0069)
+REST spine_03 (0.0, 1.3109, 0.0069)
+REST neck_01 (0.0, 1.5205, -0.0414)
+REST Head (0.0, 1.5998, -0.0174)
+REST hand_l (0.706487, 1.4555, -0.0654)
+REST middle_01_l (0.821926, 1.450817, -0.050287)
+REST foot_l (0.114305, 0.0865, -0.0875)
+ROBOT bones=65 parts=50 hidden=3
+ROBOT_VALID true

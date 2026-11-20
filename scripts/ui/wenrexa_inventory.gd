@@ -13,11 +13,16 @@ const DESIGN := Vector2(2560, 1440)
 const CELL := 60
 const WEAPON_GRID := 3
 const WEAPON_NAMES := {"rifle":"训练步枪","sword":"裂光剑", "axe":"断层斧", "spear":"脉冲长矛", "shield":"棱面盾"}
-const INK := Color("100f14")
+const INK := Color("#111d23a8")
 const PAPER := Color("f4f4f4")
-const MUTED := Color("bebebf")
-const LINE := Color("252527")
-const ACCENT := Color("547971")
+const MUTED := Color("c7d3d6")
+const LINE := Color("#86a9b04a")
+const ACCENT := Color("#a2d5d0b8")
+const GLASS_EDGE := Color("#9fc1ca73")
+const GLASS_BUTTON := Color("#293e49bf")
+const GLASS_HOVER := Color("#3a5965e0")
+const GLASS_ACTIVE := Color("#39685de8")
+const GLASS_FOCUS := Color("b8f0e2")
 const ARMOR_SLOT_IDS := {"Helmet":"helmet", "Shoulder L":"shoulder_l", "Shoulder R":"shoulder_r", "Chest":"chest", "Glove L":"glove_l", "Glove R":"glove_r", "Belt":"belt", "Trousers":"legs", "Boots":"boots"}
 const ARMOR_SLOT_NAMES := {"helmet":"头盔", "shoulder_l":"左肩", "shoulder_r":"右肩", "chest":"胸甲", "glove_l":"左手", "glove_r":"右手", "belt":"腰带", "legs":"护腿", "boots":"战靴"}
 var regular: Font = preload("res://assets/ui/wenrexa/Play-Regular.ttf")
@@ -130,8 +135,8 @@ func _ready() -> void:
 	canvas.name = "ReferenceCanvas"
 	canvas.size = DESIGN
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(canvas)
 	_build_backdrop()
+	add_child(canvas)
 	_build_details()
 	_build_inventory()
 	_build_backpacks()
@@ -163,6 +168,11 @@ func _ready() -> void:
 		elif _armor_details_visible: _show_armor_details()
 		elif _weapon_details_visible: _show_weapon_details())
 
+func focus_for_controller() -> void:
+	# Re-enter at the selected armor slot without changing the selected slot.
+	var target: Button = armor_slots.get(selected_armor_slot, close_button)
+	if is_instance_valid(target) and target.is_visible_in_tree(): target.grab_focus()
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey or not event.pressed or event.echo: return
 	var choices := {KEY_5:"rifle",KEY_1:"sword",KEY_2:"axe",KEY_3:"spear",KEY_4:"shield"}
@@ -184,21 +194,13 @@ func _update_scale() -> void:
 	canvas.scale = Vector2.ONE * factor
 	canvas.position = (viewport - DESIGN * factor) * 0.5
 
-func style(fill: Color, border: Color, width := 1) -> StyleBoxFlat:
+func style(fill: Color, border: Color, width := 1, radius := 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = fill
 	s.border_color = border
 	s.set_border_width_all(width)
+	s.set_corner_radius_all(radius)
 	return s
-
-func panel(rect: Rect2, fill := Color("17161a"), border := Color("414143"), width := 1, parent: Control = null) -> Panel:
-	var p := Panel.new()
-	p.position = rect.position
-	p.size = rect.size
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", style(fill, border, width))
-	(parent if parent != null else canvas).add_child(p)
-	return p
 
 func label(text: String, rect: Rect2, font_size := 16, color := PAPER, heavy := false, parent: Control = null) -> Label:
 	var l := Label.new()
@@ -221,17 +223,16 @@ func button(text: String, rect: Rect2, action: Callable, parent: Control = null,
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", PAPER)
 	b.add_theme_color_override("font_hover_color", PAPER)
-	b.add_theme_stylebox_override("normal", style(Color("29292b"), Color("69696b")))
-	b.add_theme_stylebox_override("hover", style(Color("282426"), Color("676568")))
-	b.add_theme_stylebox_override("pressed", style(Color("50613b"), Color("84966d")))
-	b.add_theme_stylebox_override("focus", style(Color.TRANSPARENT, Color("91b6a9"), 2))
+	b.add_theme_stylebox_override("normal", style(GLASS_BUTTON, GLASS_EDGE, 1, 5))
+	b.add_theme_stylebox_override("hover", style(GLASS_HOVER, Color("9bc6cb"), 1, 5))
+	b.add_theme_stylebox_override("pressed", style(GLASS_ACTIVE, Color("b5d8cd"), 1, 5))
+	b.add_theme_stylebox_override("focus", style(Color.TRANSPARENT, GLASS_FOCUS, 2, 5))
 	b.pressed.connect(action)
 	(parent if parent != null else canvas).add_child(b)
 	return b
 
 func header(text: String, rect: Rect2) -> void:
-	panel(rect)
-	panel(Rect2(rect.position, Vector2(rect.size.x, 3)), ACCENT, ACCENT, 0)
+	# Plain section text: no local backing, border, or top stripe.
 	label(text, Rect2(rect.position + Vector2(18, 12), rect.size - Vector2(36, 16)), 30)
 
 func region(rect: Rect2) -> AtlasTexture:
@@ -252,18 +253,33 @@ func sprite(rect: Rect2, source: Rect2, parent: Control = null) -> TextureRect:
 
 func _build_backdrop() -> void:
 	var bg := ColorRect.new()
-	bg.size = DESIGN
+	bg.name = "SceneDimmer"
+	# Fit the viewport, not the letterboxed layout canvas: no visible dark bands.
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shader := Shader.new()
-	shader.code = "shader_type canvas_item; void fragment(){vec2 p=UV;vec3 c=vec3(.022,.023,.027);c+=vec3(.17,.071,.073)*exp(-dot((p-vec2(.32,.19))*vec2(2.6,2.0),(p-vec2(.32,.19))*vec2(2.6,2.0))*2.2);c+=vec3(.068,.030,.112)*exp(-dot((p-vec2(.80,.95))*vec2(2.1,2.2),(p-vec2(.80,.95))*vec2(2.1,2.2))*2.0);COLOR=vec4(c,1.0);}"
+	shader.code = """
+shader_type canvas_item;
+void fragment() {
+	vec2 d = (UV - vec2(0.52, 0.47)) * vec2(1.35, 1.0);
+	float vignette = smoothstep(0.12, 0.78, length(d));
+	float light = 1.0 - smoothstep(0.0, 1.0, UV.y);
+	COLOR = vec4(mix(vec3(0.025, 0.065, 0.077), vec3(0.077, 0.14, 0.16), light), 0.50 + 0.19 * vignette);
+}
+"""
 	var material_bg := ShaderMaterial.new()
 	material_bg.shader = shader
 	bg.material = material_bg
-	canvas.add_child(bg)
+	add_child(bg)
 
 func _build_details() -> void:
 	header("DETAILS · 示例", Rect2(202, 193, 372, 65))
-	details_panel = panel(Rect2(202, 261, 372, 920))
+	details_panel = Control.new()
+	details_panel.name = "DetailsContent"
+	details_panel.position = Vector2(202, 261)
+	details_panel.size = Vector2(372, 920)
+	details_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(details_panel)
 	var groups := [
 		["STATUS", 276, [["Maximum Life", "447.650"], ["Current Life", "152.410"], ["Maximum Mana", "1.200.140"], ["Current Mana", "1.000.000"], ["Life Steal", "1.12%"], ["Life per Second", "0.00%"], ["Total Life Bonus", "+78.99%"]]],
 		["STATUS ARMOR", 459, [["Armor", "7.455"], ["Block Amount", "0.00%"], ["Cold Resistance", "400"], ["Fire Resistance", "98.77%"], ["Life Steal", "1.12%"], ["Life per Second", "0.00%"], ["Total Life Bonus", "+78.99%"], ["Winter Resistance", "1200"], ["Fire Resistance", "42.77%"], ["Life Steal", "1.12%"], ["Life per Second", "1.00%"], ["Total Life Damage", "+208.99%"]]],
@@ -297,15 +313,9 @@ func _build_details() -> void:
 	var empty := ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBA8))
 	for slot in ["increment", "decrement", "increment_highlight", "decrement_highlight", "increment_pressed", "decrement_pressed"]:
 		bar.add_theme_icon_override(slot, empty)
-	# The supplied reference has a short decorative position marker. Keep that
-	# reference appearance separate from the real wheel-scrollable content.
-	panel(Rect2(337,14,17,832), Color("17161b"), Color("414143"), 1, details_panel)
-	panel(Rect2(337,694,17,68), Color("606060"), Color("797979"), 1, details_panel)
 
 func _build_inventory() -> void:
 	header("INVENTORY · 护甲 / 武器", Rect2(590, 193, 634, 65))
-	panel(Rect2(590, 261, 634, 920), Color("19161b"))
-	panel(Rect2(606, 276, 212, 489), INK, Color("293333"), 2)
 	var level := label("示例等级 70", Rect2(622, 286, 180, 31), 20)
 	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var attrs := [["Strength:", "+710"], ["Dexterity:", "+200"], ["Intelligence:", "+147"], ["Vitality:", "+3500"]]
@@ -320,7 +330,7 @@ func _build_inventory() -> void:
 	damage.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label("Speed Attack", Rect2(622, 532, 180, 24), 16, MUTED)
 	label("+180.78/sec.", Rect2(622, 556, 180, 24), 16, PAPER, true)
-	button("ABILITIES", Rect2(618, 670, 188, 39), _show_abilities).add_theme_stylebox_override("normal", style(Color("414143"), Color("79797b")))
+	button("ABILITIES", Rect2(618, 670, 188, 39), _show_abilities).add_theme_stylebox_override("normal", style(GLASS_BUTTON, GLASS_EDGE, 1, 5))
 	button("DETAILS", Rect2(618, 714, 188, 39), _toggle_details)
 	var silhouette := Control.new()
 	silhouette.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -349,7 +359,7 @@ func _build_inventory() -> void:
 			slot.size = rect.size
 			slot.add_theme_stylebox_override("hover", style(Color("253635"), Color("91c9c5"), 2))
 			slot.add_theme_stylebox_override("pressed", style(Color("324940"), Color("b5d8cd"), 2))
-			slot.add_theme_stylebox_override("focus", style(Color.TRANSPARENT, Color("91b6a9"), 2))
+			slot.add_theme_stylebox_override("focus", style(Color.TRANSPARENT, GLASS_FOCUS, 2, 5))
 			slot.pressed.connect(func(): select_weapon_slot(hand))
 			slot.gui_input.connect(func(event: InputEvent):
 				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
@@ -402,7 +412,6 @@ func _build_inventory() -> void:
 		else:
 			b.tooltip_text = name_text + " · 示例装备，不计入实际护甲"
 			if entry[2]: sprite(Rect2(Vector2.ZERO, rect.size), rect, b)
-			panel(Rect2(1,rect.size.y-18,rect.size.x-2,17),Color("17161a"),Color("17161a"),0,b)
 			var sample := label("示例",Rect2(1,rect.size.y-18,rect.size.x-2,17),11,MUTED,false,b)
 			sample.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			sample.size = Vector2(rect.size.x-2,17)
@@ -486,7 +495,6 @@ func _build_backpacks() -> void:
 	for index in packs.size():
 		var pack: Array = packs[index]
 		header("FIELD / 任务背包" if index == 0 else ("ARMORY / 武器背包" if index == 2 else pack[0]), pack[1])
-		panel(pack[2])
 		_add_grid(pack[0], pack[3], pack[4])
 		if index == 0:
 			field_pack_label = label("实际拾取 0 件 · 可拖放",pack[5],18,Color("94bcb0"))
@@ -497,7 +505,6 @@ func _build_backpacks() -> void:
 func _add_grid(title: String, origin: Vector2, dim: Vector2i) -> void:
 	var gid := grids.size()
 	grids.append({"name": title, "origin": origin, "dim": dim})
-	panel(Rect2(origin, Vector2(dim) * CELL), INK, LINE, 2)
 	for y in dim.y:
 		for x in dim.x:
 			var cell := GridCell.new()
@@ -507,15 +514,15 @@ func _add_grid(title: String, origin: Vector2, dim: Vector2i) -> void:
 			cell.name = "Cell_%d_%d_%d" % [gid,x,y]
 			cell.position = origin + Vector2(x,y) * CELL
 			cell.size = Vector2(CELL,CELL)
-			var grid_style := style(INK, LINE, 0)
+			var grid_style := style(Color("#172a3438"), LINE, 0)
 			grid_style.border_width_left = 2
 			grid_style.border_width_top = 2
 			grid_style.border_width_right = 2 if x == dim.x - 1 else 0
 			grid_style.border_width_bottom = 2 if y == dim.y - 1 else 0
 			cell.add_theme_stylebox_override("normal", grid_style)
-			cell.add_theme_stylebox_override("hover", style(Color("242d2a"), Color("678a7c"), 2))
-			cell.add_theme_stylebox_override("pressed", style(Color("304138"), Color("a3bcae"), 2))
-			cell.add_theme_stylebox_override("focus", style(Color.TRANSPARENT, Color("94bcb0"), 2))
+			cell.add_theme_stylebox_override("hover", style(GLASS_HOVER, Color("9bc6cb"), 2))
+			cell.add_theme_stylebox_override("pressed", style(GLASS_ACTIVE, Color("b5d8cd"), 2))
+			cell.add_theme_stylebox_override("focus", style(Color.TRANSPARENT, GLASS_FOCUS, 2))
 			cell.pressed.connect(func():
 				var id := item_at(gid, Vector2i(x,y))
 				if id >= 0 and Input.is_key_pressed(KEY_SHIFT): quick_transfer(id)
@@ -530,7 +537,6 @@ func _add_grid(title: String, origin: Vector2, dim: Vector2i) -> void:
 			cells.append(cell)
 
 func _currency(rect: Rect2, large := false) -> void:
-	panel(rect, Color.BLACK, Color.BLACK, 0)
 	var widths := 347.0 if large else 273.0
 	var left := rect.position.x + (rect.size.x - widths) * 0.5
 	var values := ["示例", "—", "—"] # No live currency system is bound to this reference row.

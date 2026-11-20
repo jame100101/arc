@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Lightweight, transparent field HUD. Wenrexa inventory/pause remain unchanged.
+## Lightweight field HUD with a separate translucent pause overlay.
 ## All interaction state comes from the existing real field mission.
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 @export var player_path := NodePath("../Player")
@@ -63,7 +63,7 @@ func _ready() -> void:
 	_pause_backdrop = ColorRect.new()
 	_pause_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pause_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pause_backdrop.material = UI.backdrop()
+	_pause_backdrop.color = Color("#0c1822a8")
 	_pause_backdrop.hide()
 	add_child(_pause_backdrop)
 	_surface = Control.new()
@@ -249,6 +249,7 @@ func _rebuild_buttons() -> void:
 	_inventory.visible = _menu == "inventory"
 	if _menu == "inventory":
 		_inventory.set_field_state(_state)
+		if _using_pad: _inventory.focus_for_controller()
 		return
 	if _menu.is_empty():
 		return
@@ -313,7 +314,11 @@ func _button(title: String, pos: Vector2, action: Callable) -> void:
 	b.text = title
 	b.position = pos
 	b.size = Vector2(340, 44)
-	UI.apply_button(b, UI.NORMAL, 15)
+	UI.apply_button(b, Color("#253d49cd"), 15)
+	b.add_theme_stylebox_override("normal", UI.style(Color("#253d49cd"), Color("#91bdcb88"), 1, 6))
+	b.add_theme_stylebox_override("hover", UI.style(Color("#385967e5"), Color("a4ccd2"), 1, 6))
+	b.add_theme_stylebox_override("pressed", UI.style(Color("#35655bea"), Color("c1e7de"), 1, 6))
+	b.add_theme_stylebox_override("focus", UI.style(Color("#a9e4df24"), Color("b8f0e2"), 2, 6))
 	b.pressed.connect(action)
 	_surface.add_child(b)
 	_buttons.append(b)
@@ -452,12 +457,6 @@ func _reticle(data: Dictionary) -> void:
 	if bool(data.get("aim", false)):
 		_surface.draw_circle(Vector2(640, 360), 2.0, PAPER)
 
-func _soft_backing(rect: Rect2) -> void:
-	var backing := UI.style(Color(INK,0.96), Color("414143"),1)
-	backing.shadow_size = 0
-	_surface.draw_style_box(backing,rect)
-	_surface.draw_rect(Rect2(rect.position,Vector2(rect.size.x,2)), UI.ACCENT)
-
 func _draw_footer() -> void:
 	# One compact help affordance; the detailed controls remain behind H.
 	var entries := [["VIEW" if _using_pad else "TAB","背包"],["UP" if _using_pad else "H","操作"]]
@@ -492,32 +491,49 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 	_surface.draw_circle(p,3.4,Color(0.06,0.07,0.07,0.45))
 	_surface.draw_circle(p,1.8,FIELD_WHITE)
 	if ready or blocked:
-		var anchor := p+Vector2(14,-14)
-		_field_key(anchor,"X" if _using_pad else "E",false,not blocked)
-		var text_pos := anchor+Vector2(27,14)
 		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else ("拾取 · "+caption) if _state.get("interaction_kind", "") == "rifle" else caption if _state.get("interaction_kind", "") == "weapon" else "拾取动力电池"
-		_scene_text(text_pos,caption if blocked else action,13)
+		var title := caption if blocked else action
+		var detail := "松开后重新按住" if requires_release else "松开取消" if progress>0 else "按住交互"
+		if bool(_state.get("interaction_tap",false)):
+			detail = "正在拾取" if bool(_state.get("interaction_finishing_pickup",false)) else "松开后再按一次" if requires_release else "按一下拾取"
 		if blocked:
 			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
-			_scene_text(text_pos+Vector2(0,16),str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else "当前部位耐久更好 · G 卸下" if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell],10,Color("e8d6b9"))
-		elif requires_release:
-			_scene_text(text_pos+Vector2(0,16),"松开后重新按住",10,FIELD_MUTED)
-		else:
-			_scene_text(text_pos+Vector2(0,16),"松开取消" if progress>0 else "按住交互",10,FIELD_MUTED)
-			if progress>0:
-				_field_progress(progress,628)
+			detail = str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else _blocked_armor_detail() if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell]
+		var holding := progress>0 and not blocked and not requires_release
+		var extent := _active_prompt_size(title,detail,holding)
+		p.x = clampf(p.x,40,1280-extent.x-30)
+		p = _safe_prompt_position(p,extent,Vector2(8,-20))
+		var anchor := p+Vector2(14,-14)
+		_surface.draw_rect(Rect2(anchor-Vector2(6,6),extent),Color(0.025,0.035,0.035,0.78))
+		_field_key(anchor,"X" if _using_pad else "E",false,not blocked)
+		var text_pos := anchor+Vector2(27,14)
+		_scene_text(text_pos,title,13)
+		_scene_text(text_pos+Vector2(0,16),detail,10,Color("e8d6b9") if blocked else FIELD_MUTED)
+		if holding:
+			var bar := Rect2(anchor+Vector2(0,38),Vector2(extent.x-12,3))
+			_surface.draw_rect(bar,Color(1,1,1,0.24))
+			_surface.draw_rect(Rect2(bar.position,Vector2(bar.size.x*progress,bar.size.y)),FIELD_WHITE)
+
 	else:
 		_scene_text(p+Vector2(10,4),"%s · %.0f m" % [caption,distance],11,FIELD_MUTED)
 
 
-func _safe_prompt_position(candidate: Vector2) -> Vector2:
+func _blocked_armor_detail() -> String:
+	# G drops the inventory-selected slot, not necessarily this world target.
+	return "现有耐久不低于此件 · %s 背包" % ("Back" if _using_pad else "Tab")
+
+func _active_prompt_size(title:String,detail:String,holding:bool)->Vector2:
+	var text_width := maxf(_field_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x,_field_font.get_string_size(detail,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x)
+	return Vector2(ceilf(text_width)+39,53 if holding else 44)
+
+func _safe_prompt_position(candidate: Vector2,extent:Vector2=FIELD_PROMPT_SIZE,inset:Vector2=Vector2(14,-14)) -> Vector2:
 	var pos := candidate
-	var prompt := Rect2(pos+Vector2(14,-14),FIELD_PROMPT_SIZE)
+	var prompt := Rect2(pos+inset,extent)
 	if _minimap_visible and prompt.intersects(_instruments.MAP_PANEL.grow(6)):
-		pos.x = _instruments.MAP_PANEL.position.x-FIELD_PROMPT_SIZE.x-26
-	prompt = Rect2(pos+Vector2(14,-14),FIELD_PROMPT_SIZE)
+		pos.x = _instruments.MAP_PANEL.position.x-extent.x-26
+	prompt = Rect2(pos+inset,extent)
 	if _status_visible and prompt.intersects(_instruments.STATUS_PANEL.grow(6)):
-		pos.x = _instruments.STATUS_PANEL.position.x-FIELD_PROMPT_SIZE.x-26
+		pos.x = _instruments.STATUS_PANEL.position.x-extent.x-26
 	return pos
 
 func _draw_toast() -> void:
@@ -562,14 +578,13 @@ func _draw_completed() -> void:
 	_scene_text(Vector2(539,205),"Start 菜单 → 重新部署" if _using_pad else "物资已回收 · Enter 重新部署",11,FIELD_MUTED)
 
 func _draw_menu(cargo: int, battery: bool) -> void:
-	_soft_backing(Rect2(76,132,450,448))
+	# One uniform scene dimmer, never framed backplates or top-edge trim.
 	_text(Vector2(92,173),"PAUSED / 已暂停",30,PAPER,true)
 	_text(Vector2(94,247),"当前目标",13,MUTED)
 	_text(Vector2(94,281),_objective(),22)
 	var cell := "已接入" if bool(_state.get("powered",false)) else ("1/1" if battery else "0/1")
 	_text(Vector2(94,319),"物资 %d/2     电池 %s" % [cargo,cell],15,MUTED)
 	_text(Vector2(94,366),"重新部署将清空本次任务进度。",13,MUTED)
-	_soft_backing(Rect2(766,402,420,178))
 	_text(Vector2(802,448),"SETTINGS / 视角设置",19,PAPER,true)
 	if _controls != null and _controls.has_method("get_settings"):
 		_text(Vector2(802,483),"鼠标灵敏度     %.1f" % (float(_controls.get_settings().get("mouse_sensitivity",0.0022))*1000),13,MUTED)

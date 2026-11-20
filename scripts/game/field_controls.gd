@@ -13,6 +13,10 @@ var _save_warning_emitted := false
 @export_range(0.0005, 0.005, 0.0001) var mouse_sensitivity := 0.0022
 @export_range(0.1, 0.4, 0.01) var move_deadzone := 0.20
 @export_range(0.1, 0.4, 0.01) var look_deadzone := 0.18
+@export_group("Initial camera framing")
+@export_range(1.8, 4.2, 0.01) var camera_start_distance := 2.8
+@export_range(0.9, 1.8, 0.01) var camera_standing_height := 1.48
+@export_range(-25.0, 15.0, 0.5) var camera_start_pitch_deg := -12.0
 var menu_open := false
 var _player_was_enabled := true
 var player: PlayerController
@@ -30,14 +34,15 @@ func _ready() -> void:
 	_invert_y=bool(saved.get("invert_y",camera.invert_y if camera else false))
 	if camera:
 		camera.field_camera_enabled = true
-		camera.distance = 2.8
-		camera._zoom = 2.8
-		camera._zoom_target = 2.8
-		camera._cur_dist = 2.8
+		camera.distance = camera_start_distance
+		camera._zoom = camera_start_distance
+		camera._zoom_target = camera_start_distance
+		camera._cur_dist = camera_start_distance
+		camera.pitch = deg_to_rad(camera_start_pitch_deg)
 		camera.zoom_min = 1.8
 		camera.zoom_max = 4.2
 		camera.shoulder_offset = 0.58
-		camera.height_stand = 1.48
+		camera.height_stand = camera_standing_height
 		camera.fov_base = 70.0
 		camera.fov_sprint_add = 3.0
 		camera.fov_slide_add = 2.0

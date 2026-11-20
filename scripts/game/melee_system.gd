@@ -150,7 +150,7 @@ func _unhandled_input(event:InputEvent) -> void:
 		if event.is_action_pressed("weapon_"+kind):equip_weapon(kind);return
 	if event.is_action_pressed("weapon_stow"):
 		stow_weapon("main");stow_weapon("off")
-	elif event.is_action_pressed("training_toggle"):
+	elif event.is_action_pressed("training_toggle") and training_targets.size()>1:
 		var rig:Node3D=training_targets[1];rig.armed=not rig.armed;rig.clock=0.0;rig._update_label()
 		feedback.emit("格挡训练器 "+("已启用 · 每 2.1 秒攻击" if rig.armed else "已关闭"))
 
@@ -518,7 +518,7 @@ func can_reach_pickup(item:Dictionary) -> bool:
 	# Millimetre tolerance absorbs model/root float rounding at the edge.
 	return local.z>=0.299 and local.z<=0.801 and absf(local.x)<=0.251
 func preview_pickup(item:Dictionary,p:float) -> void:
-	if _firearm_active() and not mission.firearm.unequip():
+	if _firearm_active() and not mission.firearm.unequip(true):
 		cancel_pickup_motion();return
 	cancel_inspection()
 	_pickup_motion().begin_preview(item,p)
@@ -568,6 +568,12 @@ func _equipment_changed() -> void:
 	_update_pose()
 
 func move_item(id:String,grid:int,cell:Vector2i) -> bool:
+	if is_instance_valid(mission.firearm) and mission.firearm.holstering:return false
+	if id=="rifle" and _firearm_active():
+		if not can_place(id,grid,cell):return false
+		mission.firearm.unequip(false,true)
+		if mission.firearm.holstering:mission.firearm.pending_inventory_move={"grid":grid,"cell":cell}
+		return false
 	var index:=_find(id)
 	if index<0 or phase not in ["idle","block"] or not can_place(id,grid,cell):return false
 	var before:=items.duplicate(true)
@@ -582,9 +588,14 @@ func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 	_equipment_changed();return true
 
 func equip_weapon(kind:String) -> bool:
+	if is_instance_valid(mission.firearm) and mission.firearm.holstering:return false
 	if kind=="rifle":return is_instance_valid(mission.firearm) and mission.firearm.equip(true)
 	cancel_inspection()
 	if not Catalog.DATA.has(kind) or _find(kind)<0 or phase not in ["idle","block"] or vitals.health<=0:return false
+	if _firearm_active():
+		mission.firearm.unequip(false,true)
+		if mission.firearm.holstering:mission.firearm.pending_equipment=kind
+		return false
 	if kind=="sword_off" and main_hand!="sword":
 		feedback.emit("副手剑需搭配主手剑 · 先按 1 装备主手剑");return false
 	var to_off:=kind in ["shield","sword_off"]

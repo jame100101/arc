@@ -1,0 +1,15 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS|hold track receives local vertical space
+PASS|underlay fits actual text rather than fixed broad panel
+PASS|avoid minimap (1100.0, 160.0)
+PASS|avoid status (1100.0, 160.0)
+PASS|horizontal viewport safety (1100.0, 160.0)
+PASS|avoid minimap (1120.0, 610.0)
+PASS|avoid status (1120.0, 610.0)
+PASS|horizontal viewport safety (1120.0, 610.0)
+PASS|avoid minimap (40.0, 110.0)
+PASS|avoid status (40.0, 110.0)
+PASS|horizontal viewport safety (40.0, 110.0)
+OBJECT_PROMPT errors=[]

@@ -1,6 +1,16 @@
 extends SkeletonModifier3D
 ## Independent procedural rifle layer. Never translates or scales arm bones.
 ## Only active for the issued rifle; existing locomotion/pickup/melee are intact.
+const Stow = preload("res://scripts/player/rifle_stow_motion.gd")
+var stowing := false
+var stow_time := 0.0
+var back_stowed := false
+var stow_start := Transform3D.IDENTITY
+var _last_stow_chest := Transform3D.IDENTITY
+var stow_compact_ads:=0.0
+var stow_debug := {}
+var stow_harness:Array[MeshInstance3D]=[]
+
 const Visual = preload("res://scripts/game/firearm_visual.gd")
 const Anatomy = preload("res://scripts/player/melee_grip_anatomy.gd")
 var _support_grip_rest:=Vector3.ZERO
@@ -85,6 +95,7 @@ func _ready() -> void:
 		magazine_rest=magazine.transform
 		spare_magazine=magazine.duplicate() as Node3D;spare_magazine.name="RifleReserveMagazine";sk.add_child(spare_magazine)
 	_build_pockets(sk)
+	_build_stow_harness(sk)
 	_cache_torso_skin(sk)
 	_cache_stock_points()
 	flash=Node3D.new();flash.name="MuzzleFlash";weapon.get_node("Muzzle").add_child(flash)
@@ -106,6 +117,17 @@ func _ready() -> void:
 	var core_mat:=StandardMaterial3D.new();core_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;core_mat.albedo_color=Color(1.0,0.98,0.78)
 	core.mesh=cone;core.material_override=core_mat;core.rotation.x=PI/2;core.position.z=0.045;flash.add_child(core)
 	flash.visible=false
+	# Pickup modifies the chest after this modifier. Resolve passive equipment
+	# against the final skeleton, never the pre-pickup intermediate pose.
+	sk.skeleton_updated.connect(_sync_stowed_final_pose)
+
+func _sync_stowed_final_pose() -> void:
+	if not is_inside_tree():return
+	if not back_stowed or equipped or stowing or not is_instance_valid(weapon):return
+	var sk:=get_skeleton()
+	if not is_instance_valid(sk) or not sk.is_inside_tree() or not weapon.is_inside_tree():return
+	weapon.transform=_stow_chest(sk)*Stow.dock()
+	_update_stow_harness(sk)
 
 func _bone(n:String) -> int:
 	if not _bones.has(n):_bones[n]=get_skeleton().find_bone(n)
@@ -152,17 +174,24 @@ func _strap_segment(node:MeshInstance3D,a:Vector3,b:Vector3) -> void:
 	node.transform=Transform3D(Basis(side,direction,side.cross(direction)),(a+b)*0.5)
 	node.scale=Vector3(0.028,a.distance_to(b),0.004)
 
+func _mechanical_harness() -> bool:
+	return preload("res://scripts/player/appearance_catalog.gd").mechanical()
+
 func _update_pockets() -> void:
 	var sk:=get_skeleton();var pelvis_bone:=_bone("pelvis")
 	var motion:=sk.get_bone_global_pose(pelvis_bone)*sk.get_bone_global_rest(pelvis_bone).affine_inverse()
+	var mechanical:=_mechanical_harness()
+	var rx:=0.14 if mechanical else 0.155
+	var rz:=0.07 if mechanical else 0.115
+	var height:=1.015 if mechanical else 1.125
 	for i in belt_segments.size():
 		var a:=TAU*float(i)/24.0;var b:=TAU*float(i+1)/24.0
-		var start:=Vector3(cos(a)*0.155,1.125,sin(a)*0.115)
-		var end:=Vector3(cos(b)*0.155,1.125,sin(b)*0.115)
+		var start:=Vector3(cos(a)*rx,height,sin(a)*rz)
+		var end:=Vector3(cos(b)*rx,height,sin(b)*rz)
 		var tangent:=(end-start).normalized()
 		belt_segments[i].visible=equipped
 		belt_segments[i].transform=motion*Transform3D(Basis(tangent,Vector3.UP,tangent.cross(Vector3.UP)),(start+end)*0.5)
-		belt_segments[i].scale=Vector3(start.distance_to(end)+0.002,0.045,0.008)
+		belt_segments[i].scale=Vector3(start.distance_to(end)+0.002,0.022 if mechanical else 0.045,0.008)
 	for i in pocket_visuals.size():
 		var pocket:=_pocket_pose(i);pocket_visuals[i].visible=equipped;pocket_visuals[i].transform=pocket
 		# Short belt loops remain in the pouch's pelvis-local frame, not a
@@ -172,10 +201,11 @@ func _update_pockets() -> void:
 			var z:=(-0.030 if j==0 else 0.030)
 			var b:=pocket*Vector3(-0.038,-0.035,z)
 			var local_end:=motion.affine_inverse()*b
-			var belt_z:=clampf(local_end.z,-0.105,0.105)
-			var belt_x:=0.155*sqrt(maxf(0.0,1.0-pow(belt_z/0.115,2.0)))
-			var a:=motion*Vector3(belt_x,1.125,belt_z)
+			var belt_z:=clampf(local_end.z,-rz*0.91,rz*0.91)
+			var belt_x:=rx*sqrt(maxf(0.0,1.0-pow(belt_z/rz,2.0)))
+			var a:=motion*Vector3(belt_x,height,belt_z)
 			_strap_segment(attachment_straps[i*2+j],a,b)
+			if mechanical:attachment_straps[i*2+j].scale.x=0.016
 
 func finish_reload() -> void:
 	# Swap the identities of two continuously visible original mesh objects.
@@ -195,12 +225,19 @@ func marker(n:String) -> Vector3:
 func _process_modification() -> void:
 	if not is_instance_valid(weapon):return
 	var sk:=get_skeleton();var dt:=minf(get_process_delta_time(),0.05)
+	_last_stow_chest=_stow_chest(sk)
 	flash_time=maxf(0.0,flash_time-dt)
-	weapon.visible=equipped
+	weapon.visible=equipped or stowing or back_stowed
 	_update_pockets()
+	_update_stow_harness(sk)
 	if is_instance_valid(spare_magazine):spare_magazine.visible=equipped
 	flash.visible=equipped and usable and flash_time>0.0
 	pose_ready=false
+	if stowing:
+		_apply_stow(sk)
+		return
+	if back_stowed and not equipped:
+		weapon.transform=_stow_chest(sk)*Stow.dock()
 	if not equipped:_blend=0.0;aim_blend=0.0;ads_alignment_weight=0.0;firing_level=0.0;sprint_weight=0.0;return
 	if not usable:
 		# Traversal owns both hands. Carry rifle on back, with no arm override.
@@ -687,3 +724,102 @@ func _update_weapon_action() -> void:
 	if reload_empty and reload_progress>=0.0 and reload_progress<0.945:travel=0.025
 	elif shot_age<0.12:travel=sin(clampf(shot_age/0.12,0.0,1.0)*PI)*0.025
 	bolt.position.z=0.105-travel
+
+func _stow_chest(sk:Skeleton3D) -> Transform3D:
+	var b:=_bone("spine_03")
+	return sk.get_bone_global_pose(b)*sk.get_bone_global_rest(b).affine_inverse()
+
+func begin_stow() -> void:
+	stow_start=_last_stow_chest.affine_inverse()*weapon.transform
+	stow_compact_ads=smoothstep(0.0,1.0,aim_blend)*smoothstep(0.0,1.0,ads_alignment_weight)
+	stowing=true;stow_time=0.0;back_stowed=false
+	clear_transients()
+
+func abort_stow() -> void:
+	stowing=false;stow_time=0.0;back_stowed=false;stow_debug.clear()
+
+func _apply_stow(sk:Skeleton3D) -> void:
+	var chest:=_stow_chest(sk)
+	var incoming:Dictionary={}
+	for side in ["r","l"]:
+		for part in _stow_bone_parts():
+			var b:=_bone(part+side);incoming[b]=sk.get_bone_pose(b)
+	weapon.transform=chest*Stow.sample(stow_time,stow_start)
+	reach_error=0.0
+	var hb:=_hand_basis(sk,"r",weapon.basis,false)
+	_grip(sk,"r",weapon.transform*marker("RightGrip"),hb,chest)
+	var grip_local:=Anatomy.grip_local(sk,"r",0.024)
+	var target:=weapon.transform*marker("RightGrip")-hb*grip_local
+	_solve_arm(sk,"r",target,chest*Stow.right_pole(stow_time),hb,chest.basis.orthonormalized())
+	_set_basis(sk,_bone("hand_r"),hb)
+	right_error=(sk.get_bone_global_pose(_bone("hand_r"))*grip_local).distance_to(weapon.transform*marker("RightGrip"))
+	# Grip follows the solved hand until the fixed back mount takes over.
+	# Any unreachable target is reported rather than hidden by bone stretching.
+	var dominant_reach:=reach_error
+	var right_weight:=1.0-smoothstep(Stow.DOCK_TIME,Stow.DURATION,stow_time)
+	if stow_time>Stow.DOCK_TIME:
+		# Release by a bent-arm wrist path outside the ribs. Blending the whole
+		# arm directly to idle previously straightened the elbow and flipped wrist.
+		var u:=smoothstep(Stow.DOCK_TIME,Stow.DURATION,stow_time)
+		var hand_id:=_bone("hand_r")
+		var parent_id:=sk.get_bone_parent(hand_id)
+		var original_global:=sk.get_bone_global_pose(parent_id)*(incoming[hand_id] as Transform3D)
+		# Reconstruct the animation's wrist from the saved local chain, not the
+		# just-solved arm. This remains valid while the underlying idle advances.
+		var upper_id:=_bone("upperarm_r");var lower_id:=_bone("lowerarm_r")
+		var upper_parent:=sk.get_bone_parent(upper_id)
+		original_global=sk.get_bone_global_pose(upper_parent)*(incoming[upper_id] as Transform3D)*(incoming[lower_id] as Transform3D)*(incoming[hand_id] as Transform3D)
+		var start_wrist:=target
+		var via:=chest*Vector3(-0.48,0.98,-0.05)
+		var wrist:=start_wrist*(1.0-u)*(1.0-u)+via*2.0*u*(1.0-u)+original_global.origin*u*u
+		var release_basis:=hb.slerp(original_global.basis.orthonormalized(),smoothstep(0.0,0.65,u))
+		_solve_arm(sk,"r",wrist,chest*Vector3(-0.48,0.96,0.03),release_basis,chest.basis.orthonormalized())
+		# Once the grasp releases, keep the palm aligned with the solved
+		# forearm instead of forcing the idle world-space hand onto a bent arm.
+		var neutral_hand:=sk.get_bone_global_pose(lower_id).basis*(incoming[hand_id] as Transform3D).basis
+		_set_basis(sk,hand_id,release_basis.slerp(neutral_hand.orthonormalized(),smoothstep(0.0,0.42,u)))
+		for part in ["upperarm_","lowerarm_","hand_"]:
+			var bone:=_bone(part+"r")
+			sk.set_bone_pose(bone,sk.get_bone_pose(bone).interpolate_with(incoming[bone],smoothstep(0.72,1.0,u)))
+	for part in _stow_bone_parts():
+		if part in ["upperarm_","lowerarm_","hand_"]:continue
+		var b:=_bone(part+"r");sk.set_bone_pose(b,(incoming[b] as Transform3D).interpolate_with(sk.get_bone_pose(b),right_weight))
+	# Support hand releases before the dominant hand moves beyond shoulder width.
+	var left_weight:=1.0-smoothstep(0.0,0.12,stow_time)
+	if left_weight>0.0:
+		_grip(sk,"l",chest*stow_start*marker("LeftGrip"),_hand_basis(sk,"l",(chest*stow_start).basis,false),chest)
+		for part in _stow_bone_parts():
+			var b:=_bone(part+"l");sk.set_bone_pose(b,(incoming[b] as Transform3D).interpolate_with(sk.get_bone_pose(b),left_weight))
+	stow_debug={"time":stow_time,"docked":stow_time>=Stow.DOCK_TIME,"right_grip_error":right_error,"reach_error":dominant_reach,"right_weight":right_weight,"left_weight":left_weight}
+
+func _build_stow_harness(sk:Skeleton3D) -> void:
+	var material:=StandardMaterial3D.new()
+	material.albedo_color=Color("343c34");material.roughness=0.9
+	for i in 7:
+		var node:=MeshInstance3D.new();node.name="RifleBackHarness%d"%i
+		var mesh:=BoxMesh.new();mesh.size=Vector3.ONE
+		node.mesh=mesh;node.material_override=material;sk.add_child(node)
+		stow_harness.append(node)
+
+func _update_stow_harness(sk:Skeleton3D) -> void:
+	var chest:=_stow_chest(sk)
+	# Torso-bound webbing and two receiver cradles exist before docking.
+	# The rifle meets these same fixed points; no floating world-space prop.
+	var path:=[Vector3(-0.10,1.08,0.13),Vector3(0.14,1.40,0.10),Vector3(0.16,1.49,-0.02),Vector3(0.13,1.40,-0.15),Vector3(-0.12,1.10,-0.15),Vector3(-0.10,1.08,0.13)]
+	var mechanical:=_mechanical_harness()
+	if mechanical:
+		# Follow the rib casting instead of spanning empty abdominal volume.
+		# The two receiver cradles retain their exact original rifle endpoints.
+		path=[Vector3(-0.065,1.29,0.095),Vector3(0.10,1.43,0.075),Vector3(0.12,1.49,-0.02),Vector3(0.10,1.42,-0.065),Vector3(-0.065,1.29,-0.065),Vector3(-0.065,1.29,0.095)]
+	for i in stow_harness.size():stow_harness[i].visible=equipped or stowing or back_stowed
+	for i in 5:
+		_strap_segment(stow_harness[i],chest*path[i],chest*path[i+1]);stow_harness[i].scale.x=0.018 if mechanical else 0.04
+	var dock:=chest*Stow.dock()
+	_strap_segment(stow_harness[5],chest*(Vector3(-0.06,1.40,-0.065) if mechanical else Vector3(-0.08,1.40,-0.15)),dock*Vector3(0,-0.025,0.14))
+	_strap_segment(stow_harness[6],chest*(Vector3(-0.065,1.29,-0.065) if mechanical else Vector3(-0.12,1.12,-0.15)),dock*Vector3(0,-0.025,-0.14))
+
+	if mechanical:
+		stow_harness[5].scale.x=0.018;stow_harness[6].scale.x=0.018
+
+func _stow_bone_parts() -> Array[String]:
+	return ["upperarm_","lowerarm_","hand_","index_01_","index_02_","index_03_","middle_01_","middle_02_","middle_03_","ring_01_","ring_02_","ring_03_","pinky_01_","pinky_02_","pinky_03_","thumb_01_","thumb_02_","thumb_03_"]

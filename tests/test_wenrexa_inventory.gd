@@ -82,6 +82,7 @@ func run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--720": root.size = Vector2i(1280,720)
 		if arg == "--1440": root.size = Vector2i(2560,1440)
+		if arg == "--compact": root.size = Vector2i(1180,812)
 	field = load("res://scenes/field_run.tscn").instantiate()
 	root.add_child(field)
 	current_scene = field
@@ -91,6 +92,10 @@ func run() -> void:
 	check(not inventory.visible, "Inventory starts closed")
 	await tap(KEY_TAB)
 	check(paused and inventory.visible and hud._menu == "inventory", "Tab opens inventory and pauses gameplay")
+	var dimmer: ColorRect = inventory.get_node_or_null("SceneDimmer")
+	check(dimmer != null and dimmer.get_rect().is_equal_approx(Rect2(Vector2.ZERO, inventory.size))
+		and dimmer.get_index() < inventory.canvas.get_index()
+		and dimmer.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Scene dimmer covers the whole viewport without bands or input interception")
 	check(inventory.grids.size() == 6 and inventory.cells.size() == 252, "Six native grids, 252 interactive cells")
 	check(inventory.items.size() == 23, "All 23 reference inventory items populated")
 	check(not field.player.input_enabled, "Player input isolated while inventory is open")

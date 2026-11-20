@@ -1,0 +1,37 @@
+[
+  {
+    "file": "after-1280x720.png",
+    "sha256": "ad8f0b0695dd65843f081d799b7eb445973cdaaea5e39b6bccf473038f03c080",
+    "bytes": 376994
+  },
+  {
+    "file": "before-1920x1080.png",
+    "sha256": "2d7a6952ae3e28c8887071657e13f1df537ec24f4cd6cb319b41ba91105f1e8d",
+    "bytes": 113306
+  },
+  {
+    "file": "before-1280x720.png",
+    "sha256": "0574dbe3add565d9387023629d3c28c0d489431b0a08e97460b6f7fde2da5663",
+    "bytes": 60305
+  },
+  {
+    "file": "after-1920x1080.png",
+    "sha256": "a240af4c69d76de89bb358148a48d298284efebe20526eea982c9eae5fa77684",
+    "bytes": 794319
+  },
+  {
+    "file": "before-1280x800.png",
+    "sha256": "8116d6762dbfc54018920b343b632a9ee1eb2c1ebe595852b249a1719b0965b9",
+    "bytes": 69481
+  },
+  {
+    "file": "after-1280x800.png",
+    "sha256": "a4e18492264ba6d01be1fb6091f9bc158d46babb133d67e14b3472dcc9602826",
+    "bytes": 462119
+  },
+  {
+    "file": "before-menu.png",
+    "sha256": "69f2c6ddc2e73c21d405078b84e798f2dca769ebd4c3229f4de89f253146652d",
+    "bytes": 58923
+  }
+]

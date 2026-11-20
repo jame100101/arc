@@ -1,0 +1,25 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+PASS seed actual armor helmet
+PASS seed actual armor boots
+PASS actual player grounded
+PASS boots selected after equip
+PASS Back opens actual inventory
+PASS focus selected boots
+DPAD_ROUTE [11, 13, 13, 11]
+PASS D-pad reaches helmet
+PASS A routes to actual armor helmet selection
+PASS Back reopen retains helmet focus
+DROP_ROUTE [11, 13, 12, 12, 12, 14, 14, 14, 14]
+PASS D-pad reaches drop action
+PASS actual drop removes helmet preserves boots
+PASS drop closes inventory
+PASS keyboard Tab still opens
+PASS boots button signal selects actual slot
+PASS G still drops selected boots
+PASS actual mouse click selects boots
+PASS keyboard mouse blocked hint uses Tab not G
+PASS pad blocked hint uses Back
+PASS B closes actual inventory
+RESULT {"failures":[],"passed":19}

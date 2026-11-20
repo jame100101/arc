@@ -34,6 +34,7 @@ func _process_modification() -> void:
 	var active:bool=pose.equipped and pose.usable
 	weight=move_toward(weight,1.0 if active else 0.0,get_process_delta_time()/0.20)
 	if not active:weight=0.0;debug={};return
+	if pose.stowing:weight=1.0-smoothstep(0.76,pose.Stow.DURATION,pose.stow_time)
 	var speed:float=animator.p_speed
 	var dt:=minf(get_process_delta_time(),0.05)
 	# Actual CC0 Running_HoldingRifle trajectory, sampled from the SAME
@@ -79,6 +80,7 @@ func _process_modification() -> void:
 	var lean:=0.10-0.055*chest+0.035*pocket+0.012*seat
 	# Compact ADS leans into the shoulder pocket rather than chasing the gun.
 	var compact_ads:=smoothstep(0.0,1.0,pose.aim_blend)*smoothstep(0.0,1.0,pose.ads_alignment_weight)
+	if pose.stowing:compact_ads=pose.stow_compact_ads
 	yaw+=0.22*compact_ads
 	lean+=0.25*compact_ads
 	var spine1:=_bone("spine_01")

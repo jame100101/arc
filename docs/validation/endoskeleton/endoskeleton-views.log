@@ -1,0 +1,10 @@
+CLOUD_RENDER_DISPLAY=127.0.0.1:949 LOG_DIR=/tmp/arc-display-check/run-9MMPCt
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:364)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+INFO|anim_library=core (CC0 Standard clips only)
+START [X: (1.0, 0.0, 0.0), Y: (0.0, 0.971338, 0.237703), Z: (0.0, -0.237703, 0.971338), O: (-0.203835, 1.190068, 0.291072)]
+SYNC_FAILURES 0
+MAX_GRIP 0.00000028624197 MAX_REACH 0.0

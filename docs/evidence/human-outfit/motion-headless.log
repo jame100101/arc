@@ -1,0 +1,15 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+INFO|anim_library=core (CC0 Standard clips only)
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":false,"cargo":0,"chapter":"01 / WALK - SPRINT - SLIDE","end_position":"(0.0, 0.000899, -2.198873)","equipped":false,"hits":0,"shots":0,"states":{"GROUND":true,"SLIDE":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":false,"cargo":0,"chapter":"02 / JUMP - LAND - ROLL","end_position":"(0.0, 0.000899, 6.007856)","equipped":false,"hits":0,"shots":0,"states":{"AIR":true,"GROUND":true,"ROLL":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":false,"cargo":0,"chapter":"03 / LOW WALL VAULT","end_position":"(-4.7, 0.0009, -2.948038)","equipped":false,"hits":0,"shots":0,"states":{"AIR":true,"GROUND":true,"TRAVERSE":true,"traverse_1":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":false,"cargo":0,"chapter":"04 / PLATFORM MANTLE","end_position":"(8.0, 1.5009, -5.129583)","equipped":false,"hits":0,"shots":0,"states":{"GROUND":true,"TRAVERSE":true,"traverse_2":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":false,"cargo":1,"chapter":"05 / SUPPLY CASE INTERACTION","end_position":"(-5.3, 0.000078, 5.2)","equipped":false,"hits":0,"shots":0,"states":{"GROUND":true}}
+CHAPTER {"ammo":24,"armor":true,"attacks":0,"back_stowed":false,"cargo":1,"chapter":"06 / PICK UP AND EQUIP ARMOR","end_position":"(2.7, 0.000078, 10.0)","equipped":false,"hits":0,"shots":0,"states":{"GROUND":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":false,"cargo":1,"chapter":"07 / RIFLE PICKUP - EQUIP","end_position":"(1.0, 0.000078, 13.8)","equipped":true,"hits":0,"shots":0,"states":{"GROUND":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":false,"cargo":1,"chapter":"08 / AIM - FIRE - RELOAD","end_position":"(3.2, 0.000078, 12.0)","equipped":true,"hits":0,"shots":4,"states":{"GROUND":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":true,"cargo":1,"chapter":"09 / ORIGINAL BACK STOW","end_position":"(3.2, 0.000078, 12.0)","equipped":false,"hits":0,"shots":4,"states":{"GROUND":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":0,"back_stowed":true,"cargo":1,"chapter":"10 / SWORD PICKUP - EQUIP","end_position":"(-2.0, 0.000078, 14.65)","equipped":false,"hits":0,"shots":4,"states":{"GROUND":true}}
+CHAPTER {"ammo":24,"armor":false,"attacks":2,"back_stowed":true,"cargo":1,"chapter":"11 / SWORD CUTS - GUARD","end_position":"(3.2, 0.000078, 13.6)","equipped":false,"hits":2,"shots":4,"states":{"GROUND":true}}
+SYSTEMS_END frames=590

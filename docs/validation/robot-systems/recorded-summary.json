@@ -1,0 +1,780 @@
+{
+  "frames": 1404,
+  "fps": 20,
+  "duration_seconds": 70.2,
+  "chapters": [
+    {
+      "title": "01 / WALK - SPRINT - SLIDE",
+      "start_frame": 0,
+      "start_seconds": 0.0,
+      "end_frame": 59,
+      "duration_seconds": 3.0
+    },
+    {
+      "title": "02 / JUMP - LAND - ROLL",
+      "start_frame": 60,
+      "start_seconds": 3.0,
+      "end_frame": 109,
+      "duration_seconds": 2.5
+    },
+    {
+      "title": "03 / LOW WALL VAULT",
+      "start_frame": 110,
+      "start_seconds": 5.5,
+      "end_frame": 149,
+      "duration_seconds": 2.0
+    },
+    {
+      "title": "04 / PLATFORM MANTLE",
+      "start_frame": 150,
+      "start_seconds": 7.5,
+      "end_frame": 189,
+      "duration_seconds": 2.0
+    },
+    {
+      "title": "05 / SUPPLY CASE INTERACTION",
+      "start_frame": 190,
+      "start_seconds": 9.5,
+      "end_frame": 229,
+      "duration_seconds": 2.0
+    },
+    {
+      "title": "06 / PICK UP AND EQUIP ARMOR",
+      "start_frame": 230,
+      "start_seconds": 11.5,
+      "end_frame": 269,
+      "duration_seconds": 2.0
+    },
+    {
+      "title": "07 / RIFLE PICKUP - EQUIP",
+      "start_frame": 270,
+      "start_seconds": 13.5,
+      "end_frame": 329,
+      "duration_seconds": 3.0
+    },
+    {
+      "title": "08 / AIM - FIRE - RELOAD",
+      "start_frame": 330,
+      "start_seconds": 16.5,
+      "end_frame": 429,
+      "duration_seconds": 5.0
+    },
+    {
+      "title": "09 / ORIGINAL BACK STOW",
+      "start_frame": 430,
+      "start_seconds": 21.5,
+      "end_frame": 464,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "10 / SWORD PICKUP - EQUIP",
+      "start_frame": 465,
+      "start_seconds": 23.25,
+      "end_frame": 524,
+      "duration_seconds": 3.0
+    },
+    {
+      "title": "11 / SWORD CUTS - GUARD",
+      "start_frame": 525,
+      "start_seconds": 26.25,
+      "end_frame": 589,
+      "duration_seconds": 3.25
+    },
+    {
+      "title": "12 / AXE PICKUP - EQUIP - ACTION",
+      "start_frame": 590,
+      "start_seconds": 29.5,
+      "end_frame": 661,
+      "duration_seconds": 3.6
+    },
+    {
+      "title": "12 / SPEAR PICKUP - EQUIP - ACTION",
+      "start_frame": 662,
+      "start_seconds": 33.1,
+      "end_frame": 733,
+      "duration_seconds": 3.6
+    },
+    {
+      "title": "12 / SHIELD PICKUP - EQUIP - ACTION",
+      "start_frame": 734,
+      "start_seconds": 36.7,
+      "end_frame": 805,
+      "duration_seconds": 3.6
+    },
+    {
+      "title": "13 / PHYSICAL CRATE PUSH",
+      "start_frame": 806,
+      "start_seconds": 40.3,
+      "end_frame": 855,
+      "duration_seconds": 2.5
+    },
+    {
+      "title": "14 / ARMOR SLOT - HELMET",
+      "start_frame": 856,
+      "start_seconds": 42.8,
+      "end_frame": 890,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "14 / ARMOR SLOT - SHOULDER_L",
+      "start_frame": 891,
+      "start_seconds": 44.55,
+      "end_frame": 925,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "14 / ARMOR SLOT - SHOULDER_R",
+      "start_frame": 926,
+      "start_seconds": 46.3,
+      "end_frame": 960,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "14 / ARMOR SLOT - GLOVE_L",
+      "start_frame": 961,
+      "start_seconds": 48.05,
+      "end_frame": 995,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "14 / ARMOR SLOT - GLOVE_R",
+      "start_frame": 996,
+      "start_seconds": 49.8,
+      "end_frame": 1030,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "14 / ARMOR SLOT - BELT",
+      "start_frame": 1031,
+      "start_seconds": 51.55,
+      "end_frame": 1065,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "14 / ARMOR SLOT - LEGS",
+      "start_frame": 1066,
+      "start_seconds": 53.3,
+      "end_frame": 1100,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "14 / ARMOR SLOT - BOOTS",
+      "start_frame": 1101,
+      "start_seconds": 55.05,
+      "end_frame": 1135,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "15 / EQUIPMENT INVENTORY",
+      "start_frame": 1136,
+      "start_seconds": 56.8,
+      "end_frame": 1165,
+      "duration_seconds": 1.5
+    },
+    {
+      "title": "14 / SECOND SUPPLY CASE",
+      "start_frame": 1166,
+      "start_seconds": 58.3,
+      "end_frame": 1200,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "15 / RECOVER POWER CELL",
+      "start_frame": 1201,
+      "start_seconds": 60.05,
+      "end_frame": 1235,
+      "duration_seconds": 1.75
+    },
+    {
+      "title": "16 / INSTALL CELL - OPEN GATE",
+      "start_frame": 1236,
+      "start_seconds": 61.8,
+      "end_frame": 1299,
+      "duration_seconds": 3.2
+    },
+    {
+      "title": "17 / EXTRACTION TIMER",
+      "start_frame": 1300,
+      "start_seconds": 65.0,
+      "end_frame": 1383,
+      "duration_seconds": 4.2
+    },
+    {
+      "title": "18 / PAUSE MENU",
+      "start_frame": 1384,
+      "start_seconds": 69.2,
+      "end_frame": 1403,
+      "duration_seconds": 1.0
+    }
+  ],
+  "checks": {
+    "slide_observed": true,
+    "air_observed": true,
+    "roll_observed": true,
+    "vault_observed": true,
+    "mantle_observed": true,
+    "rifle_equipped": true,
+    "four_accepted_shots": true,
+    "reload_accepted": true,
+    "back_stow_completed": true,
+    "sword_equipped": true,
+    "sword_hit_observed": true,
+    "two_supply_cases": true,
+    "battery_recovered": true,
+    "gate_powered_open": true,
+    "extraction_completed": true,
+    "weapon_axe": true,
+    "weapon_spear": true,
+    "weapon_shield": true,
+    "armor_helmet": true,
+    "armor_shoulder_l": true,
+    "armor_shoulder_r": true,
+    "armor_glove_l": true,
+    "armor_glove_r": true,
+    "armor_belt": true,
+    "armor_legs": true,
+    "armor_boots": true
+  },
+  "events": [
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": false,
+      "cargo": 0,
+      "chapter": "01 / WALK - SPRINT - SLIDE",
+      "end_position": "(0.0, 0.000899, -2.198873)",
+      "equipped": false,
+      "hits": 0,
+      "shots": 0,
+      "states": {
+        "GROUND": true,
+        "SLIDE": true
+      }
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": false,
+      "cargo": 0,
+      "chapter": "02 / JUMP - LAND - ROLL",
+      "end_position": "(0.0, 0.000899, 6.007856)",
+      "equipped": false,
+      "hits": 0,
+      "shots": 0,
+      "states": {
+        "AIR": true,
+        "GROUND": true,
+        "ROLL": true
+      }
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": false,
+      "cargo": 0,
+      "chapter": "03 / LOW WALL VAULT",
+      "end_position": "(-4.7, 0.0009, -2.948038)",
+      "equipped": false,
+      "hits": 0,
+      "shots": 0,
+      "states": {
+        "AIR": true,
+        "GROUND": true,
+        "TRAVERSE": true,
+        "traverse_1": true
+      }
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": false,
+      "cargo": 0,
+      "chapter": "04 / PLATFORM MANTLE",
+      "end_position": "(8.0, 1.5009, -5.129583)",
+      "equipped": false,
+      "hits": 0,
+      "shots": 0,
+      "states": {
+        "GROUND": true,
+        "TRAVERSE": true,
+        "traverse_2": true
+      }
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": false,
+      "cargo": 1,
+      "chapter": "05 / SUPPLY CASE INTERACTION",
+      "end_position": "(-5.3, 0.000078, 5.2)",
+      "equipped": false,
+      "hits": 0,
+      "shots": 0,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "ammo": 24,
+      "armor": true,
+      "attacks": 0,
+      "back_stowed": false,
+      "cargo": 1,
+      "chapter": "06 / PICK UP AND EQUIP ARMOR",
+      "end_position": "(2.7, 0.000078, 10.0)",
+      "equipped": false,
+      "hits": 0,
+      "shots": 0,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "rifle_equip_result": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": false,
+      "cargo": 1,
+      "chapter": "07 / RIFLE PICKUP - EQUIP",
+      "end_position": "(1.0, 0.000078, 13.8)",
+      "equipped": true,
+      "hits": 0,
+      "shots": 0,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "fire_result": true
+    },
+    {
+      "fire_result": true
+    },
+    {
+      "fire_result": true
+    },
+    {
+      "fire_result": true
+    },
+    {
+      "reload_result": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": false,
+      "cargo": 1,
+      "chapter": "08 / AIM - FIRE - RELOAD",
+      "end_position": "(3.2, 0.000078, 12.0)",
+      "equipped": true,
+      "hits": 0,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "stow_result": false
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "09 / ORIGINAL BACK STOW",
+      "end_position": "(3.2, 0.000078, 12.0)",
+      "equipped": false,
+      "hits": 0,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "sword_equip_result": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 0,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "10 / SWORD PICKUP - EQUIP",
+      "end_position": "(-2.0, 0.000078, 14.65)",
+      "equipped": false,
+      "hits": 0,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "attack_result": true
+    },
+    {
+      "attack_result": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 2,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "11 / SWORD CUTS - GUARD",
+      "end_position": "(3.2, 0.000078, 13.6)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "equip": "axe",
+      "result": true
+    },
+    {
+      "attack_result": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 3,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "12 / AXE PICKUP - EQUIP - ACTION",
+      "end_position": "(-5.1, 0.000078, 14.65)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "equip": "spear",
+      "result": true
+    },
+    {
+      "attack_result": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "12 / SPEAR PICKUP - EQUIP - ACTION",
+      "end_position": "(-8.2, 0.000078, 14.65)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "equip": "shield",
+      "result": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "12 / SHIELD PICKUP - EQUIP - ACTION",
+      "end_position": "(-11.3, 0.000078, 14.65)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "crate_position": "(-2.782976, 0.531222, 3.193742)"
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "13 / PHYSICAL CRATE PUSH",
+      "end_position": "(-2.802073, 0.000899, 4.942202)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "armor_slot": "helmet",
+      "equipped": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "14 / ARMOR SLOT - HELMET",
+      "end_position": "(5.8, 0.000078, 13.2)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "armor_slot": "shoulder_l",
+      "equipped": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "14 / ARMOR SLOT - SHOULDER_L",
+      "end_position": "(8.5, 0.000078, 13.2)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "armor_slot": "shoulder_r",
+      "equipped": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "14 / ARMOR SLOT - SHOULDER_R",
+      "end_position": "(11.2, 0.000078, 13.2)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "armor_slot": "glove_l",
+      "equipped": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "14 / ARMOR SLOT - GLOVE_L",
+      "end_position": "(5.8, 0.000078, 9.2)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "armor_slot": "glove_r",
+      "equipped": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "14 / ARMOR SLOT - GLOVE_R",
+      "end_position": "(8.5, 0.000078, 9.2)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "armor_slot": "belt",
+      "equipped": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "14 / ARMOR SLOT - BELT",
+      "end_position": "(11.2, 0.000078, 9.2)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "armor_slot": "legs",
+      "equipped": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "14 / ARMOR SLOT - LEGS",
+      "end_position": "(-5.5, 0.000078, 13.2)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "armor_slot": "boots",
+      "equipped": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "14 / ARMOR SLOT - BOOTS",
+      "end_position": "(-8.5, 0.000078, 13.2)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 1,
+      "chapter": "15 / EQUIPMENT INVENTORY",
+      "end_position": "(0.0, 0.000078, 10.0)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 2,
+      "chapter": "14 / SECOND SUPPLY CASE",
+      "end_position": "(7.0, 1.500078, -4.7)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "battery": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 2,
+      "chapter": "15 / RECOVER POWER CELL",
+      "end_position": "(-5.5, 0.000078, -9.6)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "gate_y": 6.0,
+      "powered": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 2,
+      "chapter": "16 / INSTALL CELL - OPEN GATE",
+      "end_position": "(4.5, 0.000078, -14.3)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "mission_completed": true
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 2,
+      "chapter": "17 / EXTRACTION TIMER",
+      "end_position": "(0.0, 0.000078, -23.5)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    },
+    {
+      "ammo": 24,
+      "armor": false,
+      "attacks": 4,
+      "back_stowed": true,
+      "cargo": 2,
+      "chapter": "18 / PAUSE MENU",
+      "end_position": "(0.0, 0.000078, -23.5)",
+      "equipped": false,
+      "hits": 2,
+      "shots": 4,
+      "states": {
+        "GROUND": true
+      }
+    }
+  ],
+  "limits": "software-render actual field_run; synthetic action presses and public gameplay calls; teleports only between chapters; not human acceptance",
+  "missing": [
+    "No flight/glider/flyer system exists in current controller"
+  ]
+}
