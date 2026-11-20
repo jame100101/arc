@@ -148,3 +148,21 @@ done
 timeout 40 "$godot" --headless --path "$project" --script res://tests/test_ridge_relay_objective.gd 2>&1 | tee "$out/ridge-state.log"
 ! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$out/ridge-state.log"
 grep -Fq 'ARC_RIDGE_OBJECTIVE 20 checks 0 failures' "$out/ridge-state.log"
+
+# The optional contract is attached only after the actual sixth main clear.
+for mode in locked abandon failure side; do
+  (
+    dir="$out/ridge-signal-$mode"
+    mkdir -p "$dir"/{home,data,config,cache}
+    if [[ "$mode" != locked ]]; then cp -a "$out/ridge-ridge/data/." "$dir/data"; fi
+    export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+    if [[ "$mode" == side ]]; then modes=(side replay read); else modes=("$mode"); fi
+    for step in "${modes[@]}"; do
+      timeout 165 "$godot" --headless --path "$project" --fixed-fps 60 \
+        --script res://tests/test_ridge_signal_input.gd -- "--mode=$step" "--evidence=$dir/$step.json" 2>&1 | tee "$dir/$step.log"
+      if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/$step.log"; then exit 1; fi
+      grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dir/$step.log"
+      test -s "$dir/$step.json"
+    done
+  )
+done

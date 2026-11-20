@@ -86,3 +86,14 @@ grep -Eq '^RIDGE_INPUT_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/m6-route.l
 test -s "$dest/01-ridge-defense.png"
 test -s "$dest/02-ridge-settlement.png"
 ! cmp -s "$dest/01-ridge-defense.png" "$dest/02-ridge-settlement.png"
+
+# The opt-in contract retains the previous six genuinely earned clears.
+XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache" \
+  timeout 175 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
+  --path "$project" --fixed-fps 60 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x800 \
+  --script res://tests/test_ridge_signal_input.gd -- --mode=side "--visual-dir=$dest" "--evidence=$dest/ridge-signal-route.json" 2>&1 | tee "$dest/ridge-signal-route.log"
+if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/ridge-signal-route.log"; then exit 1; fi
+grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/ridge-signal-route.log"
+test -s "$dest/01-signal-cache.png"
+test -s "$dest/02-signal-settlement.png"
+! cmp -s "$dest/01-signal-cache.png" "$dest/02-signal-settlement.png"

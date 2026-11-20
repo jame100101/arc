@@ -12,9 +12,19 @@ const EXTRACT_SECONDS := 3.0
 const Defense = preload("res://scripts/campaign/ridge_relay_objective.gd")
 const Guard = preload("res://scripts/enemies/ridge_relay_guard.gd")
 const RELAY_RADIUS := 3.0
+const Jammer = preload("res://scripts/enemies/ridge_jammer.gd")
+const SIDE_HOLD_SECONDS := 1.7
+const JAMMER_LOCATION := Vector3(6.0, 0.0, 3.0)
+const CACHE_LOCATION := Vector3(0.0, 0.8, 0.0)
 
 var ready_for_play := false
 var defense := Defense.new()
+var side_contract := false
+var side_jammer: StaticBody3D
+var side_disabled := false
+var side_sampled := false
+var _side_target: Dictionary = {}
+var _cache_mesh: MeshInstance3D
 var _actors: Array[Node3D] = []
 var defended := false
 var _setup_failed := false
@@ -49,6 +59,7 @@ func _ready() -> void:
 	defense.reset_for_sortie()
 	_add_field_gear()
 	_request_release = Input.is_action_pressed("interact")
+	side_contract = ArcCampaign.pending_mission(self) == Catalog.RIDGE_SIDE_ID
 	var error: Error = ArcCampaign.bind_world(self)
 	if error != OK:
 		$FieldControls.set_menu_open(true)
@@ -62,6 +73,7 @@ func _ready() -> void:
 		dialog.canceled.connect(_return_to_menu)
 		dialog.popup_centered.call_deferred()
 		return
+	if side_contract: _start_side()
 	ready_for_play = true
 	_publish({})
 	map_ready.emit()
@@ -135,7 +147,7 @@ func _physics_process(delta: float) -> void:
 	if not held: _request_release = false
 	var enabled: bool = player.input_enabled and _character_can_act() and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
 	if not _character_can_act(): defense.cancel_sortie()
-	defense.advance(dt, _at_relay(), enabled and not _setup_failed and not completed)
+	if not side_contract: defense.advance(dt, _at_relay(), enabled and not _setup_failed and not completed)
 	var target := _nearest_target()
 	var usable := enabled and not completed and _can_use(target)
 	var id := str(target.get("id", ""))
@@ -153,12 +165,13 @@ func _physics_process(delta: float) -> void:
 		_hold += dt
 		if target.kind == "weapon":
 			melee.preview_pickup(target, clampf(_hold / HOLD_SECONDS, 0.0, 1.0))
-		if _hold >= HOLD_SECONDS and (target.kind != "weapon" or melee.pickup_contact_ready()):
+		var required_hold := SIDE_HOLD_SECONDS if target.kind == "ridge_signal" else HOLD_SECONDS
+		if _hold >= required_hold and (target.kind != "weapon" or melee.pickup_contact_ready()):
 			_commit(target)
 			target = {}
 			cancel_interaction()
 	if not completed:
-		if enabled and defended and _in_exit():
+		if enabled and (side_sampled if side_contract else defended) and _in_exit():
 			extraction = minf(1.0, extraction + dt / EXTRACT_SECONDS)
 			if extraction >= 1.0:
 				completed = true
@@ -178,6 +191,7 @@ func _nearest_target() -> Dictionary:
 	_gear.append_array(armor.targets)
 	_gear.append_array(melee.targets)
 	_gear.append_array(firearm.targets)
+	if side_contract and not _side_target.is_empty(): _gear.append(_side_target)
 	for item in _gear:
 		if item.taken: continue
 		var point: Vector3 = item.point
@@ -196,6 +210,7 @@ func _can_use(target: Dictionary) -> bool:
 		"rifle": return firearm.can_pickup(target)
 		"weapon": return melee.can_pickup(target) and melee.can_reach_pickup(target)
 		"armor": return armor.can_equip(target)
+		"ridge_signal": return side_contract and side_disabled and not side_sampled and not _setup_failed and ArcCampaign.owns(self)
 
 	return false
 
@@ -208,8 +223,58 @@ func _commit(target: Dictionary) -> void:
 			if not melee.pickup_from(target, true): return
 		"armor":
 			if not armor.equip_from(target): return
+		"ridge_signal":
+			side_sampled = true
+			target.taken = true
+			_cache_mesh.hide()
+			_set_beacon(Color("#75d9a7"))
 
 	interaction_committed.emit(str(target.id))
+
+func _start_side() -> void:
+	if is_instance_valid(side_jammer):
+		side_jammer.set_physics_process(false)
+		side_jammer.set_deferred("collision_layer", 0)
+		side_jammer.set_deferred("collision_mask", 0)
+		side_jammer.queue_free()
+	if is_instance_valid(_cache_mesh):
+		_cache_mesh.queue_free()
+	side_disabled = false
+	side_sampled = false
+	var scanner := Jammer.new()
+	scanner.position = JAMMER_LOCATION
+	add_child(scanner)
+	if scanner.setup(player, melee) != OK:
+		scanner.queue_free()
+		side_jammer = null
+		_setup_failed = true
+		_side_target = {}
+		return
+	side_jammer = scanner
+	scanner.defeated.connect(_side_defeat.bind(scanner), CONNECT_ONE_SHOT)
+	_cache_mesh = MeshInstance3D.new()
+	var shape := PrismMesh.new()
+	shape.size = Vector3(0.42, 0.40, 0.24)
+	_cache_mesh.mesh = shape
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("#6d9a96")
+	material.metallic = 0.45
+	material.roughness = 0.64
+	_cache_mesh.material_override = material
+	_cache_mesh.position = CACHE_LOCATION - Vector3.UP * 0.45
+	add_child(_cache_mesh)
+	_side_target = {"id":Catalog.RIDGE_SIGNAL_SAMPLED, "point": to_global(CACHE_LOCATION),
+		"taken":false, "kind":"ridge_signal", "action":"下载干扰样本"}
+	_set_beacon(Color("#e59569"))
+
+func _side_defeat(scanner: StaticBody3D) -> void:
+	if not is_instance_valid(scanner) or scanner != side_jammer or scanner.is_queued_for_deletion():
+		return
+	if not side_contract or side_disabled or not _character_can_act() or not ArcCampaign.owns(self):
+		return
+	side_disabled = true
+	_set_beacon(Color("#8eafca"))
+	interaction_committed.emit(Catalog.RIDGE_JAMMER_DISABLED)
 
 func _at_relay() -> bool:
 	var offset := player.global_position - relay_center
@@ -272,8 +337,15 @@ func _publish(target: Dictionary) -> void:
 	if _setup_failed: details[1] = "遭遇未能启动，请暂停并重新部署"
 	var marker: Vector3 = EXIT_CENTER + Vector3.UP if step >= 2 else relay_center + Vector3.UP
 	var label := "北侧撤离点" if step >= 2 else "山脊中继区"
+	if side_contract:
+		step = 3 if completed else 2 if side_sampled else 1 if side_disabled else 0
+		objectives = ["停用干扰装置", "返回中继区下载样本", "样本已下载，前往北侧撤离点", "撤离完成"]
+		details = ["装置会蓄能，借遮挡打断它", "在中继区按住交互键", "在北侧撤离点停留三秒", "撤离完成"]
+		if _setup_failed: details[0] = "装置未能启动，请重新部署"
+		marker = EXIT_CENTER + Vector3.UP if step >= 2 else to_global(CACHE_LOCATION if side_disabled else JAMMER_LOCATION + Vector3.UP)
+		label = "北侧撤离点" if step >= 2 else "中继样本" if side_disabled else "干扰装置"
 	var ready := _can_use(target) and not completed
-	if not target.is_empty():
+	if not target.is_empty() and not (target.get("kind") == "ridge_signal" and not side_disabled):
 		marker = target.point
 		label = _target_label(str(target.id))
 	var kind := str(target.get("kind", ""))
@@ -281,11 +353,11 @@ func _publish(target: Dictionary) -> void:
 	_cached_state = {
 		"step":step, "objective_zh":objectives[step], "objective_detail":details[step],
 		"cargo":{"supplies":0, "battery":0}, "supplies":0, "battery":false,
-		"powered":defended, "defense_wave":defense.wave, "defense_remaining":defense.remaining_enemies(), "defense_seconds":defense.relay_seconds, "extraction":extraction, "extraction_seconds":EXTRACT_SECONDS, "completed":completed,
+		"powered":defended, "defense_wave":defense.wave, "defense_remaining":defense.remaining_enemies(), "defense_seconds":defense.relay_seconds, "side_contract":side_contract, "side_disabled":side_disabled, "side_sampled":side_sampled, "extraction":extraction, "extraction_seconds":EXTRACT_SECONDS, "completed":completed,
 		"interaction_kind":kind, "interaction_id":str(target.get("id", "")), "interaction_name":action,
 		"interaction_requires_release":_request_release, "interaction_tap":kind in ["rifle","armor"],
 		"interaction_finishing_pickup":kind == "weapon" and not _active_id.is_empty(),
-		"interaction_progress":clampf(_hold / HOLD_SECONDS, 0.0, 1.0), "interaction_ready":ready,
+		"interaction_progress":clampf(_hold / (SIDE_HOLD_SECONDS if kind == "ridge_signal" else HOLD_SECONDS), 0.0, 1.0), "interaction_ready":ready,
 		"target_world":marker, "target_label":label, "target_visible":not completed,
 		"distance":player.global_position.distance_to(marker), "status":details[step],
 		"inventory_manifest":[], "player_stats":get_player_stats(),
@@ -300,6 +372,7 @@ func get_player_stats() -> Dictionary:
 	return vitals.get_state() if is_instance_valid(vitals) else {}
 
 func _target_label(id: String) -> String:
+	if id == Catalog.RIDGE_SIGNAL_SAMPLED: return "中继样本"
 	if id == "rifle": return "训练步枪"
 	if id.begins_with("weapon_"): return str(melee.Catalog.DATA.get(id.trim_prefix("weapon_"), {}).get("name", "武器"))
 	for item in armor.targets:
@@ -331,4 +404,5 @@ func restart_run() -> void:
 	armor.reset_for_run()
 	melee.reset_for_run()
 	firearm.reset_for_run()
+	if side_contract: _start_side()
 	cancel_interaction()

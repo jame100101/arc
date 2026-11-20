@@ -20,6 +20,10 @@ const RIDGE_MISSION_ID := "ridge_relay_defense"
 const RIDGE_DEFENDED := "ridge_defended"
 const RIDGE_REWARD := "ridge_relay_record"
 const RIDGE_SCENE := "res://scenes/maps/ridge_outpost.tscn"
+const RIDGE_SIDE_ID := "ridge_signal_cache"
+const RIDGE_JAMMER_DISABLED := "ridge_jammer_disabled"
+const RIDGE_SIGNAL_SAMPLED := "ridge_signal_sampled"
+const RIDGE_SIDE_REWARD := "ridge_signal_archive"
 const FOREST_SCENE := "res://scenes/maps/pine_forest.tscn"
 const DEPOT_SCENE := "res://scenes/maps/depot_yard.tscn"
 const MAP_ID := "pine_forest"
@@ -28,13 +32,23 @@ const RELAY_EVENT := "console"
 const REWARD_ITEM := "pine_recovery_token"
 
 static func scene_for(id: String) -> String:
-	if id == RIDGE_MISSION_ID: return RIDGE_SCENE
+	if id in [RIDGE_MISSION_ID, RIDGE_SIDE_ID]: return RIDGE_SCENE
 	if id == FLOOD_MISSION_ID: return FLOOD_SCENE
 	if id == DEPOT_MISSION_ID: return DEPOT_SCENE
 	if id in [MISSION_ID, RELAY_MISSION_ID, SURVEY_MISSION_ID]: return FOREST_SCENE
 	return ""
 
 static func get_mission(id: String) -> Dictionary:
+	if id == RIDGE_SIDE_ID:
+		return {
+			"id": RIDGE_SIDE_ID,
+			"map_id": "ridge_outpost",
+			"required_interactions": [],
+			"relay_interaction": RIDGE_JAMMER_DISABLED,
+			"post_relay_interactions": [RIDGE_SIGNAL_SAMPLED],
+			"rewards": {RIDGE_SIDE_REWARD: 1},
+			"unlocks": [],
+		}
 	if id == RIDGE_MISSION_ID:
 		return {
 			"id": RIDGE_MISSION_ID,
@@ -43,7 +57,7 @@ static func get_mission(id: String) -> Dictionary:
 			"relay_interaction": "",
 			"post_relay_interactions": [],
 			"rewards": {RIDGE_REWARD: 1},
-			"unlocks": [],
+			"unlocks": [RIDGE_SIDE_ID],
 		}
 	if id == FLOOD_MISSION_ID:
 		return {

@@ -135,6 +135,8 @@ func _on_interaction_committed(id: String) -> void:
 	if bool(_state.get("relay_run", false)):
 		messages["console"] = "中继已启动 / 沿原路取回记录"
 		messages["relay_cache"] = "记录已收纳 / 返回南侧营地"
+	if id == "ridge_jammer_disabled": messages[id] = "干扰已停止 · 读取中继样本"
+	if id == "ridge_signal_sampled": messages[id] = "样本已下载 · 从北侧撤离"
 	if id == "ridge_defended": messages[id] = "中继传输完成 · 前往北侧撤离"
 	if id == "floodway_crossed": messages[id] = "过渠路线已记录 · 从北岸撤离"
 	if id == "depot_power": messages[id] = "供电已恢复 · 等待闸门开启"
@@ -544,7 +546,7 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 			_surface.draw_rect(bar, Color(1, 1, 1, 0.24))
 			_surface.draw_rect(Rect2(bar.position, Vector2(bar.size.x * progress, bar.size.y)), FIELD_WHITE)
 		return
-	if _state.get("interaction_kind", "") == "depot_control" and ready:
+	if _state.get("interaction_kind", "") in ["depot_control", "ridge_signal"] and ready:
 		p.x = minf(p.x, 1018.0)
 		p = _safe_prompt_position(p, Vector2(204, 42), Vector2(8, -20))
 		var action := str(_state.get("interaction_name", ""))
@@ -688,7 +690,10 @@ func _draw_campaign_settlement() -> void:
 		var dispatches := int(rewards.get("depot_manifest", 0))
 		var floodway_reports := int(rewards.get("floodway_report", 0))
 		var ridge_records := int(rewards.get("ridge_relay_record", 0))
-		if ridge_records > 0:
+		var signal_archives := int(rewards.get("ridge_signal_archive", 0))
+		if signal_archives > 0:
+			detail = "已存入仓库：干扰源档案 ×%d" % signal_archives
+		elif ridge_records > 0:
 			detail = "战役主线完成 · 中继记录 ×%d 已入库" % ridge_records
 		elif floodway_reports > 0:
 			detail = "已存入仓库：水道测线报告 ×%d" % floodway_reports
