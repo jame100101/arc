@@ -31,6 +31,8 @@ func _deploy_signal() -> bool:
 	var active: Dictionary = snapshot().get("active", {})
 	_sortie_id = str(active.get("id", ""))
 	_spawn_health = int(mission.get_player_stats().get("health", 0))
+	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"ridge_jammer": Vector2(6, 3)},
+		"ridge_jammer", "optional spawn shows actual jammer only, never main relay"): return false
 	return check(player.input_enabled and player.is_on_floor() and not paused
 		and absf(player.global_position.z - 12.0) < 0.55 and active.get("mission_id") == SIDE and not _sortie_id.is_empty()
 		and mission.get("side_contract") and _no_main_wave(),
@@ -103,6 +105,8 @@ func _run_sample(test_negative: bool) -> bool:
 			{"landed_pulses": jammer.landed_pulses, "initial_hp": _spawn_health, "hp": hp}): return false
 		if not await _grounded(RELAY, "scanner ring before engaging the jammer"): return false
 	if not await _fire_at_jammer(jammer) or not await _grounded(RELAY, "return to scanner after jammer shutdown"): return false
+	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"ridge_signal_sample": Vector2.ZERO},
+		"ridge_signal_sample", "ordinary jammer shutdown replaces marker with sample"): return false
 	if not _pending_signal([DISABLED], "disabled emitter alone does not grant the sample or payout"): return false
 	if not check(mission.get_ui_state().get("interaction_id") == SAMPLED and mission.get_ui_state().get("interaction_ready"),
 		"actual scanner becomes available after jammer shutdown"):
@@ -124,6 +128,8 @@ func _run_sample(test_negative: bool) -> bool:
 	await ticks(134)
 	push_key(KEY_E, false)
 	await ticks(8)
+	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"extraction": Vector2(0, -13)},
+		"extraction", "real sampled signal replaces sample with north exit"): return false
 	return _pending_signal([DISABLED, SAMPLED], "held E records a real signal sample and still no payout before exit")
 
 func _run_exit() -> bool:

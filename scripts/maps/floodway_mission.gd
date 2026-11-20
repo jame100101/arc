@@ -281,6 +281,21 @@ func _track_crossing() -> void:
 func _at_gate(point: Vector3, center: Vector3) -> bool:
 	return absf(point.x - center.x) <= 1.75 and absf(point.z - center.z) <= 0.72 and absf(point.y - center.y) <= 0.45
 
+func minimap_floor_bodies() -> Array[Node3D]:
+	return [$BankSouth, $BankNorth]
+
+func minimap_markers() -> Array[Dictionary]:
+	if completed: return []
+	if crossed:
+		return [{"id": "extraction", "kind": "exit", "world": $ExitCenter.global_position, "active": true}]
+	var east: Array[Marker3D] = [$EastEntry, $EastMid, $EastFar]
+	var west: Array[Marker3D] = [$WestEntry, $WestMid, $WestFar]
+	var east_active := route_kind == "east" or (route_kind.is_empty() and player.global_position.x > 2.0)
+	return [
+		{"id": "east_crossing", "kind": "console", "world": east[mini(route_stage, 2) if route_kind == "east" else 0].global_position, "active": east_active},
+		{"id": "west_crossing", "kind": "console", "world": west[mini(route_stage, 2) if route_kind == "west" else 0].global_position, "active": not east_active},
+	]
+
 func _publish(target: Dictionary) -> void:
 	var step := 2 if completed else 1 if crossed else 0
 	var objectives := ["沿西侧高桥或东侧低桥穿越泄洪渠", "穿越已记录，前往北岸出口", "撤离完成"]

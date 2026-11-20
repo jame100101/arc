@@ -15,6 +15,16 @@ const FAR_BANK := -11.0
 const EXIT := Vector3(0, 0, -13)
 var visual_dir := ""
 
+const MinimapRouteProbe = preload("res://tests/minimap_route_probe.gd")
+
+func _accept_minimap(bounds: Rect2, expected: Dictionary, chosen: String, label: String) -> bool:
+	var result := MinimapRouteProbe.actor_map(mission, player, bounds, expected, chosen)
+	return check(result.ok, "live minimap " + label, result)
+
+func _accept_crossing_map(east_z: float, west_z: float, chosen: String, label: String) -> bool:
+	return _accept_minimap(MinimapRouteProbe.FLOOD, {"east_crossing": Vector2(5.5, east_z),
+		"west_crossing": Vector2(-13.0, west_z)}, chosen, label)
+
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--visual-dir="):
@@ -47,6 +57,7 @@ func _deploy() -> bool:
 	mission = current_scene
 	player = mission.get_node("Player")
 	await ticks(12)
+	if not _accept_crossing_map(5.3, 4.7, "west_crossing", "spawn has both entries, no clipped exit"): return false
 	return check(_at_spawn() and str(snapshot().get("active", {}).get("mission_id", "")) == FLOODWAY_ID,
 		"campaign binds to the actual grounded floodway scene", {"spawn": str(player.global_position)})
 
@@ -94,10 +105,13 @@ func _walk_clean(kind: String) -> bool:
 			if not await _wait_phase("wet", 0.85): return false
 			if not check(_stage() == 2 and str(mission.get("route_kind")) == "west",
 				"west route remains valid through actual flow", {"stage": _stage()}): return false
+			if not _accept_crossing_map(5.3, -4.7, "west_crossing", "west midway advances west marker only"): return false
 	if not check(bool(mission.get("crossed")) and str(mission.get("route_kind")) == kind,
 		"observed legitimate ordered crossing on " + kind,
 		{"route": mission.get("route_kind"), "stage": _stage(), "phase": _phase()}): return false
 	if not _pending([EVENT], 4, "crossing records exactly one event but not the reward"): return false
+	if not _accept_minimap(MinimapRouteProbe.FLOOD, {"extraction": Vector2(0, -13)},
+		"extraction", "valid crossing exposes north exit only"): return false
 	return await _finish_at_exit()
 
 func _finish_at_exit() -> bool:
@@ -120,11 +134,14 @@ func _walk_wet_then_redeploy() -> bool:
 		return false
 	if not check(_stage() >= 2 and not bool(mission.get("crossed")), "actual dry approach and middle entered in order",
 		{"stage": _stage(), "phase": _phase()}): return false
-	if not await _wait_phase("rising", 0.65) or not await _capture("01-floodway-rising.png"): return false
+	if not await _wait_phase("rising", 0.65): return false
+	if not _accept_crossing_map(-5.3, 4.7, "east_crossing", "east rising advances east marker only"): return false
+	if not await _capture("01-floodway-rising.png"): return false
 	if not await _wait_phase("wet", 0.85): return false
 	await ticks(3)
 	if not check(_stage() == 0 and str(mission.get("route_kind")).is_empty() and not bool(mission.get("crossed")),
 		"physical flow clears the east route sequence", {"stage": _stage()}): return false
+	if not _accept_crossing_map(5.3, 4.7, "east_crossing", "wet interruption restores entries, no extraction marker"): return false
 	if not _pending([], 4, "wet midpoint resets uncompleted east attempt without paying"): return false
 	if not await _grounded(EAST_X, FAR_BANK, "north bank without a valid crossing"): return false
 	if not await _grounded(0.0, FAR_BANK, "north approach after invalid east attempt"): return false
@@ -155,6 +172,9 @@ func _capture(file: String) -> bool:
 	var shot := root.get_texture().get_image()
 	if not check(shot != null and not shot.is_empty() and shot.get_size() == VIEW,
 		"native 1280×800 frame captured: " + file): return false
+	if file in ["01-floodway-rising.png", "02-floodway-settlement.png"]:
+		var map_result := MinimapRouteProbe.rendered_map(mission, file == "01-floodway-rising.png", shot)
+		if not check(map_result.ok, "Floodway minimap render gate: " + file, map_result): return false
 	var path := visual_dir.path_join(file)
 	var miniature := shot.duplicate() as Image
 	miniature.resize(16, 10, Image.INTERPOLATE_LANCZOS)

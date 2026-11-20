@@ -11,6 +11,30 @@ const RELAY := Vector3(0, 0, 1.0)
 const EXIT := Vector3(0, 0, -13)
 var visual_dir := ""
 
+const MinimapRouteProbe = preload("res://tests/minimap_route_probe.gd")
+
+func _accept_minimap(bounds: Rect2, expected: Dictionary, chosen: String, label: String) -> bool:
+	var result := MinimapRouteProbe.actor_map(mission, player, bounds, expected, chosen)
+	return check(result.ok, "live minimap " + label, result)
+
+
+func _minimap_roundtrip() -> bool:
+	var hud := mission.get_node("HUD")
+	var instrument: Variant = hud.get("_instruments")
+	var gameplay_camera := root.get_camera_3d()
+	await tap_key(KEY_M)
+	await frames(4)
+	if not check(not instrument._map_image.is_visible_in_tree()
+		and instrument._map_viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+		"actual M toggle hides map and disables its extra render"): return false
+	await tap_key(KEY_M)
+	await frames(4)
+	return check(instrument._map_image.is_visible_in_tree()
+		and instrument._map_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+		and root.get_camera_3d() == gameplay_camera
+		and hud.find_children("LiveSceneMinimap", "SubViewport", true, false).size() == 1,
+		"actual M restore uses one viewport and preserves gameplay camera")
+
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--visual-dir="): visual_dir = arg.trim_prefix("--visual-dir=")
@@ -38,6 +62,9 @@ func _deploy(receipt_count: int = 5) -> bool:
 	mission = current_scene
 	player = mission.get_node("Player")
 	await ticks(12)
+	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"ridge_relay": Vector2.ZERO},
+		"ridge_relay", "main spawn displays relay only, never optional markers"): return false
+	if mode == "ridge" and not await _minimap_roundtrip(): return false
 	return check(player.input_enabled and player.is_on_floor() and not paused
 		and absf(player.global_position.z - 12.0) < 0.55 and snapshot().get("active", {}).get("mission_id") == ID,
 		"M6 owns actual grounded scene and active profile")
@@ -104,6 +131,8 @@ func _wave(index: int, count: int) -> bool:
 	var actors: Array = mission.get("_actors").duplicate()
 	if not check(not paused and int(_state().wave) == index and int(_state().remaining) == count
 		and actors.size() == count, "actual wave %d spawned %d live scouts" % [index, count], _state()): return false
+	if index == 1 and not _accept_minimap(MinimapRouteProbe.RIDGE, {"ridge_relay": Vector2.ZERO},
+		"ridge_relay", "live main wave keeps relay active as map follows actor"): return false
 	if index == 1 and not visual_dir.is_empty():
 		var focus: Node3D = actors[0]
 		var rig: CameraRig = player.get_node("CameraRig")
@@ -190,6 +219,8 @@ func _defend() -> bool:
 	if not check(not paused and bool(mission.get("defended")) and float(_state().seconds) >= 17.99,
 		"five game rifle defeats plus grounded relay interval actually finish defense", _state()): return false
 	if not _pending([EVENT], 5, "defense commit grants objective but no reward before exit"): return false
+	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"extraction": Vector2(0, -13)},
+		"extraction", "completed defense exposes north exit only"): return false
 	for point in [Vector3(0,0,-7), EXIT]:
 		if not await _grounded(point, "north exit approach"): return false
 	await ticks(48)
@@ -223,6 +254,9 @@ func _capture(file: String) -> bool:
 	var shot := root.get_texture().get_image()
 	if not check(shot != null and not shot.is_empty() and shot.get_size() == VIEW,
 		"native 1280×800 frame captured: " + file): return false
+	if file in ["01-ridge-defense.png", "02-ridge-settlement.png", "01-signal-cache.png", "02-signal-settlement.png"]:
+		var map_result := MinimapRouteProbe.rendered_map(mission, file.begins_with("01-"), shot)
+		if not check(map_result.ok, "Ridge minimap render gate: " + file, map_result): return false
 	var path := visual_dir.path_join(file)
 	var sample := shot.duplicate() as Image
 	sample.resize(16, 10, Image.INTERPOLATE_LANCZOS)

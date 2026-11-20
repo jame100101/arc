@@ -329,6 +329,20 @@ func _set_beacon(tint: Color) -> void:
 	_beacon_mat.albedo_color = tint
 	_beacon_mat.emission = tint
 
+func minimap_floor_bodies() -> Array[Node3D]:
+	return [$RockBench]
+
+func minimap_markers() -> Array[Dictionary]:
+	if completed: return []
+	if (side_sampled if side_contract else defended):
+		return [{"id": "extraction", "kind": "exit", "world": $ExitCenter.global_position, "active": true}]
+	if not side_contract:
+		return [{"id": "ridge_relay", "kind": "console", "world": $RelayCenter.global_position, "active": true}]
+	if side_disabled:
+		return [{"id": "ridge_signal_sample", "kind": "console", "world": _side_target.point, "active": true}]
+	if not is_instance_valid(side_jammer): return []
+	return [{"id": "ridge_jammer", "kind": "console", "world": side_jammer.global_position, "active": true}]
+
 func _publish(target: Dictionary) -> void:
 	var step := 3 if completed else 2 if defended else 1 if defense.started else 0
 	var objectives := ["进入中继区，开始传输", "守住中继区，清除两波巡逻机器人", "传输完成，前往北侧撤离点", "撤离完成"]

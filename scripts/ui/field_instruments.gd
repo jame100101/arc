@@ -27,21 +27,43 @@ func _init(host: CanvasLayer) -> void:
 	hud = host
 
 func bind_world(world: Node, actor: Node) -> void:
+	_clear_live_scene_map()
 	mission = world as Node3D
 	player = actor as CharacterBody3D
+	world_bounds = Rect2()
+	ground_height = 0.0
+	obstacles.clear()
+	map_ready = false
 	if mission == null or player == null: return
-	var floor := mission.find_child("Foundation",true,false)
-	if floor == null: return
-	world_bounds = _footprint(floor)
-	var floor_mesh: MeshInstance3D = floor.get_child(0)
-	ground_height = floor_mesh.global_position.y+floor_mesh.mesh.size.y*0.5
+	var floors: Array = mission.minimap_floor_bodies() if mission.has_method("minimap_floor_bodies") else [mission.find_child("Foundation",true,false)]
+	for floor in floors:
+		if not floor is Node3D: continue
+		var bounds := _footprint(floor)
+		if not bounds.has_area(): continue
+		var floor_mesh := floor.get_child(0) as MeshInstance3D
+		var half: Vector3 = (floor_mesh.mesh as BoxMesh).size * 0.5
+		var basis := floor_mesh.global_basis
+		var top := floor_mesh.global_position.y + absf(basis.x.y)*half.x + absf(basis.y.y)*half.y + absf(basis.z.y)*half.z
+		ground_height = maxf(ground_height,top) if world_bounds.has_area() else top
+		world_bounds = world_bounds.merge(bounds) if world_bounds.has_area() else bounds
 	for body in mission.find_children("*","StaticBody3D",true,false):
-		if body != floor and body.get_child_count() > 0 and body.get_child(0) is MeshInstance3D:
+		if not body in floors and body.get_child_count() > 0 and body.get_child(0) is MeshInstance3D:
 			obstacles.append(body)
-	map_ready = world_bounds.size.x > 0 and world_bounds.size.y > 0
+	map_ready = world_bounds.has_area()
 	if map_ready: create_live_scene_map()
 
+func _clear_live_scene_map() -> void:
+	set_map_visible(false)
+	for node in [_map_image, _map_viewport]:
+		if is_instance_valid(node):
+			if node.get_parent() != null: node.get_parent().remove_child(node)
+			node.queue_free()
+	_map_image = null
+	_map_viewport = null
+	_map_camera = null
+
 func _footprint(body: Node3D) -> Rect2:
+	if body.get_child_count() == 0: return Rect2()
 	var mesh := body.get_child(0) as MeshInstance3D
 	if mesh == null or not mesh.mesh is BoxMesh: return Rect2()
 	var half: Vector3 = mesh.mesh.size * 0.5
@@ -82,8 +104,17 @@ func marker_inside_circle(world: Vector3) -> bool:
 
 func live_markers(state: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if mission == null or not map_ready: return result
-	for target in mission._targets:
+	if not is_instance_valid(mission) or not is_instance_valid(player) or not map_ready: return result
+	if mission.has_method("minimap_markers"):
+		for marker: Dictionary in mission.minimap_markers():
+			var world: Vector3 = marker.world
+			if world.is_finite() and marker_inside_circle(world):
+				result.append({"id": marker.id, "kind": marker.kind, "world": world,
+					"position": world_to_map(world), "active": bool(marker.get("active", false))})
+		return result
+	var targets: Variant = mission.get("_targets")
+	if not targets is Array: return result
+	for target in targets:
 		if bool(target.taken) or (target.kind == "console" and bool(state.get("powered",false))): continue
 		if marker_inside_circle(target.point):
 			result.append({"id":str(target.id),"kind":str(target.kind),"world":target.point,"position":world_to_map(target.point)})
@@ -120,7 +151,7 @@ func draw_map(state: Dictionary) -> void:
 	for marker in live_markers(state):
 		var icon: Texture2D = SUPPLY_ICON if marker.kind == "supply" else (EXIT_ICON if marker.kind == "exit" else CONSOLE_ICON)
 		s.draw_texture_rect(icon,Rect2(marker.position-Vector2(5,5),Vector2(10,10)),false)
-		if marker.world.distance_to(Vector3(state.get("target_world",Vector3.ZERO))) < 0.2:
+		if bool(marker.get("active", marker.world.distance_to(Vector3(state.get("target_world",Vector3.ZERO))) < 0.2)):
 			s.draw_arc(marker.position,6,0,TAU,24,Color("f3a924"),0.8,true)
 	var direction := facing_direction()
 	var right := Vector2(-direction.y,direction.x)
@@ -274,12 +305,13 @@ func create_live_scene_map() -> void:
 	update_live_scene_map()
 
 func set_map_visible(visible: bool) -> void:
-	if not is_instance_valid(_map_image): return
-	_map_image.visible = visible
-	_map_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
+	if not is_instance_valid(_map_image) or not is_instance_valid(_map_viewport): return
+	var show_scene := visible and is_instance_valid(mission) and is_instance_valid(player)
+	_map_image.visible = show_scene
+	_map_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_scene else SubViewport.UPDATE_DISABLED
 
 func update_live_scene_map() -> void:
-	if not is_instance_valid(_map_camera) or player == null: return
+	if not is_instance_valid(_map_camera) or not is_instance_valid(_map_image) or not is_instance_valid(player): return
 	var pos := player.global_position
 	_map_camera.global_position = Vector3(pos.x,60,pos.z)
 	_map_camera.look_at(Vector3(pos.x,0,pos.z),Vector3.FORWARD)
