@@ -1,0 +1,109 @@
+name: ARC v0.0 desktop preview
+'on':
+  push:
+    branches: ['release/v0.0']
+concurrency:
+  group: arc-v0-0-release
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build-and-publish:
+    if: github.repository == 'jame100101/arc' && github.event.repository.private && github.ref == 'refs/heads/release/v0.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Check out exact release commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          lfs: true
+      - name: Build and validate desktop archives
+        shell: bash
+        env:
+          UAL_EXTRAS: '0'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for f in assets/ui/maps/pine_forest.png assets/maps/pine_forest/groundcover_layout.dat assets/characters/original_endoskeleton/original-endoskeleton.glb ; do
+            test -s "$f"
+            test "$(git hash-object --no-filters "$f")" = "$(git rev-parse "HEAD:$f")"
+          done
+          work="$RUNNER_TEMP/arc-release"
+          mkdir -p "$work" "$work/desktop"/{linux,windows,macos} "$work/publish"
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          templates="$XDG_DATA_HOME/godot/export_templates/4.6.3.stable"
+          mkdir -p "$templates"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable
+          curl -fsSL --retry 2 "$base/Godot_v4.6.3-stable_linux.x86_64.zip" -o "$work/editor.zip"
+          curl -fsSL --retry 2 "$base/Godot_v4.6.3-stable_export_templates.tpz" -o "$work/templates.tpz"
+          printf '%s  %s\n' d0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3 "$work/editor.zip" | sha256sum -c
+          printf '%s  %s\n' 3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8 "$work/templates.tpz" | sha256sum -c
+          unzip -oq "$work/editor.zip" -d "$work"
+          unzip -oqj "$work/templates.tpz" templates/version.txt templates/macos.zip templates/linux_release.x86_64 templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe -d "$templates"
+          godot="$work/Godot_v4.6.3-stable_linux.x86_64"
+          "$godot" --version | grep -F '4.6.3.stable.official'
+          gate() {
+            local name="$1"; shift
+            if ! timeout 210 "$@" > "$work/$name.log" 2>&1; then cat "$work/$name.log"; return 1; fi
+            if grep -E '(^|[[:space:]])(SCRIPT ERROR:|ERROR:)' "$work/$name.log"; then cat "$work/$name.log"; return 1; fi
+            tail -n 5 "$work/$name.log"
+          }
+          gate import "$godot" --headless --path "$GITHUB_WORKSPACE" --import
+          gate forest "$godot" --headless --path "$GITHUB_WORKSPACE" --quit-after 160 res://scenes/maps/pine_forest.tscn
+          gate inventory "$godot" --headless --path "$GITHUB_WORKSPACE" --script res://tests/test_wenrexa_inventory.gd -- --compact
+          gate linux_export "$godot" --headless --path "$GITHUB_WORKSPACE" --export-release 'Linux x64' "$work/desktop/linux/ARC.x86_64"
+          gate windows_export "$godot" --headless --path "$GITHUB_WORKSPACE" --export-release 'Windows x64' "$work/desktop/windows/ARC.exe"
+          gate macos_export "$godot" --headless --path "$GITHUB_WORKSPACE" --export-release 'macOS Universal' "$work/desktop/macos/ARC-app.zip"
+          (
+            cd "$work/desktop/linux"
+            gate linux_menu ./ARC.x86_64 --headless --quit-after 160
+            gate linux_pack_forest "$godot" --headless --main-pack ARC.pck --quit-after 160 res://scenes/maps/pine_forest.tscn
+          )
+          notices=https://raw.githubusercontent.com/godotengine/godot/4.6.3-stable
+          curl -fsSL --retry 2 "$notices/LICENSE.txt" -o "$work/Godot-LICENSE.txt"
+          curl -fsSL --retry 2 "$notices/COPYRIGHT.txt" -o "$work/Godot-COPYRIGHT.txt"
+          test "$(git hash-object --no-filters "$work/Godot-LICENSE.txt")" = 0e3ba08d6b2e8cf435241829c96f10b74e4356fe
+          test "$(git hash-object --no-filters "$work/Godot-COPYRIGHT.txt")" = b07aaa42be2ad34862c8196f642381845f8d58ec
+          for platform in linux windows macos; do
+            p="$work/desktop/$platform"
+            cp THIRD_PARTY.md RELEASE_NOTES_v0.0.md "$p/"
+            mkdir -p "$p/licenses"
+            cp assets/licenses/*.txt "$work"/Godot-*.txt "$p/licenses/"
+            cp assets/ui/wenrexa/{Play-OFL.txt,README.md} "$p/licenses/"
+            printf 'ARC v0.0\nSource: %s\nGodot: 4.6.3 stable\n' "$GITHUB_SHA" > "$p/BUILD.txt"
+          done
+          test -s "$work/desktop/linux/ARC.pck"
+          test -s "$work/desktop/windows/ARC.pck"
+          test -s "$work/desktop/windows/ARC.exe"
+          unzip -tq "$work/desktop/macos/ARC-app.zip"
+          unzip -oq "$work/desktop/macos/ARC-app.zip" -d "$work/desktop/macos"
+          test -n "$(find "$work/desktop/macos" -type f -path '*/Contents/Resources/*.pck' -size +1M -print -quit)"
+          test -n "$(find "$work/desktop/macos" -type f -path '*/Contents/MacOS/*' -perm -u+x -print -quit)"
+          rm -- "$work/desktop/macos/ARC-app.zip"
+          for item in 'linux|linux-x86_64' 'windows|windows-x86_64' 'macos|macos-universal'; do
+            p="${item%%|*}"; name="${item#*|}"
+            (cd "$work/desktop/$p"; zip -q -r "$work/publish/ARC-v0.0-$name.zip" .)
+            unzip -tq "$work/publish/ARC-v0.0-$name.zip"
+          done
+          (cd "$work/publish"; sha256sum ARC-v0.0-*.zip > SHA256SUMS.txt; sha256sum -c SHA256SUMS.txt)
+      - name: Publish verified private preview
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          test "$(gh repo view "$repo" --json isPrivate --jq .isPrivate)" = true
+          test "$(gh api "repos/$repo/git/matching-refs/tags/v0.0" --jq '[.[] | select(.ref=="refs/tags/v0.0")] | length')" = 0
+          test "$(gh api "repos/$repo/releases" --jq '[.[] | select(.tag_name=="v0.0")] | length')" = 0
+          p="$RUNNER_TEMP/arc-release/publish"
+          (cd "$p"; sha256sum -c SHA256SUMS.txt)
+          cp RELEASE_NOTES_v0.0.md "$RUNNER_TEMP/arc-release/publish-notes.md"
+          printf '\n源码提交：`%s`。已在 Linux 无窗口模式验证森林场景与 Linux 导出包启动；Windows 和 macOS 包已导出并校验归档，未在对应设备上实机验收。\n' "$GITHUB_SHA" >> "$RUNNER_TEMP/arc-release/publish-notes.md"
+          gh release create v0.0 "$p"/ARC-v0.0-*.zip "$p/SHA256SUMS.txt" --repo "$repo" --target "$GITHUB_SHA" --title 'ARC v0.0 · 私有试玩预览' --notes-file "$RUNNER_TEMP/arc-release/publish-notes.md" --draft --prerelease
+          gh release view v0.0 --repo "$repo" --json assets,tagName,isDraft --jq '.isDraft and .tagName=="v0.0" and ([.assets[].name] | sort)==(["ARC-v0.0-linux-x86_64.zip","ARC-v0.0-macos-universal.zip","ARC-v0.0-windows-x86_64.zip","SHA256SUMS.txt"] | sort)' | grep -x true
+          gh release edit v0.0 --repo "$repo" --draft=false
+          gh release view v0.0 --repo "$repo" --json url,tagName,isDraft,isPrerelease,assets
