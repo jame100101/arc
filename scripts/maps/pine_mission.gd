@@ -28,8 +28,13 @@ var _hold := 0.0
 var _active_id := ""
 var _targets: Array[Dictionary] = []
 var _exit_ring: MeshInstance3D
+var _exit_beacon: Node3D
+const FOREST_PROP_DIR := "res://assets/props/forest_interactions/"
 var _status := "RECOVER THE MANIFEST"
 var _require_interact_release := false
+var _press_down := false
+var _pickup_id := ""
+var _pickup_elapsed := 0.0
 @onready var player: CharacterBody3D = $Player
 
 func _ready() -> void:
@@ -111,8 +116,52 @@ func _build_play_space() -> void:
 		var ground := _ground(spec[3])
 		var offset := 0.325 if spec[1]=="supply" else 0.30
 		props.add_target(self,spec[0],spec[1],spec[2],ground+Vector3.UP*offset)
+		_attach_forest_prop(_targets[-1], offset)
 	var marker := props.box("ExtractionMarker",EXIT_CENTER+Vector3.UP*0.025,Vector3(4.8,0.03,4.8),props.material(Color(0.38,0.41,0.41)),false)
 	_exit_ring = marker.get_child(0)
+	marker.hide()
+	_exit_beacon = _spawn_forest_prop("ExtractionBeacon", props, EXIT_CENTER + Vector3(1.72, 0, 1.05))
+	_set_light_power(_exit_beacon, "signal_lens", false)
+
+func _spawn_forest_prop(asset: String, parent: Node3D, position: Vector3) -> Node3D:
+	var packed := load(FOREST_PROP_DIR + asset + ".glb") as PackedScene
+	if packed == null:
+		placement_errors.append("Missing forest interaction model: " + asset)
+		return null
+	var model := packed.instantiate() as Node3D
+	parent.add_child(model)
+	model.position = position
+	return model
+
+func _attach_forest_prop(target: Dictionary, offset: float) -> void:
+	var asset: String = {"supply": "FieldSupplyCase", "battery": "FieldPowerCell", "console": "FieldRelayConsole"}[target.kind]
+	var model := _spawn_forest_prop(asset, target.body, Vector3.DOWN * offset)
+	if model == null: return
+	# Original reach points and collisions remain the mission authority.
+	target.visual.hide()
+	target.indicator.hide()
+	if is_instance_valid(target.lid): target.lid.hide()
+	target["detailed_visual"] = model
+	if target.kind == "supply":
+		var hinge := model.find_child("LidHinge", true, false) as Node3D
+		if hinge == null:
+			placement_errors.append("Missing supply case hinge")
+		else:
+			target["lid"] = hinge
+	elif target.kind == "console":
+		_set_light_power(model, "indicator_lens", false)
+
+func _set_light_power(model: Node3D, node_name: String, enabled: bool) -> void:
+	if model == null: return
+	var lens := model.find_child(node_name, true, false) as MeshInstance3D
+	if lens == null: return
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#57cbbb") if enabled else Color("#4f4c38")
+	mat.roughness = 0.52
+	mat.emission_enabled = enabled
+	mat.emission = Color("#42cdb5")
+	mat.emission_energy_multiplier = 0.8
+	lens.material_override = mat
 
 func rifle_pickup_position() -> Vector3:
 	return _rifle_ground
@@ -138,6 +187,18 @@ func _adapt_equipment() -> void:
 		item.body.global_position = ground
 		item.point = ground+Vector3.UP*0.35
 		index += 1
+	# Stationary training mannequins separated from the creek mission route.
+	for i in 3:
+		var point := _ground([Vector3(26,0,38),Vector3(29,0,38),Vector3(31,0,36)][i])
+		var target := preload("res://scripts/game/melee_target.gd").new()
+		target.name = "ForestPractice%d" % (i + 1)
+		target.combat = melee
+		target.striker = false
+		target.position = point
+		target.rotation.y = -PI * 0.5
+		melee.add_child(target)
+		melee.training_targets.append(target)
+
 
 func _bind_forest_map() -> void:
 	if not is_inside_tree() or not ready_for_play: return
@@ -166,9 +227,15 @@ func _physics_process(delta: float) -> void:
 	if not ready_for_play: return
 	var held := Input.is_action_pressed("interact")
 	if not held: _require_interact_release = false
-	advance_mission(delta, held and not _require_interact_release and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"))
+	var active: bool = player.input_enabled and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
+	if not active:
+		if held: _require_interact_release = true
+		if not _pickup_id.is_empty() or _hold > 0.0: cancel_interaction()
+	advance_mission(delta, held and not _require_interact_release and active)
 
 func cancel_interaction() -> void:
+	_pickup_id = ""
+	_pickup_elapsed = 0.0
 	_hold = 0.0
 	_active_id = ""
 	if is_instance_valid(melee): melee.cancel_pickup_motion()
@@ -182,14 +249,36 @@ func advance_mission(delta: float, held: bool) -> void:
 			item["lid"].rotation.x = move_toward(item["lid"].rotation.x, deg_to_rad(-75.0) if item["taken"] else 0.0, delta * 4.0)
 	var target := _nearest_target()
 	var id := str(target.get("id", ""))
-	if id != _active_id or not held or not _can_use(target) or completed:
+	var pressed := held and not _press_down
+	_press_down = held
+	var usable := _can_use(target) and not completed
+	if not _pickup_id.is_empty():
+		if id != _pickup_id or not usable or _pickup_elapsed > HOLD_SECONDS + 0.9:
+			_pickup_id = ""
+			if is_instance_valid(melee): melee.cancel_pickup_motion()
+		else:
+			_pickup_elapsed += delta
+			melee.preview_pickup(target, clampf(_pickup_elapsed / HOLD_SECONDS, 0.0, 1.0))
+			if _pickup_elapsed >= HOLD_SECONDS and melee.pickup_contact_ready():
+				_commit(target)
+				_pickup_id = ""
+	elif pressed and usable and target.get("kind","") != "console":
+		if target.get("kind","") == "weapon":
+			_pickup_id = id
+			_pickup_elapsed = 0.0
+			melee.preview_pickup(target, 0.0)
+		else:
+			_commit(target)
+	# Only the existing console action keeps a hold. A press begun for
+	# loot cannot also activate the console when the player changes target.
+	if not held or not usable or target.get("kind","") != "console" or id != _active_id:
 		_hold = 0.0
-		if is_instance_valid(melee): melee.cancel_pickup_motion()
-	_active_id = id
-	if held and _can_use(target) and not completed:
+		_active_id = ""
+	if pressed and usable and target.get("kind","") == "console":
+		_active_id = id
+	if not _active_id.is_empty():
 		_hold += delta
-		if target.get("kind","")=="weapon": melee.preview_pickup(target,clampf(_hold/HOLD_SECONDS,0.0,1.0))
-		if _hold >= HOLD_SECONDS and (target.get("kind","")!="weapon" or melee.pickup_contact_ready()):
+		if _hold >= HOLD_SECONDS:
 			_commit(target)
 			_hold = 0.0
 			_active_id = ""
@@ -259,6 +348,8 @@ func _commit(target: Dictionary) -> void:
 		return
 	if target["kind"] == "console":
 		powered = true
+		_set_light_power(target.get("detailed_visual"), "indicator_lens", true)
+		_set_light_power(_exit_beacon, "signal_lens", true)
 		target["indicator"].get_child(0).material_override.albedo_color = Color(0.36, 0.64, 0.57)
 		_status = "BEACON POWERED · REACH EXTRACTION"
 		_exit_ring.material_override.albedo_color = Color(0.36, 0.64, 0.57)
@@ -291,11 +382,11 @@ func get_ui_state() -> Dictionary:
 	if not target.is_empty():
 		marker = target["point"]
 		marker_label = _target_label(target["id"])
-	var label := str(target.get("label", ""))
+	var label := str(target.get("label", "")).replace("按住 E 拾取", "按 E 拾取")
 	if target.get("kind","")=="rifle" and not firearm.can_pickup(target):label="已持有训练步枪或武器背包空间不足"
 	if target.get("kind","") == "weapon":
 		if not melee.can_pickup(target): label = "已持有该武器或背包空间不足"
-		elif not melee.can_reach_pickup(target): label = "靠近并面向武器，站稳后按住 E 拾取"
+		elif not melee.can_reach_pickup(target): label = "靠近并面向武器，站稳后按 E 拾取"
 	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久更好 · G 卸下"
 	if not target.is_empty() and target["kind"] == "console" and not _can_use(target):
 		label = "Requires 2 supplies + power cell"
@@ -303,7 +394,8 @@ func get_ui_state() -> Dictionary:
 	return {"objective_zh": localized[step], "objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 2, "supplies": cargo, "battery": battery,
 		"interaction_name": label, "interaction_progress": clampf(_hold / HOLD_SECONDS, 0, 1),
 		"interaction_id": str(target.get("id", "")), "interaction_kind": str(target.get("kind", "")), "interaction_hold_seconds": HOLD_SECONDS,
-		"interaction_requires_release": _require_interact_release,
+		"interaction_requires_release": _require_interact_release, "interaction_tap": not target.is_empty() and target.get("kind", "") != "console",
+		"interaction_finishing_pickup": not _pickup_id.is_empty() and target.get("id","") == _pickup_id,
 		"interaction_ready": _can_use(target) and not completed, "target_world": marker,
 		"target_label": marker_label, "target_visible": not completed, "extraction": extraction, "completed": completed,
 		"distance": player.global_position.distance_to(marker) if is_instance_valid(player) else 0.0,
@@ -342,18 +434,25 @@ func restart_run() -> void:
 	extraction = 0.0
 	_hold = 0.0
 	_active_id = ""
+	_press_down = false
+	_pickup_id = ""
+	_pickup_elapsed = 0.0
 	# Restart must not turn a held menu input into a new pickup press.
 	_require_interact_release = Input.is_action_pressed("interact")
 	_status = "RECOVER THE MANIFEST"
 	for target in _targets:
 		target["taken"] = false
-		target["visual"].visible = true
+		var detailed := target.get("detailed_visual") as Node3D
+		if detailed != null: detailed.show()
+		if target.kind == "console": _set_light_power(detailed, "indicator_lens", false)
+		target["visual"].visible = detailed == null
 		target["body"].collision_layer = 1
-		target["indicator"].visible = true
+		target["indicator"].visible = detailed == null
 		target["indicator"].get_child(0).material_override.albedo_color = Color(0.78, 0.65, 0.39)
 		if is_instance_valid(target.get("lid")):
 			target["lid"].rotation.x = 0.0
 	_exit_ring.material_override.albedo_color = Color(0.38, 0.41, 0.41)
+	_set_light_power(_exit_beacon, "signal_lens", false)
 	var vitals := get_node_or_null("FieldVitals")
 	if vitals != null: vitals.reset_for_run()
 	if is_instance_valid(armor): armor.reset_for_run()

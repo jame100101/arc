@@ -1,0 +1,81 @@
+{
+  "captures": [
+    {
+      "battery": false,
+      "cargo": 0,
+      "frame": 24,
+      "name": "forest_default",
+      "position": "(21.44, 0.050518, 39.65)",
+      "powered": false,
+      "status": "RECOVER THE MANIFEST"
+    },
+    {
+      "battery": false,
+      "cargo": 0,
+      "frame": 32,
+      "name": "rifle_pickup_prompt",
+      "position": "(21.44, 0.050518, 39.65)",
+      "powered": false,
+      "status": "RECOVER THE MANIFEST"
+    },
+    {
+      "battery": false,
+      "cargo": 0,
+      "frame": 74,
+      "name": "forest_practice_targets",
+      "position": "(21.44, 0.050518, 39.65)",
+      "powered": false,
+      "status": "RECOVER THE MANIFEST"
+    },
+    {
+      "battery": false,
+      "cargo": 0,
+      "frame": 75,
+      "name": "forest_target_hit",
+      "position": "(21.44, 0.050518, 39.65)",
+      "powered": false,
+      "status": "RECOVER THE MANIFEST",
+      "target_health_after": 520,
+      "target_health_before": 600
+    },
+    {
+      "battery": false,
+      "cargo": 0,
+      "frame": 149,
+      "name": "supply_a_prompt",
+      "position": "(17.61156, -0.298115, 33.86647)",
+      "powered": false,
+      "status": "RECOVER THE MANIFEST"
+    },
+    {
+      "battery": false,
+      "cargo": 1,
+      "frame": 165,
+      "name": "supply_a_picked_up",
+      "position": "(17.61156, -0.298115, 33.86647)",
+      "powered": false,
+      "status": "SUPPLIES SECURED · 1 / 2"
+    },
+    {
+      "battery": false,
+      "cargo": 1,
+      "frame": 202,
+      "name": "battery_prompt",
+      "position": "(17.18259, -0.298998, 30.87873)",
+      "powered": false,
+      "status": "SUPPLIES SECURED · 1 / 2"
+    },
+    {
+      "battery": true,
+      "cargo": 1,
+      "frame": 218,
+      "name": "battery_picked_up",
+      "position": "(17.18259, -0.298998, 30.87873)",
+      "powered": false,
+      "status": "POWER CELL SECURED"
+    }
+  ],
+  "failures": [],
+  "frames": 243,
+  "method": "production scene, scripted inputs, no harness teleports or state writes"
+}

@@ -496,6 +496,8 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else ("拾取 · "+caption) if _state.get("interaction_kind", "") == "rifle" else caption if _state.get("interaction_kind", "") == "weapon" else "拾取动力电池"
 		var title := caption if blocked else action
 		var detail := "松开后重新按住" if requires_release else "松开取消" if progress>0 else "按住交互"
+		if bool(_state.get("interaction_tap",false)):
+			detail = "正在拾取" if bool(_state.get("interaction_finishing_pickup",false)) else "松开后再按一次" if requires_release else "按一下拾取"
 		if blocked:
 			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
 			detail = str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else _blocked_armor_detail() if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell]
