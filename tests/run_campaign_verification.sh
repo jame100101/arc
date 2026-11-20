@@ -16,7 +16,7 @@ for suite in profile input; do
       grep -Eq 'ARC_CAMPAIGN_SUMMARY [1-9][0-9]* PASS 0 FAIL' "$dir/$mode.log"
     done
   else
-    for mode in success verify verify_replay verify_failure; do
+    for mode in success verify verify_replay verify_failure verify_restart; do
       timeout 110 "$godot" --headless --path "$project" --fixed-fps 60 --script res://tests/test_normal_sortie.gd -- "--mode=$mode" "--evidence=$dir/$mode.json" 2>&1 | tee "$dir/$mode.log"
       ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/$mode.log"
       test -s "$dir/$mode.json"

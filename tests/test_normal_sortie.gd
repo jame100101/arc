@@ -176,6 +176,26 @@ func abandon() -> bool:
 		await frames()
 	return check(await wait_scene(MENU) and not paused, "abandon returned to unlocked main menu")
 
+func pause_redeploy() -> bool:
+	var original: String = str(snapshot().get("active", {}).get("id", ""))
+	await tap_key(KEY_ESCAPE)
+	if not check(paused, "Escape opened pause before in-place redeploy"): return false
+	var button: Button
+	for node in current_scene.find_children("*", "Button", true, false):
+		if node.is_visible_in_tree() and node.text.contains("重新部署"):
+			button = node
+			break
+	if not check(await click(button), "actual pause Redeploy button clicked"): return false
+	await ticks(8)
+	var active: String = str(snapshot().get("active", {}).get("id", ""))
+	var prior: Dictionary = snapshot().get("receipts", {}).get(original, {})
+	return check(not paused and mission == current_scene and player.input_enabled
+		and mission.get_node("HUD").get("_menu") == "" and bool(mission.get_player_stats().alive)
+		and not active.is_empty() and active != original and prior.get("outcome") == "abandoned"
+		and prior.get("rewards", {}).is_empty(),
+		"in-place redeploy abandons the old sortie and resumes live new one without stale modal",
+		{"from": original, "to": active, "paused": paused, "prior": prior})
+
 func snapshot() -> Dictionary:
 	return campaign.call("snapshot") if is_instance_valid(campaign) else {}
 
@@ -248,6 +268,10 @@ func run() -> void:
 				if await return_after_settlement() and await deploy():
 					check(not snapshot().get("active", {}).is_empty() and mission.get_node("FieldVitals").get_state()["alive"], "actual menu redeploy after failure starts with live player and new sortie")
 					if await abandon(): check_profile("abandoned", 5)
+		"verify_restart":
+			check_profile("abandoned", 5)
+			if await deploy() and await pause_redeploy() and await abandon():
+				check_profile("abandoned", 7)
 		_:
 			check(false, "unknown mode " + mode)
 	finish()

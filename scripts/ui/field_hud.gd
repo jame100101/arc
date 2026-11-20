@@ -243,7 +243,7 @@ func _return_to_front_menu(path: String = "res://scenes/front_menu.tscn") -> voi
 	_open_menu("")
 	var error := get_tree().change_scene_to_file(path)
 	if error != OK:
-		_open_menu("pause")
+		_open_menu("settlement" if ArcCampaign.has_outcome(_mission) else "pause")
 		var message := Label.new()
 		message.name = "MenuReturnError"
 		message.text = "无法返回主菜单，请重试。"

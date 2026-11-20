@@ -104,7 +104,7 @@ func _commit_if_current(id: String) -> void:
 	if id == _sortie_id and is_instance_valid(_world):
 		_commit_outcome()
 
-func _commit_outcome() -> Error:
+func _commit_outcome(notify: bool = true) -> Error:
 	if _outcome.is_empty() or _sortie_id.is_empty():
 		return ERR_UNCONFIGURED
 	if receipt.get("id") == _sortie_id:
@@ -124,7 +124,8 @@ func _commit_outcome() -> Error:
 		if error == OK:
 			receipt = result.get("receipt", {})
 	last_error = error
-	settlement_changed.emit()
+	if notify:
+		settlement_changed.emit()
 	return error
 
 func retry_settlement() -> Error:
@@ -136,20 +137,22 @@ func retry_settlement() -> Error:
 		return OK
 	return _commit_outcome()
 
-func leave(world: Node) -> Error:
+func leave(world: Node, notify: bool = true) -> Error:
 	if not owns(world):
 		return OK
 	if _outcome.is_empty():
 		_outcome = "abandoned"
 	if not receipt.is_empty():
 		return OK
-	return _commit_outcome()
+	return _commit_outcome(notify)
 
 func redeploy(world: Node) -> Error:
 	if not owns(world):
 		return ERR_UNAUTHORIZED
 	if not _sortie_id.is_empty():
-		var error := leave(world)
+		# Restart is one UI transaction. Do not open result UI for the
+		# intermediate abandoned receipt before a successful new run.
+		var error := leave(world, false)
 		if error != OK:
 			return error
 	var result: Dictionary = _service.deploy(MISSION)
