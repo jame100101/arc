@@ -153,7 +153,7 @@ func add_prism_pickup(at: Vector3) -> void:
 	body.collision_layer=2;body.collision_mask=0;add_child(body)
 	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(0.38,0.26,0.66)
 	shape.shape=box;body.add_child(shape)
-	var visual:=PrismVisual.build()
+	var visual:=PrismVisual.build(true)
 	visual.position.z=0.29;visual.rotation.z=PI*0.5;body.add_child(visual)
 	targets.append({"id":FirearmItem.PRISM_ID,"kind":FirearmItem.PRISM_ID,
 		"label":FirearmItem.PRISM_NAME,"point":body.global_position,"body":body,"visual":visual,"taken":false})

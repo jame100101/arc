@@ -2,14 +2,22 @@ extends RefCounted
 ## Original stylized projection device and brief cosmetic projection.
 const TINT := Color("#d5a5ff")
 
-static func build() -> Node3D:
+static func build(on_ground := false) -> Node3D:
 	var shell := Node3D.new()
 	shell.name = "PrismFan"
-	_box(shell, Vector3(0,0,-0.17), Vector3(0.12,0.14,0.50), Color("#384153"))
-	_box(shell, Vector3(0,-0.06,-0.39), Vector3(0.16,0.19,0.18), Color("#514669"))
+	# The mounted frame is the rifle adapter's +Z-forward socket space:
+	# right grip z=0, support grip z=.1904 and muzzle z=.6551. The rotated
+	# ground presentation keeps its existing independent pickup fit.
+	var spine := Vector3(0,0,-0.17) if on_ground else Vector3(0,0.070,0.215)
+	var shroud := Vector3(0,-0.06,-0.39) if on_ground else Vector3(0,0.045,0.365)
+	_box(shell, spine, Vector3(0.12,0.14,0.50), Color("#384153"))
+	_box(shell, shroud, Vector3(0.16,0.19,0.18), Color("#514669"))
 	for i in range(-2,3):
-		var prong := _box(shell, Vector3(0.064*float(i),0.01,-0.52+0.024*absf(i)), Vector3(0.040,0.12,0.21), TINT)
-		prong.rotation.y = -0.20*float(i)
+		var lateral := 0.064*float(i)
+		var setback := 0.024*absf(i)
+		var at := Vector3(lateral,0.01,-0.52+setback) if on_ground else Vector3(lateral,0.103,0.52-setback)
+		var prong := _box(shell, at, Vector3(0.040,0.12,0.21), TINT)
+		prong.rotation.y = (-0.20 if on_ground else 0.20)*float(i)
 	return shell
 
 static func _box(parent: Node3D, center: Vector3, extent: Vector3, tint: Color) -> MeshInstance3D:

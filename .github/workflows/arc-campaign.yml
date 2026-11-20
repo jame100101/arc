@@ -83,6 +83,33 @@ jobs:
             grep -Fq 'SORTIE_RESULT|14 steps|0 failures' "$dir/input.log"
             test -s "$dir/input.json"
           fi
+      - name: Optional bounded Ridge responsiveness probe
+        continue-on-error: true
+        if: matrix.target == 'headless' && github.event_name == 'push'
+        env:
+          ARC_PUSH_BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          marker=tools/campaign/ridge-responsiveness.request
+          [[ "$ARC_PUSH_BEFORE" =~ ^[0-9a-f]{40}$ ]] || exit 0
+          git cat-file -e "$ARC_PUSH_BEFORE^{commit}" 2>/dev/null || exit 0
+          git diff --name-only "$ARC_PUSH_BEFORE" "$GITHUB_SHA" -- "$marker" | grep -Fxq "$marker" || exit 0
+          [[ -f "$marker" ]] && test "$(wc -l < "$marker")" -eq 1
+          request="$(cat "$marker")"
+          [[ "$request" =~ ^ARC\ Ridge\ responsiveness\ probe\ [a-zA-Z0-9-]{1,32}$ ]]
+          work="$RUNNER_TEMP/arc-campaign"
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          export ARC_PROBE_SHA="$GITHUB_SHA"
+          seed="$work/proof/campaign-checks/ridge-ridge/data/godot/app_userdata/FIELD 07 - Whitebox Recovery/arc_campaign_v1.json"
+          out="$work/proof/ridge-responsiveness"
+          if bash tools/campaign/run-ridge-responsiveness.sh "$GITHUB_WORKSPACE" "$seed" "$out"; then
+            printf '%s\n' 'RIDGE_PROBE_STEP=verified' | tee "$out/step-result.log"
+          else
+            mkdir -p "$out"
+            printf '%s\n' 'RIDGE_PROBE_STEP=not_verified' | tee "$out/step-result.log"
+            exit 1
+          fi
       - name: Capture integrated campaign UI
         if: matrix.target != 'headless'
         env:
@@ -116,5 +143,6 @@ jobs:
             ${{ runner.temp }}/arc-campaign/proof/**/*.log
             ${{ runner.temp }}/arc-campaign/proof/**/*.json
             ${{ runner.temp }}/arc-campaign/proof/identity.txt
+            ${{ runner.temp }}/arc-campaign/proof/ridge-responsiveness/identity.txt
           if-no-files-found: warn
           retention-days: 30
