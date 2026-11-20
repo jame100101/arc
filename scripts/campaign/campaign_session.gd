@@ -3,12 +3,14 @@ extends Node
 ## sandboxed from the player profile; training never calls into this adapter.
 signal settlement_changed
 const Service = preload("res://scripts/campaign/sortie_service.gd")
-const MISSION := "pine_recovery"
+const Catalog = preload("res://scripts/campaign/mission_catalog.gd")
+const MISSION := Catalog.MISSION_ID
 const FOREST_SCENE := "res://scenes/maps/pine_forest.tscn"
-const OBJECTIVE_IDS := ["supply_a", "supply_b", "battery", "console"]
+
 var _service := Service.new()
 var _opened := false
-var _pending_launch := false
+var _pending_mission := ""
+var _bound_mission := ""
 var _world: Node
 var _sortie_id := ""
 var _objective_events: Array[String] = []
@@ -57,23 +59,29 @@ func menu_summary() -> String:
 	var messages := {"extracted": "上次行动：成功撤离", "failed": "上次行动：失败", "abandoned": "上次行动：已放弃"}
 	return str(messages.get(receipt.get("outcome"), ""))
 
-func arm_launch(path: String) -> void:
-	_pending_launch = path == FOREST_SCENE
+func arm_launch(path: String, mission_id: String = MISSION) -> void:
+	_pending_mission = mission_id if path == FOREST_SCENE else ""
 
 func disarm_launch() -> void:
-	_pending_launch = false
+	_pending_mission = ""
+
+func pending_forest_mission(world: Node) -> String:
+	return _pending_mission if world.scene_file_path == FOREST_SCENE else ""
 
 func bind_forest(world: Node) -> Error:
-	if not _pending_launch or world.scene_file_path != FOREST_SCENE:
+	var mission_id := pending_forest_mission(world)
+	if mission_id.is_empty():
 		return OK
 	disarm_launch()
 	var error := open_profile()
 	if error != OK:
 		return error
 	_world = world
+	_bound_mission = mission_id
 	error = redeploy(world)
 	if error != OK:
 		_world = null
+		_bound_mission = ""
 		return error
 	world.interaction_committed.connect(_on_objective.bind(world))
 	world.mission_completed.connect(_on_extraction.bind(world))
@@ -85,7 +93,10 @@ func owns(world: Node) -> bool:
 	return world != null and is_instance_valid(_world) and world == _world
 
 func _on_objective(id: String, world: Node) -> void:
-	if not owns(world) or not _outcome.is_empty() or id not in OBJECTIVE_IDS or id in _objective_events:
+	if not owns(world) or not _outcome.is_empty() or id in _objective_events:
+		return
+	var mission := Catalog.get_mission(_bound_mission)
+	if mission.is_empty() or (id != mission.relay_interaction and id not in mission.required_interactions and id not in mission.post_relay_interactions):
 		return
 	_objective_events.append(id)
 	last_error = _service.record_interaction(_sortie_id, id)
@@ -155,7 +166,7 @@ func redeploy(world: Node) -> Error:
 		var error := leave(world, false)
 		if error != OK:
 			return error
-	var result: Dictionary = _service.deploy(MISSION)
+	var result: Dictionary = _service.deploy(_bound_mission)
 	var error := int(result.get("error", ERR_BUG)) as Error
 	if error != OK:
 		return error
@@ -170,6 +181,7 @@ func redeploy(world: Node) -> Error:
 func leave_scene(world: Node) -> void:
 	if owns(world):
 		_world = null
+		_bound_mission = ""
 		_sortie_id = ""
 		_objective_events.clear()
 		_outcome = ""

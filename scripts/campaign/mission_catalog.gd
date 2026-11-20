@@ -2,12 +2,25 @@ extends RefCounted
 ## Stable campaign identities. Map interaction IDs refer to successful existing
 ## interactions, not button presses, positions or UI labels.
 const MISSION_ID := "pine_recovery"
+const RELAY_MISSION_ID := "pine_relay"
+const RELAY_CACHE := "relay_cache"
+const RELAY_REWARD := "relay_record"
 const MAP_ID := "pine_forest"
 const RECOVERY_EVENTS := ["supply_a", "supply_b", "battery"]
 const RELAY_EVENT := "console"
 const REWARD_ITEM := "pine_recovery_token"
 
 static func get_mission(id: String) -> Dictionary:
+	if id == RELAY_MISSION_ID:
+		return {
+			"id": RELAY_MISSION_ID,
+			"map_id": MAP_ID,
+			"required_interactions": [],
+			"relay_interaction": RELAY_EVENT,
+			"post_relay_interactions": [RELAY_CACHE],
+			"rewards": {RELAY_REWARD: 1},
+			"unlocks": [],
+		}
 	if id != MISSION_ID:
 		return {}
 	return {
@@ -15,6 +28,7 @@ static func get_mission(id: String) -> Dictionary:
 		"map_id": MAP_ID,
 		"required_interactions": RECOVERY_EVENTS.duplicate(),
 		"relay_interaction": RELAY_EVENT,
+		"post_relay_interactions": [],
 		"rewards": {REWARD_ITEM: 1},
-		"unlocks": [],
+		"unlocks": [RELAY_MISSION_ID],
 	}

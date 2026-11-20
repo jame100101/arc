@@ -39,3 +39,27 @@ timeout 180 "$godot" --headless --path "$project" --fixed-fps 60 --script res://
 ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/encounter.log"
 test -s "$dir/encounter.json"
 grep -Fq 'SORTIE_RESULT|28 steps|0 failures' "$dir/encounter.log"
+
+dir="$out/relay-profile"
+export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+for mode in write read; do
+  timeout 45 "$godot" --headless --path "$project" --script res://tests/test_pine_relay_progression.gd -- "$mode" 2>&1 | tee "$dir/$mode.log"
+  ! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$dir/$mode.log"
+  grep -Eq 'ARC_PINE_RELAY_SUMMARY [1-9][0-9]* PASS 0 FAIL' "$dir/$mode.log"
+done
+dir="$out/relay-input"
+export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+for mode in locked success relay read; do
+  script=test_pine_relay_input.gd
+  pattern='PINE_RELAY_RESULT\|[1-9][0-9]* steps\|0 failures'
+  if [[ "$mode" == success ]]; then
+    script=test_normal_sortie.gd
+    pattern='SORTIE_RESULT\|[1-9][0-9]* steps\|0 failures'
+  fi
+  timeout 240 "$godot" --headless --path "$project" --fixed-fps 60 --script "res://tests/$script" -- "--mode=$mode" "--evidence=$dir/$mode.json" 2>&1 | tee "$dir/$mode.log"
+  ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/$mode.log"
+  grep -Eq "$pattern" "$dir/$mode.log"
+  test -s "$dir/$mode.json"
+done

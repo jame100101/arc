@@ -19,7 +19,21 @@ func open(path: String = Store.DEFAULT_PATH) -> Error:
 	if result.error != OK:
 		return result.error
 	_profile = result.profile
-	return OK
+	# Older v1 profiles may have completed a mission before its successor shipped.
+	# Reconcile only the unlocked IDs, never replay rewards or receipts.
+	var next := snapshot()
+	for completed in next.completed_missions:
+		for successor in Catalog.get_mission(completed).get("unlocks", []):
+			if not successor in next.unlocked_missions:
+				next.unlocked_missions.append(successor)
+	if next.unlocked_missions == _profile.unlocked_missions:
+		return OK
+	var source := recovery_source
+	var error := _commit(next)
+	recovery_source = source
+	if error != OK:
+		_profile = {}
+	return error
 
 func snapshot() -> Dictionary:
 	return _profile.duplicate(true)
@@ -74,6 +88,9 @@ func record_interaction(sortie_id: String, interaction_id: String) -> Error:
 	if interaction_id == mission.relay_interaction:
 		if not _has_supplies(mission, active.interactions):
 			return ERR_UNAUTHORIZED
+	elif interaction_id in mission.post_relay_interactions:
+		if not mission.relay_interaction in active.interactions:
+			return ERR_UNAUTHORIZED
 	elif not interaction_id in mission.required_interactions:
 		return ERR_DOES_NOT_EXIST
 	var next := snapshot()
@@ -89,6 +106,9 @@ func confirm_extraction(sortie_id: String) -> Error:
 	var mission := Catalog.get_mission(active.mission_id)
 	if not _has_supplies(mission, active.interactions) or not mission.relay_interaction in active.interactions:
 		return ERR_UNAUTHORIZED
+	for id in mission.post_relay_interactions:
+		if not id in active.interactions:
+			return ERR_UNAUTHORIZED
 	if active.extraction_confirmed:
 		return OK
 	var next := snapshot()

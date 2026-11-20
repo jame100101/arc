@@ -23,16 +23,17 @@ var entries: Array = []
 var selected := 0
 var loading := false
 var requested_path := ""
+var requested_mission := ""
 var last_error := ""
 var pending_paths: Dictionary = {}
 func _ready() -> void:
  get_tree().paused = false
  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
- entries = Catalog.maps()
  ArcCampaign.disarm_launch()
  var profile_error: Error = ArcCampaign.open_profile()
  if profile_error == OK:
   Appearance.choose(str(ArcCampaign.snapshot().get("character_id", Appearance.HUMAN)))
+ entries = Catalog.maps(ArcCampaign.snapshot().get("unlocked_missions", []) if profile_error == OK else [])
  var bg := ColorRect.new()
  bg.color = Color("101a20")
  var spectrum := Shader.new()
@@ -70,7 +71,8 @@ void fragment() {
  _text("ARC",Rect2(96,72,500,96),76,Color("f2f0e8"))
  _text("01  选择地图",Rect2(99,237,480,44),22,Color("b4b5af"))
  for i in entries.size():
-  var row := _button("%02d    %s%s" % [i+1,entries[i].title,"" if entries[i].enabled else " · 未就绪"],Rect2(96,309+i*84,500,66),func(): select_map(i))
+  var row_rect := Rect2(96,309+i*84,500,66) if i < 2 else Rect2(96,467,500,41)
+  var row := _button("%02d    %s%s" % [i+1,entries[i].title,"" if entries[i].enabled else " · 未就绪"],row_rect,func(): select_map(i))
   row.name="Map_"+str(entries[i].id)
   row.alignment=HORIZONTAL_ALIGNMENT_LEFT
   row.add_theme_constant_override("outline_size",0)
@@ -123,7 +125,7 @@ func _resize()->void:
 func select_map(index:int)->void:
  if loading or index<0 or index>=entries.size() or not bool(entries[index].enabled):return
  selected=index;title_label.text=str(entries[index].title);description_label.text=str(entries[index].description)
- var image_path="res://assets/ui/maps/"+str(entries[index].id)+".png"
+ var image_path="res://assets/ui/maps/"+str(entries[index].get("preview_id", entries[index].id))+".png"
  preview.texture=load(image_path) if ResourceLoader.exists(image_path,"Texture2D") else null
  if preview.texture!=null:
   backdrop.texture=preview.texture
@@ -136,10 +138,10 @@ func select_map(index:int)->void:
  status_label.text="";last_error="";_update_selection_summary()
 func start_selected()->void:
  if loading or not bool(entries[selected].enabled):return
- _start_path(str(entries[selected].scene))
-func _start_path(path:String)->void:
+ _start_path(str(entries[selected].scene), str(entries[selected].get("mission_id", "")))
+func _start_path(path:String,mission_id:String="")->void:
  if loading:return
- last_error="";requested_path=path
+ last_error="";requested_path=path;requested_mission=mission_id
  if not ResourceLoader.exists(path,"PackedScene"):
   _fail("无法读取地图，请重试。");return
  if not pending_paths.has(path):
@@ -154,13 +156,13 @@ func _start_path(path:String)->void:
 func cancel_loading()->void:
  if not loading:return
  # The engine request may finish in cache; this menu no longer consumes it.
- loading=false;requested_path="";_restore_buttons();status_label.text="";start_button.grab_focus()
+ loading=false;requested_path="";requested_mission="";_restore_buttons();status_label.text="";start_button.grab_focus()
 func _restore_buttons()->void:
  start_button.disabled=false;quit_button.disabled=false;back_button.hide();progress_bar.hide();selection_summary.show()
  for i in map_buttons.size():map_buttons[i].disabled=not bool(entries[i].enabled)
  for button in character_buttons:button.disabled=_appearance_override()
 func _fail(message:String)->void:
- loading=false;last_error=message;status_label.text=message;requested_path=""
+ loading=false;last_error=message;status_label.text=message;requested_path="";requested_mission=""
  _restore_buttons();start_button.text="重试";start_button.grab_focus()
 func _process(_delta:float)->void:
  for path in pending_paths.keys():
@@ -180,8 +182,9 @@ func _process(_delta:float)->void:
   var scene:=ResourceLoader.load_threaded_get(requested_path) as PackedScene
   pending_paths.erase(requested_path)
   if scene==null:_fail("地图无法打开，请重试。");return
-  loading=false;requested_path="";status_label.text="正在进入…";progress_bar.hide()
-  ArcCampaign.arm_launch(scene.resource_path)
+  var mission_id:=requested_mission
+  loading=false;requested_path="";requested_mission="";status_label.text="正在进入…";progress_bar.hide()
+  ArcCampaign.arm_launch(scene.resource_path, mission_id)
   var error:=get_tree().change_scene_to_packed(scene)
   if error!=OK:
    ArcCampaign.disarm_launch()

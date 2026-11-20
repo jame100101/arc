@@ -132,6 +132,9 @@ func _on_interaction_committed(id: String) -> void:
 	_committed_this_frame = true
 	_previous_progress = 0.0
 	var messages := {"rifle":"训练步枪 / 已入背包 · 5 装备", "supply_a": "物资 +1  /  已收纳", "supply_b": "物资 +1  /  已收纳", "battery": "动力电池  /  已收纳", "console": "供电已接入  /  撤离通道开启"}
+	if bool(_state.get("relay_run", false)):
+		messages["console"] = "中继已启动 / 沿原路取回记录"
+		messages["relay_cache"] = "记录已收纳 / 返回南侧营地"
 	if id.begins_with("armor_") and is_instance_valid(_mission) and _mission.has_method("_target_label"): messages[id] = _mission._target_label(id)+"  /  已装备 · G 卸下"
 	if id.begins_with("weapon_") and is_instance_valid(_mission): messages[id] = _mission._target_label(id)+"  /  已拾取 · Tab 管理武器"
 	_toast = messages.get(id, "")
@@ -473,9 +476,12 @@ func _draw_mission(cargo: int, battery: bool, step: int) -> void:
 		_draw_toast()
 	else:
 		var battery_status := "已接入" if step >= 2 else ("1/1" if battery else "0/1")
-		_scene_text(Vector2(40,y+19),"物资 %d/2    电池 %s" % [cargo,battery_status],11,FIELD_MUTED)
+		var detail := "中继记录 %d/1" % cargo if bool(_state.get("relay_run", false)) else "物资 %d/2    电池 %s" % [cargo,battery_status]
+		_scene_text(Vector2(40,y+19),detail,11,FIELD_MUTED)
 
 func _objective() -> String:
+	if bool(_state.get("relay_run", false)):
+		return str(_state.get("objective_zh", "启动北侧中继"))
 	var labels := ["搜集物资与动力电池", "接入电池，开启通道", "前往撤离区", "回收完成"]
 	return labels[clampi(int(_state.get("step", 0)), 0, 3)]
 
@@ -519,6 +525,9 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 	_surface.draw_circle(p,1.8,FIELD_WHITE)
 	if ready or blocked:
 		var action := "接入电池" if _state.get("interaction_kind", "") == "console" else "搜集物资" if _state.get("interaction_kind", "") == "supply" else ("装备 · "+caption) if _state.get("interaction_kind", "") == "armor" else ("拾取 · "+caption) if _state.get("interaction_kind", "") == "rifle" else caption if _state.get("interaction_kind", "") == "weapon" else "拾取动力电池"
+		if bool(_state.get("relay_run", false)):
+			if _state.get("interaction_kind") == "console": action = "启动中继"
+			elif _state.get("interaction_id") == "relay_cache": action = "取回中继记录"
 		var title := caption if blocked else action
 		var detail := "松开后重新按住" if requires_release else "松开取消" if progress>0 else "按住交互"
 		if bool(_state.get("interaction_tap",false)):
@@ -526,6 +535,8 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		if blocked:
 			var cell := "1/1" if bool(_state.get("battery",false)) else "0/1"
 			detail = str(_state.get("interaction_name","")) if _state.get("interaction_kind", "") == "rifle" else _blocked_armor_detail() if _state.get("interaction_kind", "") == "armor" else "需要物资 %d/2 · 电池 %s" % [int(_state.get("supplies",0)),cell]
+			if bool(_state.get("relay_run", false)) and _state.get("interaction_kind") == "console":
+				detail = str(_state.get("interaction_name", "当前无法操作中继"))
 		var holding := progress>0 and not blocked and not requires_release
 		var extent := _active_prompt_size(title,detail,holding)
 		p.x = clampf(p.x,40,1280-extent.x-30)
@@ -613,7 +624,8 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 	_text(Vector2(94,247),"当前目标",13,MUTED)
 	_text(Vector2(94,281),_objective(),22)
 	var cell := "已接入" if bool(_state.get("powered",false)) else ("1/1" if battery else "0/1")
-	_text(Vector2(94,319),"物资 %d/2     电池 %s" % [cargo,cell],15,MUTED)
+	var supplies := "中继记录 %d/1" % cargo if bool(_state.get("relay_run", false)) else "物资 %d/2     电池 %s" % [cargo,cell]
+	_text(Vector2(94,319),supplies,15,MUTED)
 	_text(Vector2(94,366),"重新部署将清空本次任务进度。",13,MUTED)
 	_text(Vector2(802,448),"SETTINGS / 视角设置",19,PAPER,true)
 	if _controls != null and _controls.has_method("get_settings"):
@@ -636,6 +648,10 @@ func _draw_campaign_settlement() -> void:
 	var recovered := int(rewards.get("pine_recovery_token", 0))
 	var detail := "未获得本次行动收益。"
 	if outcome == "extracted":
-		detail = "已存入仓库：回收物资 ×%d" % recovered if recovered > 0 else "本次撤离已记录，无额外首通奖励。"
+		var records := int(rewards.get("relay_record", 0))
+		if records > 0:
+			detail = "已存入仓库：中继记录 ×%d" % records
+		else:
+			detail = "已存入仓库：回收物资 ×%d" % recovered if recovered > 0 else "本次撤离已记录，无额外首通奖励。"
 	_text(Vector2(94, 295), detail, 17, MUTED)
 	_text(Vector2(94, 332), "进度已保存，可以返回菜单重新出击。", 15, MUTED)

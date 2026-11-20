@@ -15,6 +15,7 @@ signal interaction_committed(id: String)
 const REACH := 2.25
 const HOLD_SECONDS := 1.25
 const EXTRACT_SECONDS := 4.0
+const CampaignCatalog = preload("res://scripts/campaign/mission_catalog.gd")
 const Layout = preload("res://scripts/game/field_layout.gd")
 const ReconGuard = preload("res://scripts/enemies/pine_recon_guard.gd")
 var recon_guard: Node3D
@@ -24,6 +25,8 @@ var firearm: Node3D
 var cargo := 0
 var battery := false
 var powered := false
+var _return_route := false
+var _record_recovered := false
 var completed := false
 var extraction := 0.0
 var _hold := 0.0
@@ -52,6 +55,8 @@ func _ready() -> void:
 	if not is_inside_tree() or not is_instance_valid(player): return
 	await get_tree().physics_frame
 	if not is_inside_tree() or not is_instance_valid(player): return
+	_return_route = ArcCampaign.pending_forest_mission(self) == CampaignCatalog.RELAY_MISSION_ID
+	if _return_route: _status = "ACTIVATE THE RELAY"
 	_build_play_space()
 	if not placement_errors.is_empty():
 		_reject_map()
@@ -138,12 +143,18 @@ func _build_play_space() -> void:
 	# height always comes from the actual collision mesh, not a whitebox plane.
 	spawn_point = _ground(Vector3(21.44,0,39.65)) + Vector3.UP*0.08
 	_rifle_ground = _ground(Vector3(22.0,0,38.0))
-	EXIT_CENTER = _ground(Vector3(21.74,0,16.35))
+	EXIT_CENTER = _ground(Vector3(21.44,0,39.65) if _return_route else Vector3(21.74,0,16.35))
 	var props := Layout.new(); props.name = "MissionProps"; add_child(props)
-	for spec in [["supply_a","supply","搜索物资箱",Vector3(19.0,0,34.0)],
+	var specs := [["supply_a","supply","搜索物资箱",Vector3(19.0,0,34.0)],
 		["supply_b","supply","搜索物资箱",Vector3(19.2,0,27.7)],
 		["battery","battery","拾取动力电池",Vector3(18.2,0,31.0)],
-		["console","console","接入电池，启动撤离信标",Vector3(22.7,0,19.5)]]:
+		["console","console","接入电池，启动撤离信标",Vector3(22.7,0,19.5)]]
+	if _return_route:
+		specs = [
+			["console","console","按住 E 启动中继",Vector3(22.7,0,19.5)],
+			[CampaignCatalog.RELAY_CACHE,"supply","按 E 取回中继记录",Vector3(18.2,0,31.0)],
+		]
+	for spec in specs:
 		var ground := _ground(spec[3])
 		var offset := 0.325 if spec[1]=="supply" else 0.30
 		props.add_target(self,spec[0],spec[1],spec[2],ground+Vector3.UP*offset)
@@ -314,7 +325,7 @@ func advance_mission(delta: float, held: bool) -> void:
 			_hold = 0.0
 			_active_id = ""
 	if not completed:
-		if powered and _character_can_act() and _in_exit():
+		if _can_extract() and _character_can_act() and _in_exit():
 			extraction = minf(1.0, extraction + delta / EXTRACT_SECONDS)
 			if extraction >= 1.0:
 				completed = true
@@ -323,6 +334,9 @@ func advance_mission(delta: float, held: bool) -> void:
 		else:
 			extraction = 0.0
 	state_changed.emit(get_ui_state())
+
+func _can_extract() -> bool:
+	return powered and (not _return_route or _record_recovered)
 
 func _in_exit() -> bool:
 	var p := player.global_position
@@ -339,7 +353,9 @@ func _can_use(target: Dictionary) -> bool:
 	if target["kind"] == "rifle": return firearm.can_pickup(target)
 	if target["kind"] == "armor": return armor.can_equip(target)
 	if target["kind"] == "weapon": return melee.can_pickup(target) and melee.can_reach_pickup(target)
-	return target["kind"] != "console" or (cargo == 2 and battery and not powered)
+	if _return_route and target.get("id") == CampaignCatalog.RELAY_CACHE:
+		return powered and not _record_recovered
+	return target["kind"] != "console" or (not powered and (_return_route or (cargo == 2 and battery)))
 
 func _nearest_target() -> Dictionary:
 	var result: Dictionary = {}
@@ -380,13 +396,20 @@ func _commit(target: Dictionary) -> void:
 	if target["kind"] == "console":
 		powered = true
 		_set_light_power(target.get("detailed_visual"), "indicator_lens", true)
-		_set_light_power(_exit_beacon, "signal_lens", true)
 		target["indicator"].get_child(0).material_override.albedo_color = Color(0.36, 0.64, 0.57)
-		_status = "BEACON POWERED · REACH EXTRACTION"
-		_exit_ring.material_override.albedo_color = Color(0.36, 0.64, 0.57)
+		if _return_route:
+			_status = "RELAY ONLINE · RECOVER THE RECORD"
+		else:
+			_status = "BEACON POWERED · REACH EXTRACTION"
+			_activate_exit_beacon()
 	else:
 		target["taken"] = true
-		if target["kind"] == "battery":
+		if _return_route and target.get("id") == CampaignCatalog.RELAY_CACHE:
+			_record_recovered = true
+			cargo = 1
+			_status = "RECORD SECURED · RETURN TO CAMP"
+			_activate_exit_beacon()
+		elif target["kind"] == "battery":
 			battery = true
 			_status = "POWER CELL SECURED"
 		else:
@@ -400,19 +423,30 @@ func _commit(target: Dictionary) -> void:
 			target["body"].collision_layer = 0
 	interaction_committed.emit(target["id"])
 
+func _activate_exit_beacon() -> void:
+	_set_light_power(_exit_beacon, "signal_lens", true)
+	_exit_ring.material_override.albedo_color = Color(0.36, 0.64, 0.57)
+
 func get_ui_state() -> Dictionary:
 	var target := _nearest_target() if is_instance_valid(player) else {}
 	var step := 0 if cargo < 2 or not battery else (1 if not powered else (3 if completed else 2))
 	var objectives := ["Recover 2 supply cases and a power cell", "Power the extraction beacon", "Reach extraction and hold the zone", "Extraction successful"]
 	var marker: Vector3 = EXIT_CENTER + Vector3.UP
-	var marker_label := "撤离区 / 04"
-	if not powered:
+	var marker_label := "撤离区 / 04" if not _return_route else "南侧营地"
+	if _return_route:
+		step = 3 if completed else (0 if not powered else (1 if not _record_recovered else 2))
+		objectives = ["Activate the north relay", "Recover the relay record", "Return to camp and hold the zone", "Extraction successful"]
+		if step < 2 and _targets.size() >= 2:
+			var objective := _targets[step]
+			marker = objective["point"]
+			marker_label = _target_label(objective["id"])
+	elif not powered:
 		for candidate in _targets:
 			if not candidate["taken"] and (step == 1 or candidate["kind"] != "console"):
 				marker = candidate["point"]
 				marker_label = _target_label(candidate["id"])
 				break
-	if not target.is_empty():
+	if not target.is_empty() and (not _return_route or _can_use(target)):
 		marker = target["point"]
 		marker_label = _target_label(target["id"])
 	var label := str(target.get("label", "")).replace("按住 E 拾取", "按 E 拾取")
@@ -422,9 +456,13 @@ func get_ui_state() -> Dictionary:
 		elif not melee.can_reach_pickup(target): label = "靠近并面向武器，站稳后按 E 拾取"
 	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久更好 · 打开背包装备栏处理"
 	if not target.is_empty() and target["kind"] == "console" and not _can_use(target):
-		label = "Requires 2 supplies + power cell"
+		label = "当前无法操作中继" if _return_route else "Requires 2 supplies + power cell"
+	if _return_route and target.get("id") == CampaignCatalog.RELAY_CACHE and not powered:
+		label = "启动北侧中继后可读取记录"
 	var localized := ["搜集物资与动力电池", "接入电池，启动撤离信标", "前往撤离区", "回收完成"]
-	return {"objective_zh": localized[step], "objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 2, "supplies": cargo, "battery": battery,
+	if _return_route:
+		localized = ["启动北侧中继", "沿原路取回中继记录", "返回南侧营地并停留撤离", "中继记录已撤离"]
+	return {"relay_run": _return_route, "objective_zh": localized[step], "objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 1 if _return_route else 2, "supplies": cargo, "battery": battery,
 		"interaction_name": label, "interaction_progress": clampf(_hold / HOLD_SECONDS, 0, 1),
 		"interaction_id": str(target.get("id", "")), "interaction_kind": str(target.get("kind", "")), "interaction_hold_seconds": HOLD_SECONDS,
 		"interaction_requires_release": _require_interact_release, "interaction_tap": not target.is_empty() and target.get("kind", "") != "console",
@@ -448,6 +486,8 @@ func get_inventory_manifest() -> Array[Dictionary]:
 	return manifest
 
 func _target_label(id: String) -> String:
+	if id == CampaignCatalog.RELAY_CACHE: return "中继记录"
+	if _return_route and id == "console": return "北侧中继"
 	if id=="rifle":return "训练步枪"
 	if id.begins_with("weapon_") and is_instance_valid(melee):
 		return str(melee.Catalog.DATA.get(id.trim_prefix("weapon_"), {}).get("name", "武器"))
@@ -469,6 +509,7 @@ func restart_run() -> void:
 	cargo = 0
 	battery = false
 	powered = false
+	_record_recovered = false
 	completed = false
 	extraction = 0.0
 	_hold = 0.0
@@ -478,7 +519,7 @@ func restart_run() -> void:
 	_pickup_elapsed = 0.0
 	# Restart must not turn a held menu input into a new pickup press.
 	_require_interact_release = Input.is_action_pressed("interact")
-	_status = "RECOVER THE MANIFEST"
+	_status = "ACTIVATE THE RELAY" if _return_route else "RECOVER THE MANIFEST"
 	for target in _targets:
 		target["taken"] = false
 		var detailed := target.get("detailed_visual") as Node3D

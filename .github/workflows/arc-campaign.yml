@@ -2,7 +2,7 @@ name: ARC campaign verification
 'on':
   push:
     branches: ['development/arc-campaign']
-    paths: ['project.godot', 'scripts/**', 'tests/**', 'tools/campaign/**', '.github/workflows/arc-campaign.yml']
+    paths: ['project.godot', 'scripts/**', 'scenes/**', 'assets/**', 'tests/**', 'tools/campaign/**', '.github/workflows/arc-campaign.yml']
   workflow_dispatch:
 permissions:
   contents: read
