@@ -1,0 +1,42 @@
+name: ARC development workspace recovery
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-workspace-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    if: github.repository == 'jame100101/arc' && github.event.repository.private && github.ref == 'refs/heads/development/arc-campaign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact development revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Collect tracked source and the verified editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$GITHUB_SHA"
+          target="$RUNNER_TEMP/arc-workspace-recovery"
+          mkdir -p "$target"
+          engine=Godot_v4.6.3-stable_linux.x86_64.zip
+          git archive --format=tar.gz --prefix=arc/ -o "$target/arc-source.tar.gz" "$actual"
+          curl -fsSL --retry 2 "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/$engine" -o "$target/$engine"
+          printf '%s  %s\n' d0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3 "$target/$engine" | sha256sum -c
+          printf '%s\n' "$actual" > "$target/COMMIT"
+          (
+            cd "$target"
+            sha256sum arc-source.tar.gz "$engine" COMMIT > SHA256SUMS
+          )
+      - name: Save temporary private recovery bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arc-workspace-recovery-${{ github.sha }}
+          path: ${{ runner.temp }}/arc-workspace-recovery/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
