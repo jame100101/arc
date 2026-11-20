@@ -23,3 +23,12 @@ for suite in profile input; do
     done
   fi
 done
+dir="$out/recon"
+export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+timeout 90 "$godot" --headless --path "$project" --fixed-fps 60 --script res://tests/test_recon.gd 2>&1 | tee "$dir/isolated.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$dir/isolated.log"
+grep -Eq 'ARC_RECON_SUMMARY [1-9][0-9]* PASS 0 FAIL' "$dir/isolated.log"
+timeout 90 "$godot" --headless --path "$project" --fixed-fps 60 --script res://tests/test_pine_recon_route.gd 2>&1 | tee "$dir/pine-route.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:' "$dir/pine-route.log"
+grep -Eq '^PINE_RECON_PATROL_PROBE .*"pass":true' "$dir/pine-route.log"
