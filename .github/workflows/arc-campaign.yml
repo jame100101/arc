@@ -73,6 +73,15 @@ jobs:
             timeout 160 "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --import > "$work/proof/candidate-import.log" 2>&1
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$work/proof/candidate-import.log"; then exit 1; fi
             bash tests/run_campaign_verification.sh "$GITHUB_WORKSPACE" "$work/proof/campaign-checks"
+            bash tests/run_pine_shared_cancel.sh "$GITHUB_WORKSPACE" "$work/proof/shared-cancel"
+            dir="$work/proof/selector"
+            mkdir -p "$dir"/{home,data,config,cache}
+            HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache" \
+              timeout 30 "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --fixed-fps 60 \
+              --script res://tests/test_campaign_selector.gd -- "--evidence=$dir/input.json" 2>&1 | tee "$dir/input.log"
+            ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/input.log"
+            grep -Fq 'SORTIE_RESULT|14 steps|0 failures' "$dir/input.log"
+            test -s "$dir/input.json"
           fi
       - name: Capture integrated campaign UI
         if: matrix.target != 'headless'
@@ -89,6 +98,14 @@ jobs:
           timeout 160 "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --import > "$work/proof/candidate-import.log" 2>&1
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$work/proof/candidate-import.log"; then exit 1; fi
           bash tools/campaign/run-ui-baseline.sh "$GITHUB_WORKSPACE" "$work/proof/development"
+      - name: Capture unlocked mission menu and played debrief
+        if: matrix.target == '1280x800'
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/arc-campaign"
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          bash tools/campaign/run-pine-relay-visual.sh "$GITHUB_WORKSPACE" "$work/proof/pine-relay-visual"
       - name: Save visual and verification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

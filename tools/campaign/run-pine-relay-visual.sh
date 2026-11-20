@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+project="$(realpath "${1:?usage: run-pine-relay-visual.sh EXACT_PROJECT OUTPUT}")"
+output="$(realpath -m "${2:?set an output directory}")"
+script="$(cd "$(dirname "$0")" && pwd)/check_pine_relay_visual.gd"
+godot_bin="${GODOT_BIN:-godot}"
+command -v xvfb-run >/dev/null || { echo 'xvfb-run is required (apt-get install xvfb xauth libgl1-mesa-dri)' >&2; exit 2; }
+for f in assets/ui/maps/pine_forest.png assets/maps/pine_forest/groundcover_layout.dat assets/characters/original_endoskeleton/original-endoskeleton.glb; do
+  [[ -s "$project/$f" ]] || { echo "Exact checkout required; missing $f" >&2; exit 2; }
+done
+mkdir -p "$output"
+dest="$(mktemp -d "$output/m2-1280x800.XXXXXX")"
+profile="$(mktemp -d)"
+trap 'rm -rf -- "$profile"' EXIT
+mkdir -p "$profile"/{data,config,cache}
+export LC_ALL=C.UTF-8 XDG_DATA_HOME="$profile/data" XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache"
+export LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS="${LP_NUM_THREADS:-5}"
+
+echo "Evidence: $dest"
+timeout 150 "$godot_bin" --headless --path "$project" --fixed-fps 60 \
+  --script res://tests/test_normal_sortie.gd -- --mode=success "--evidence=$dest/m1-seed.json" 2>&1 | tee "$dest/m1-seed.log"
+timeout 230 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
+  --path "$project" --fixed-fps 60 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x800 \
+  --script "$script" -- --mode=relay "--evidence=$dest/m2-route.json" 2>&1 | tee "$dest/m2-route.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/m1-seed.log" "$dest/m2-route.log"
+grep -Eq '^SORTIE_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/m1-seed.log"
+grep -Eq '^PINE_RELAY_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/m2-route.log"
+for image in 01-m2-unlocked-menu 02-m2-debrief; do
+  test -s "$dest/$image.png"
+done
+if cmp -s "$dest/01-m2-unlocked-menu.png" "$dest/02-m2-debrief.png"; then
+  echo 'Menu and debrief produced identical frames' >&2
+  exit 1
+fi

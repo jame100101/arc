@@ -5,6 +5,9 @@ const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
 var canvas: Control
 var map_buttons: Array[Button] = []
+var mission_previous: Button
+var mission_next: Button
+var visible_mission_index := 2
 const Appearance=preload("res://scripts/player/appearance_catalog.gd")
 var character_buttons:Array[Button]=[]
 var start_button: Button
@@ -33,7 +36,7 @@ func _ready() -> void:
  var profile_error: Error = ArcCampaign.open_profile()
  if profile_error == OK:
   Appearance.choose(str(ArcCampaign.snapshot().get("character_id", Appearance.HUMAN)))
- entries = Catalog.maps(ArcCampaign.snapshot().get("unlocked_missions", []) if profile_error == OK else [])
+ entries = _available_entries(ArcCampaign.snapshot().get("unlocked_missions", []) if profile_error == OK else [])
  var bg := ColorRect.new()
  bg.color = Color("101a20")
  var spectrum := Shader.new()
@@ -70,15 +73,22 @@ void fragment() {
  character_buttons.append(_button("人类 · 贴身裤",Rect2(350,564,246,60),func():select_character(Appearance.HUMAN)))
  _text("ARC",Rect2(96,72,500,96),76,Color("f2f0e8"))
  _text("01  选择地图",Rect2(99,237,480,44),22,Color("b4b5af"))
- for i in entries.size():
-  var row_rect := Rect2(96,309+i*84,500,66) if i < 2 else Rect2(96,467,500,41)
-  var row := _button("%02d    %s%s" % [i+1,entries[i].title,"" if entries[i].enabled else " · 未就绪"],row_rect,func(): select_map(i))
-  row.name="Map_"+str(entries[i].id)
+ for i in mini(entries.size(), 3):
+  var row_rect := Rect2(96,309+i*84,500,66) if i < 2 else Rect2(96,467,500 if entries.size() == 3 else 386,41)
+  var row := _button(_map_label(i),row_rect,func(): _press_map_row(i))
+  row.name="Map_campaign" if i == 2 and entries.size() > 3 else "Map_"+str(entries[i].id)
   row.alignment=HORIZONTAL_ALIGNMENT_LEFT
   row.add_theme_constant_override("outline_size",0)
   row.disabled=not bool(entries[i].enabled)
   row.tooltip_text="场景尚未接入" if row.disabled else ""
   map_buttons.append(row)
+ if entries.size() > 3:
+  mission_previous = _button("‹",Rect2(490,467,49,41),func():_cycle_mission(-1))
+  mission_previous.name = "MissionPrevious"
+  mission_previous.tooltip_text = "上一项已解锁行动"
+  mission_next = _button("›",Rect2(547,467,49,41),func():_cycle_mission(1))
+  mission_next.name = "MissionNext"
+  mission_next.tooltip_text = "下一项已解锁行动"
  preview_placeholder=_text("暂无预览图",Rect2(740,238,600,300),20,Color("c4dce1"))
  preview_placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  preview_placeholder.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -122,9 +132,33 @@ func _button(text:String,rect:Rect2,action:Callable)->Button:
 func _resize()->void:
  var factor:=minf(size.x/DESIGN.x,size.y/DESIGN.y)
  canvas.scale=Vector2.ONE*factor;canvas.position=(size-DESIGN*factor)*0.5
+func _available_entries(unlocked: Array) -> Array:
+ return Catalog.maps(unlocked)
+
+func _map_label(index: int) -> String:
+ return "%02d    %s%s" % [index + 1, entries[index].title, "" if entries[index].enabled else " · 未就绪"]
+
+func _press_map_row(index: int) -> void:
+ select_map(visible_mission_index if index == 2 else index)
+
+func _cycle_mission(direction: int) -> void:
+ if loading or entries.size() <= 3:
+  return
+ var candidate := visible_mission_index
+ for _step in range(entries.size() - 2):
+  candidate = 2 + posmod(candidate - 2 + direction, entries.size() - 2)
+  if bool(entries[candidate].enabled):
+   select_map(candidate)
+   return
+
 func select_map(index:int)->void:
  if loading or index<0 or index>=entries.size() or not bool(entries[index].enabled):return
  selected=index;title_label.text=str(entries[index].title);description_label.text=str(entries[index].description)
+ if index >= 2:
+  visible_mission_index = index
+  var row := map_buttons[2]
+  row.text = _map_label(index)
+  row.tooltip_text = ""
  var image_path="res://assets/ui/maps/"+str(entries[index].get("preview_id", entries[index].id))+".png"
  preview.texture=load(image_path) if ResourceLoader.exists(image_path,"Texture2D") else null
  if preview.texture!=null:
@@ -134,7 +168,7 @@ func select_map(index:int)->void:
  preview_placeholder.visible=preview.texture==null
  preview_caption.text="地图预览 · 场景实拍" if preview.texture else "地图预览"
  for i in map_buttons.size():
-  _set_selection_style(map_buttons[i],i==selected)
+  _set_selection_style(map_buttons[i],(i if i < 2 else visible_mission_index)==selected)
  status_label.text="";last_error="";_update_selection_summary()
 func start_selected()->void:
  if loading or not bool(entries[selected].enabled):return
@@ -151,6 +185,9 @@ func _start_path(path:String,mission_id:String="")->void:
   pending_paths[path]=true
  loading=true;selection_summary.hide();start_button.disabled=true;quit_button.disabled=true
  for button in map_buttons:button.disabled=true
+ if mission_previous != null:
+  mission_previous.disabled = true
+  mission_next.disabled = true
  for button in character_buttons:button.disabled=true
  status_label.text="正在加载…";progress_bar.value=0;progress_bar.show();back_button.show();back_button.grab_focus()
 func cancel_loading()->void:
@@ -159,7 +196,10 @@ func cancel_loading()->void:
  loading=false;requested_path="";requested_mission="";_restore_buttons();status_label.text="";start_button.grab_focus()
 func _restore_buttons()->void:
  start_button.disabled=false;quit_button.disabled=false;back_button.hide();progress_bar.hide();selection_summary.show()
- for i in map_buttons.size():map_buttons[i].disabled=not bool(entries[i].enabled)
+ for i in map_buttons.size():map_buttons[i].disabled=not bool(entries[i if i < 2 else visible_mission_index].enabled)
+ if mission_previous != null:
+  mission_previous.disabled = false
+  mission_next.disabled = false
  for button in character_buttons:button.disabled=_appearance_override()
 func _fail(message:String)->void:
  loading=false;last_error=message;status_label.text=message;requested_path="";requested_mission=""
@@ -225,7 +265,11 @@ func _appearance_override()->bool:
 
 func _wire_focus()->void:
  var order:Array[Button]=[]
- order.append_array(map_buttons);order.append_array(character_buttons);order.append(start_button);order.append(quit_button)
+ order.append_array(map_buttons)
+ if mission_previous != null:
+  order.append(mission_previous)
+  order.append(mission_next)
+ order.append_array(character_buttons);order.append(start_button);order.append(quit_button)
  for i in order.size():
   order[i].focus_next=order[i].get_path_to(order[(i+1)%order.size()])
   order[i].focus_previous=order[i].get_path_to(order[(i-1+order.size())%order.size()])
