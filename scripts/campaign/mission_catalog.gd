@@ -16,6 +16,10 @@ const FLOOD_MISSION_ID := "floodway_transit"
 const FLOOD_CROSSED := "floodway_crossed"
 const FLOOD_REWARD := "floodway_report"
 const FLOOD_SCENE := "res://scenes/maps/floodway.tscn"
+const RIDGE_MISSION_ID := "ridge_relay_defense"
+const RIDGE_DEFENDED := "ridge_defended"
+const RIDGE_REWARD := "ridge_relay_record"
+const RIDGE_SCENE := "res://scenes/maps/ridge_outpost.tscn"
 const FOREST_SCENE := "res://scenes/maps/pine_forest.tscn"
 const DEPOT_SCENE := "res://scenes/maps/depot_yard.tscn"
 const MAP_ID := "pine_forest"
@@ -24,12 +28,23 @@ const RELAY_EVENT := "console"
 const REWARD_ITEM := "pine_recovery_token"
 
 static func scene_for(id: String) -> String:
+	if id == RIDGE_MISSION_ID: return RIDGE_SCENE
 	if id == FLOOD_MISSION_ID: return FLOOD_SCENE
 	if id == DEPOT_MISSION_ID: return DEPOT_SCENE
 	if id in [MISSION_ID, RELAY_MISSION_ID, SURVEY_MISSION_ID]: return FOREST_SCENE
 	return ""
 
 static func get_mission(id: String) -> Dictionary:
+	if id == RIDGE_MISSION_ID:
+		return {
+			"id": RIDGE_MISSION_ID,
+			"map_id": "ridge_outpost",
+			"required_interactions": [RIDGE_DEFENDED],
+			"relay_interaction": "",
+			"post_relay_interactions": [],
+			"rewards": {RIDGE_REWARD: 1},
+			"unlocks": [],
+		}
 	if id == FLOOD_MISSION_ID:
 		return {
 			"id": FLOOD_MISSION_ID,
@@ -38,7 +53,7 @@ static func get_mission(id: String) -> Dictionary:
 			"relay_interaction": "",
 			"post_relay_interactions": [],
 			"rewards": {FLOOD_REWARD: 1},
-			"unlocks": [],
+			"unlocks": [RIDGE_MISSION_ID],
 		}
 	if id == DEPOT_MISSION_ID:
 		return {

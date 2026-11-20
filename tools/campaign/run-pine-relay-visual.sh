@@ -74,3 +74,15 @@ done
 test -s "$dest/01-floodway-rising.png"
 test -s "$dest/02-floodway-settlement.png"
 ! cmp -s "$dest/01-floodway-rising.png" "$dest/02-floodway-settlement.png"
+
+# Continue from M5's verified actual west-route settlement.
+dir="$profile/floodway-west"
+XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache" \
+  timeout 175 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
+  --path "$project" --fixed-fps 60 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x800 \
+  --script res://tests/test_ridge_input.gd -- --mode=ridge "--visual-dir=$dest" "--evidence=$dest/m6-route.json" 2>&1 | tee "$dest/m6-route.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/m6-route.log"
+grep -Eq '^RIDGE_INPUT_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/m6-route.log"
+test -s "$dest/01-ridge-defense.png"
+test -s "$dest/02-ridge-settlement.png"
+! cmp -s "$dest/01-ridge-defense.png" "$dest/02-ridge-settlement.png"

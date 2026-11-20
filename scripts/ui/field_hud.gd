@@ -135,6 +135,7 @@ func _on_interaction_committed(id: String) -> void:
 	if bool(_state.get("relay_run", false)):
 		messages["console"] = "中继已启动 / 沿原路取回记录"
 		messages["relay_cache"] = "记录已收纳 / 返回南侧营地"
+	if id == "ridge_defended": messages[id] = "中继传输完成 · 前往北侧撤离"
 	if id == "floodway_crossed": messages[id] = "过渠路线已记录 · 从北岸撤离"
 	if id == "depot_power": messages[id] = "供电已恢复 · 等待闸门开启"
 	if id == "depot_transmitted": messages[id] = "清单已传送 · 从北环出口撤离"
@@ -686,7 +687,10 @@ func _draw_campaign_settlement() -> void:
 		var observations := int(rewards.get("survey_report", 0))
 		var dispatches := int(rewards.get("depot_manifest", 0))
 		var floodway_reports := int(rewards.get("floodway_report", 0))
-		if floodway_reports > 0:
+		var ridge_records := int(rewards.get("ridge_relay_record", 0))
+		if ridge_records > 0:
+			detail = "战役主线完成 · 中继记录 ×%d 已入库" % ridge_records
+		elif floodway_reports > 0:
 			detail = "已存入仓库：水道测线报告 ×%d" % floodway_reports
 		elif dispatches > 0:
 			detail = "已存入仓库：调度清单 ×%d" % dispatches

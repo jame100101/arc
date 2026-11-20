@@ -126,3 +126,25 @@ for mode in locked east wet west; do
     done
   )
 done
+
+# The west success above earned all five predecessor clear records.
+for mode in locked interrupt failure ridge; do
+  (
+    dir="$out/ridge-$mode"
+    mkdir -p "$dir"/{home,data,config,cache}
+    if [[ "$mode" != locked ]]; then cp -a "$out/floodway-west/data/." "$dir/data"; fi
+    export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+    if [[ "$mode" == ridge ]]; then modes=(ridge read); else modes=("$mode"); fi
+    for step in "${modes[@]}"; do
+      timeout 175 "$godot" --headless --path "$project" --fixed-fps 60 \
+        --script res://tests/test_ridge_input.gd -- "--mode=$step" "--evidence=$dir/$step.json" 2>&1 | tee "$dir/$step.log"
+      ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/$step.log"
+      grep -Eq '^RIDGE_INPUT_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dir/$step.log"
+      test -s "$dir/$step.json"
+    done
+  )
+done
+
+timeout 40 "$godot" --headless --path "$project" --script res://tests/test_ridge_relay_objective.gd 2>&1 | tee "$out/ridge-state.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$out/ridge-state.log"
+grep -Fq 'ARC_RIDGE_OBJECTIVE 20 checks 0 failures' "$out/ridge-state.log"
