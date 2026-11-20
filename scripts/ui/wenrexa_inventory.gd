@@ -135,8 +135,8 @@ func _ready() -> void:
 	canvas.name = "ReferenceCanvas"
 	canvas.size = DESIGN
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(canvas)
 	_build_backdrop()
+	add_child(canvas)
 	_build_details()
 	_build_inventory()
 	_build_backpacks()
@@ -253,7 +253,9 @@ func sprite(rect: Rect2, source: Rect2, parent: Control = null) -> TextureRect:
 
 func _build_backdrop() -> void:
 	var bg := ColorRect.new()
-	bg.size = DESIGN
+	bg.name = "SceneDimmer"
+	# Fit the viewport, not the letterboxed layout canvas: no visible dark bands.
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shader := Shader.new()
 	shader.code = """
@@ -268,7 +270,7 @@ void fragment() {
 	var material_bg := ShaderMaterial.new()
 	material_bg.shader = shader
 	bg.material = material_bg
-	canvas.add_child(bg)
+	add_child(bg)
 
 func _build_details() -> void:
 	header("DETAILS · 示例", Rect2(202, 193, 372, 65))
