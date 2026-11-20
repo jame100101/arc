@@ -20,11 +20,26 @@ const PULSE_RESERVE := 15
 const PULSE_RELOAD := 2.35
 const PULSE_CHARGE := 0.85
 
+const PRISM_ID := "prism_fan"
+const PRISM_NAME := "折光扇"
+const PRISM_SPAN := Vector2i(2, 2)
+const PRISM_CONTROLS := "左键单次折光 · 右键瞄准 · R 装填"
+const PRISM_CAPACITY := 3
+const PRISM_RESERVE := 9
+const PRISM_RELOAD := 1.75
+const ITEM_IDS := [ID, PULSE_ID, PRISM_ID]
+
 static func supports(id: String) -> bool:
-	return id == ID or id == PULSE_ID
+	return id in ITEM_IDS
 
 static func item_name(id: String) -> String:
-	return PULSE_NAME if id == PULSE_ID else NAME
+	match id:
+		PULSE_ID: return PULSE_NAME
+		PRISM_ID: return PRISM_NAME
+	return NAME
 
 static func item_span(id: String) -> Vector2i:
-	return PULSE_SPAN if id == PULSE_ID else SPAN
+	match id:
+		PULSE_ID: return PULSE_SPAN
+		PRISM_ID: return PRISM_SPAN
+	return SPAN

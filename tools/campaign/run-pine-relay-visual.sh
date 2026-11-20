@@ -112,6 +112,18 @@ if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/ridge-pulse-visual.log
 grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/ridge-pulse-visual.log"
 test -s "$dest/01-ridge-pulse-charge.png"
 
+# Capture the third actual weapon equipped through the normal inventory.
+prism="$profile/ridge-prism"
+install -D "$dir/data/$save" "$prism/data/$save"
+mkdir -p "$prism"/{home,config,cache}
+HOME="$prism/home" XDG_DATA_HOME="$prism/data" XDG_CONFIG_HOME="$prism/config" XDG_CACHE_HOME="$prism/cache" \
+  timeout 150 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
+  --path "$project" --fixed-fps 60 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x800 \
+  --script res://tests/test_prism_route.gd -- --mode=visual "--visual-dir=$dest" "--evidence=$dest/ridge-prism-visual.json" 2>&1 | tee "$dest/ridge-prism-visual.log"
+if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/ridge-prism-visual.log"; then exit 1; fi
+grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/ridge-prism-visual.log"
+test -s "$dest/01-ridge-prism-equipped.png"
+
 # The opt-in contract retains the previous six genuinely earned clears.
 XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache" \
   timeout 175 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \

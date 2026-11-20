@@ -2,6 +2,9 @@ extends Node3D
 ## Rifle authority; ownership is an item in the shared weapon backpack.
 ## Finite ammo and atomic reload; camera selection is rechecked from real muzzle.
 const FirearmItem = preload("res://scripts/game/firearm_item.gd")
+const PrismQuery = preload("res://scripts/game/prism_fan_query.gd")
+const PrismVisual = preload("res://scripts/game/prism_fan_visual.gd")
+const PRISM_DAMAGE := 55
 const Effects = preload("res://scripts/game/rifle_effects.gd")
 var effects:Node3D
 var _queued_shot:=false
@@ -51,6 +54,7 @@ var shots_fired:=0
 var hit_count:=0
 var shot_serial:=1000000
 var last_hit:Dictionary={}
+var last_prism_hit_ids: Array[int] = []
 var last_shot_origin:=Vector3.ZERO
 var last_shot_end:=Vector3.ZERO
 var release_latch:=false
@@ -113,14 +117,20 @@ func owns_rifle() -> bool:
 func _is_pulse() -> bool:
 	return _active_id == FirearmItem.PULSE_ID
 
+func _is_prism() -> bool:
+	return _active_id == FirearmItem.PRISM_ID
+
+func _is_rifle() -> bool:
+	return _active_id == FirearmItem.ID
+
 func _capacity() -> int:
-	return FirearmItem.PULSE_CAPACITY if _is_pulse() else CAPACITY
+	return FirearmItem.PRISM_CAPACITY if _is_prism() else FirearmItem.PULSE_CAPACITY if _is_pulse() else CAPACITY
 
 func _reload_seconds() -> float:
-	return FirearmItem.PULSE_RELOAD if _is_pulse() else RELOAD_SECONDS
+	return FirearmItem.PRISM_RELOAD if _is_prism() else FirearmItem.PULSE_RELOAD if _is_pulse() else RELOAD_SECONDS
 
 func _default_reserve() -> int:
-	return FirearmItem.PULSE_RESERVE if _is_pulse() else INITIAL_RESERVE
+	return FirearmItem.PRISM_RESERVE if _is_prism() else FirearmItem.PULSE_RESERVE if _is_pulse() else INITIAL_RESERVE
 
 func add_pulse_pickup(at: Vector3) -> void:
 	for item in targets:
@@ -134,6 +144,19 @@ func add_pulse_pickup(at: Vector3) -> void:
 	visual.rotation.z=PI*0.5;body.add_child(visual)
 	targets.append({"id":FirearmItem.PULSE_ID,"kind":FirearmItem.PULSE_ID,
 		"label":FirearmItem.PULSE_NAME,"point":body.global_position,"body":body,"visual":visual,"taken":false})
+
+func add_prism_pickup(at: Vector3) -> void:
+	for item in targets:
+		if item.id == FirearmItem.PRISM_ID:return
+	var body := StaticBody3D.new()
+	body.name="PrismFanPickup";body.position=at+Vector3.UP*0.13
+	body.collision_layer=2;body.collision_mask=0;add_child(body)
+	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(0.38,0.26,0.66)
+	shape.shape=box;body.add_child(shape)
+	var visual:=PrismVisual.build()
+	visual.position.z=0.29;visual.rotation.z=PI*0.5;body.add_child(visual)
+	targets.append({"id":FirearmItem.PRISM_ID,"kind":FirearmItem.PRISM_ID,
+		"label":FirearmItem.PRISM_NAME,"point":body.global_position,"body":body,"visual":visual,"taken":false})
 
 func _create_pickup() -> void:
 	# Shared mission placement is overridden only when a mission supplies it.
@@ -161,13 +184,13 @@ func pickup_from(item:Dictionary) -> bool:
 	var cell:Vector2i=melee._free_cell(span)
 	melee.items.append({"id":id,"kind":id,"name":FirearmItem.item_name(id),"span":span,"grid":melee.Catalog.GRID,"cell":cell,"equipped":false})
 	item.taken=true;item.visual.hide();item.body.collision_layer=0
-	melee.feedback.emit(FirearmItem.NAME+"已入背包 · "+FirearmItem.SLOT+" 装备" if id==FirearmItem.ID else FirearmItem.PULSE_NAME+"已入背包")
+	melee.feedback.emit(FirearmItem.NAME+"已入背包 · "+FirearmItem.SLOT+" 装备" if id==FirearmItem.ID else FirearmItem.item_name(id)+"已入背包")
 	return true
 
 func equip(from_inventory:=false, id:=FirearmItem.ID) -> bool:
 	if not FirearmItem.supports(id):return false
 	if melee._find(id)<0:
-		melee.feedback.emit(("此地图尚未配置步枪拾取点" if targets.is_empty() else "先拾取训练步枪") if id==FirearmItem.ID else "先拾取晨星脉冲器")
+		melee.feedback.emit(("此地图尚未配置步枪拾取点" if targets.is_empty() else "先拾取训练步枪") if id==FirearmItem.ID else "先拾取"+FirearmItem.item_name(id))
 		return false
 	if holstering:return false
 	if equipped:
@@ -189,7 +212,7 @@ func equip(from_inventory:=false, id:=FirearmItem.ID) -> bool:
 		_active_id=id
 		var stored:Vector2i=_stored_ammo.get(id, Vector2i(_capacity(),_default_reserve()))
 		ammo=stored.x;reserve=stored.y
-	pose.set_pulse_shell(_is_pulse())
+	pose.set_ranged_shell(_active_id)
 	melee.cancel_combat();equipped=true;release_latch=Input.is_action_pressed("melee_attack")
 	_press_pending=false;melee._update_pose();_sync_pose()
 	melee.feedback.emit(FirearmItem.item_name(id))
@@ -233,7 +256,7 @@ func request_reload() -> bool:
 	reloading=true;reload_time=0.0;_press_pending=false;_queued_shot=false;recoil=0.0;pose.flash_time=0.0
 	pose.reload_empty=ammo==0
 	_charge=0.0;_pulse_fire_authorized=false
-	if _is_pulse():release_latch=true
+	if not _is_rifle():release_latch=true
 	dynamics.clear()
 	return true
 
@@ -256,10 +279,10 @@ func _physics_process(delta:float) -> void:
 				_deactivate();pose.back_stowed=true;pose.weapon.visible=true
 				melee.feedback.emit(FirearmItem.item_name(stowed_id)+"已收起")
 				if not next_equipment.is_empty():melee.equip_weapon(next_equipment)
-				if not next_move.is_empty() and not melee.move_item(stowed_id,next_move.grid,next_move.cell):melee.feedback.emit(("步枪" if stowed_id==FirearmItem.ID else FirearmItem.PULSE_NAME)+"已收起，原目标格已被占用")
+				if not next_move.is_empty() and not melee.move_item(stowed_id,next_move.grid,next_move.cell):melee.feedback.emit(("步枪" if stowed_id==FirearmItem.ID else FirearmItem.item_name(stowed_id))+"已收起，原目标格已被占用")
 			else:
 				holstering=false;pending_equipment="";pending_inventory_move.clear();pose.abort_stow();_sync_pose()
-				melee.feedback.emit("武器背包空间不足，未收起"+("步枪" if not _is_pulse() else FirearmItem.PULSE_NAME))
+				melee.feedback.emit("武器背包空间不足，未收起"+("步枪" if _is_rifle() else FirearmItem.item_name(_active_id)))
 		return
 	var rig:CameraRig=player.get_node("CameraRig")
 	var look:=Vector2(rig.yaw,rig.pitch)
@@ -281,7 +304,7 @@ func _physics_process(delta:float) -> void:
 		if not down:release_latch=false
 		else:edge=false
 	if equipped:
-		if not _is_pulse() and edge and not release_latch and not reloading and ammo>0:
+		if _is_rifle() and edge and not release_latch and not reloading and ammo>0:
 			_queued_shot=true;_queue_time=0.35
 		if not _can_act():cancel()
 		else:
@@ -294,9 +317,11 @@ func _physics_process(delta:float) -> void:
 				if reload_time>=_reload_seconds():
 					# Only completed, still-authorized reloads transfer ammunition.
 					var transfer:=mini(_capacity()-ammo,reserve);ammo+=transfer;reserve-=transfer
-					if not _is_pulse():pose.finish_reload()
+					if _is_rifle():pose.finish_reload()
 					reloading=false;reload_time=0.0
 			elif _is_pulse():_advance_pulse(delta,down)
+			elif _is_prism():
+				if edge and not release_latch:_fire_prism()
 			elif (down or edge or _queued_shot) and not release_latch:request_fire()
 	_sync_pose()
 
@@ -321,7 +346,7 @@ func _process(_delta:float) -> void:
 
 func _sync_pose() -> void:
 	pose.equipped=equipped;pose.usable=equipped and _can_act()
-	pose.reload_progress=reload_time/RELOAD_SECONDS if reloading and not _is_pulse() else -1.0
+	pose.reload_progress=reload_time/RELOAD_SECONDS if reloading and _is_rifle() else -1.0
 	pose.recoil=recoil;pose.shot_age=shot_age
 	pose.recoil_gun=dynamics.gun.x;pose.recoil_chest=dynamics.chest.x;pose.recoil_hips=dynamics.hips.x
 	pose.precision_focus=dynamics.focus
@@ -332,7 +357,39 @@ func _sync_pose() -> void:
 	pose.fire_requested=_queued_shot or _prepare_time>0.0 or (Input.is_action_pressed("melee_attack") and not release_latch)
 	pose.sprinting=player.is_sprinting
 
+func _fire_prism() -> bool:
+	if not _is_prism() or not equipped or not _can_act() or player.is_sprinting or reloading or cooldown>0.00001 or ammo<=0 or release_latch or not pose.pose_ready:
+		return false
+	var camera:Camera3D=player.get_node("CameraRig").get_camera()
+	var origin:Vector3=pose.muzzle_world
+	var view:Vector3=-camera.global_basis.z.normalized()
+	if not origin.is_finite() or not view.is_finite() or view.is_zero_approx():return false
+	ammo-=1;shots_fired+=1;shot_serial+=1;cooldown=0.32
+	shot_age=0.0;pose.shot_age=0.0
+	last_spread_degrees=0.0
+	last_view_direction=view;last_shot_direction=view
+	last_shot_origin=origin;last_shot_end=origin+view*PrismQuery.RANGE
+	last_hit={};last_prism_hit_ids.clear()
+	var cover:=_ray(pose.shoulder_world,origin,3)
+	if not cover.is_empty():
+		last_hit=cover
+		last_shot_end=cover.position
+		melee.impact(cover.position,PrismVisual.TINT)
+		return true
+	var excluded:Array[RID]=[player.get_rid()]
+	for contact in PrismQuery.contacts(get_world_3d().direct_space_state,origin,view,excluded):
+		var target:Object=contact.collider
+		if not is_instance_valid(target):continue
+		var direction:Vector3=(contact.position-origin).normalized()
+		if target.receive_hit(PRISM_DAMAGE,shot_serial,contact.position,{"weapon":_active_id,"direction":direction,"shape_index":int(contact.shape)}):
+			hit_count+=1
+			last_prism_hit_ids.append(target.get_instance_id())
+			if last_hit.is_empty():last_hit=contact
+	PrismVisual.emit_fan(effects,origin,view,PrismQuery.RANGE,PrismQuery.HALF_ANGLE)
+	return true
+
 func request_fire() -> bool:
+	if _is_prism():return false # only a fresh sampled input edge admits a fan
 	if _is_pulse() and not _pulse_fire_authorized:return false
 	if not equipped or not _can_act() or reloading or cooldown>0.00001 or ammo<=0 or release_latch or not pose.pose_ready:return false
 	var camera:Camera3D=player.get_node("CameraRig").get_camera()
@@ -387,13 +444,13 @@ func resolve_shot(origin:Vector3,aim:Vector3) -> Dictionary:
 
 func reset_for_run() -> void:
 	_deactivate()
-	for id in [FirearmItem.ID,FirearmItem.PULSE_ID]:
+	for id in FirearmItem.ITEM_IDS:
 		var index:int=melee._find(id)
 		if index>=0:melee.items.remove_at(index)
 	_active_id=FirearmItem.ID;_stored_ammo.clear();_charge_consumed=false
-	pose.set_pulse_shell(false)
+	pose.set_ranged_shell(FirearmItem.ID)
 	for target in targets:target.taken=false;target.visual.show();target.body.collision_layer=2
-	effects.clear();ammo=CAPACITY;reserve=INITIAL_RESERVE;shots_fired=0;hit_count=0;cooldown=0.0;cancel()
+	effects.clear();ammo=CAPACITY;reserve=INITIAL_RESERVE;shots_fired=0;hit_count=0;last_prism_hit_ids.clear();cooldown=0.0;cancel()
 
 func equipped_item_id() -> String:
 	return _active_id if equipped else ""

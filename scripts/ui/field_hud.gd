@@ -132,7 +132,7 @@ func _bind() -> void:
 func _on_interaction_committed(id: String) -> void:
 	_committed_this_frame = true
 	_previous_progress = 0.0
-	var messages := {FirearmItem.ID:FirearmItem.NAME+" / 已入背包 · "+FirearmItem.SLOT+" 装备", FirearmItem.PULSE_ID:FirearmItem.PULSE_NAME+" / 已入背包", "supply_a": "物资 +1  /  已收纳", "supply_b": "物资 +1  /  已收纳", "battery": "动力电池  /  已收纳", "console": "供电已接入  /  撤离通道开启"}
+	var messages := {FirearmItem.ID:FirearmItem.NAME+" / 已入背包 · "+FirearmItem.SLOT+" 装备", FirearmItem.PULSE_ID:FirearmItem.PULSE_NAME+" / 已入背包", FirearmItem.PRISM_ID:FirearmItem.PRISM_NAME+" / 已入背包", "supply_a": "物资 +1  /  已收纳", "supply_b": "物资 +1  /  已收纳", "battery": "动力电池  /  已收纳", "console": "供电已接入  /  撤离通道开启"}
 	if bool(_state.get("relay_run", false)):
 		messages["console"] = "中继已启动 / 沿原路取回记录"
 		messages["relay_cache"] = "记录已收纳 / 返回南侧营地"
@@ -529,7 +529,7 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 	p.y = clampf(p.y,110,610)
 	p = _safe_prompt_position(p)
 	var ready := bool(_state.get("interaction_ready",false))
-	var blocked: bool = _state.get("interaction_kind", "") in ["console","armor",FirearmItem.ID,FirearmItem.PULSE_ID] and not ready
+	var blocked: bool = _state.get("interaction_kind", "") in ["console","armor",FirearmItem.ID,FirearmItem.PULSE_ID,FirearmItem.PRISM_ID] and not ready
 	var caption := str(_state.get("target_label","任务目标"))
 	var distance := float(_state.get("distance",0.0))
 	var progress := clampf(float(_state.get("interaction_progress",0.0)),0,1)

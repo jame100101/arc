@@ -214,3 +214,19 @@ for mode in pulse damage main; do
     test -s "$dir/result.json"
   )
 done
+
+# Three coexisting weapons and both dependency-free, authored encounter geometries.
+for mode in prism clear masked; do
+  (
+    dir="$out/ridge-prism-$mode"
+    mkdir -p "$dir"/{home,data,config,cache}
+    save='godot/app_userdata/FIELD 07 - Whitebox Recovery/arc_campaign_v1.json'
+    install -D "$out/ridge-ridge/data/$save" "$dir/data/$save"
+    export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+    timeout 180 "$godot" --headless --path "$project" --fixed-fps 60 \
+      --script res://tests/test_prism_route.gd -- "--mode=$mode" "--evidence=$dir/result.json" 2>&1 | tee "$dir/result.log"
+    if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/result.log"; then exit 1; fi
+    grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dir/result.log"
+    test -s "$dir/result.json"
+  )
+done
