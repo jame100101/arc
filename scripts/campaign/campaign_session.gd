@@ -1,11 +1,11 @@
 extends Node
-## Owns one normal-menu forest deployment. Direct test/editor scene entry remains
+## Owns one normal-menu campaign deployment. Direct test/editor scene entry remains
 ## sandboxed from the player profile; training never calls into this adapter.
 signal settlement_changed
 const Service = preload("res://scripts/campaign/sortie_service.gd")
 const Catalog = preload("res://scripts/campaign/mission_catalog.gd")
 const MISSION := Catalog.MISSION_ID
-const FOREST_SCENE := "res://scenes/maps/pine_forest.tscn"
+const FOREST_SCENE := Catalog.FOREST_SCENE
 
 var _service := Service.new()
 var _opened := false
@@ -60,16 +60,22 @@ func menu_summary() -> String:
 	return str(messages.get(receipt.get("outcome"), ""))
 
 func arm_launch(path: String, mission_id: String = MISSION) -> void:
-	_pending_mission = mission_id if path == FOREST_SCENE else ""
+	_pending_mission = mission_id if not path.is_empty() and path == Catalog.scene_for(mission_id) else ""
 
 func disarm_launch() -> void:
 	_pending_mission = ""
 
 func pending_forest_mission(world: Node) -> String:
-	return _pending_mission if world.scene_file_path == FOREST_SCENE else ""
+	return pending_mission(world) if world.scene_file_path == FOREST_SCENE else ""
+
+func pending_mission(world: Node) -> String:
+	return _pending_mission if not _pending_mission.is_empty() and world.scene_file_path == Catalog.scene_for(_pending_mission) else ""
 
 func bind_forest(world: Node) -> Error:
-	var mission_id := pending_forest_mission(world)
+	return bind_world(world) if world.scene_file_path == FOREST_SCENE else ERR_INVALID_PARAMETER
+
+func bind_world(world: Node) -> Error:
+	var mission_id := pending_mission(world)
 	if mission_id.is_empty():
 		return OK
 	disarm_launch()

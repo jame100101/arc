@@ -46,3 +46,14 @@ if cmp -s "$dest/01-survey-focus.png" "$dest/02-survey-settlement.png"; then
   echo 'Focus and settlement produced identical frames' >&2
   exit 1
 fi
+
+# Normal survey settlement unlocks the next, separate map in the same profile.
+timeout 210 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
+  --path "$project" --fixed-fps 60 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x800 \
+  --script res://tests/test_depot_input.gd -- --mode=depot "--visual-dir=$dest" "--evidence=$dest/m4-route.json" 2>&1 | tee "$dest/m4-route.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/m4-route.log"
+grep -Eq '^DEPOT_INPUT_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/m4-route.log"
+for image in 01-depot-locked-gate 02-depot-settlement; do
+  test -s "$dest/$image.png"
+done
+! cmp -s "$dest/01-depot-locked-gate.png" "$dest/02-depot-settlement.png"

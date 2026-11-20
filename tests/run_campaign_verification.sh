@@ -75,9 +75,35 @@ for mode in survey read; do
   test -s "$dir/survey-$mode.json"
 done
 
+(
+  restart_dir="$out/depot-restart"
+  mkdir -p "$restart_dir"/{home,data,config,cache}
+  cp -a "$XDG_DATA_HOME/." "$restart_dir/data"
+  export HOME="$restart_dir/home" XDG_DATA_HOME="$restart_dir/data" XDG_CONFIG_HOME="$restart_dir/config" XDG_CACHE_HOME="$restart_dir/cache"
+  timeout 160 "$godot" --headless --path "$project" --fixed-fps 60 \
+    --script res://tests/test_depot_input.gd -- --mode=restart "--evidence=$restart_dir/restart.json" 2>&1 | tee "$restart_dir/restart.log"
+  ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$restart_dir/restart.log"
+  grep -Eq 'DEPOT_INPUT_RESULT\|[1-9][0-9]* steps\|0 failures' "$restart_dir/restart.log"
+  test -s "$restart_dir/restart.json"
+)
+# Depot is unlocked only by the preceding three real menu/scene clears.
+for mode in depot read; do
+  timeout 220 "$godot" --headless --path "$project" --fixed-fps 60 \
+    --script res://tests/test_depot_input.gd -- "--mode=$mode" "--evidence=$dir/depot-$mode.json" 2>&1 | tee "$dir/depot-$mode.log"
+  ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/depot-$mode.log"
+  grep -Eq 'DEPOT_INPUT_RESULT\|[1-9][0-9]* steps\|0 failures' "$dir/depot-$mode.log"
+  test -s "$dir/depot-$mode.json"
+done
+
 dir="$out/survey-profile"
 export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
 mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 timeout 45 "$godot" --headless --path "$project" --script res://tests/test_pine_survey_profile.gd 2>&1 | tee "$dir/service.log"
 ! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$dir/service.log"
 grep -Fq 'ARC_PINE_SURVEY_SERVICE 18 PASS 0 FAIL' "$dir/service.log"
+timeout 40 "$godot" --headless --path "$project" --script res://tests/test_depot_binding.gd 2>&1 | tee "$dir/depot-bind.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$dir/depot-bind.log"
+grep -Fq 'ARC_DEPOT_BINDING 8 checks 0 FAIL' "$dir/depot-bind.log"
+timeout 40 "$godot" --headless --path "$project" --fixed-fps 60 --script res://tests/test_depot_geometry.gd 2>&1 | tee "$dir/depot-geometry.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$dir/depot-geometry.log"
+grep -Fq 'DEPOT_GEOMETRY_FINAL failures=0' "$dir/depot-geometry.log"

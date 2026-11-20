@@ -135,6 +135,8 @@ func _on_interaction_committed(id: String) -> void:
 	if bool(_state.get("relay_run", false)):
 		messages["console"] = "中继已启动 / 沿原路取回记录"
 		messages["relay_cache"] = "记录已收纳 / 返回南侧营地"
+	if id == "depot_power": messages[id] = "供电已恢复 · 等待闸门开启"
+	if id == "depot_transmitted": messages[id] = "清单已传送 · 从北环出口撤离"
 	if id in ["survey_north", "survey_south"]: messages[id] = "北观测点已记录" if id == "survey_north" else "南观测点已记录"
 	if id.begins_with("armor_") and is_instance_valid(_mission) and _mission.has_method("_target_label"): messages[id] = _mission._target_label(id)+"  /  已装备 · G 卸下"
 	if id.begins_with("weapon_") and is_instance_valid(_mission): messages[id] = _mission._target_label(id)+"  /  已拾取 · Tab 管理武器"
@@ -479,9 +481,11 @@ func _draw_mission(cargo: int, battery: bool, step: int) -> void:
 		var battery_status := "已接入" if step >= 2 else ("1/1" if battery else "0/1")
 		var detail := "中继记录 %d/1" % cargo if bool(_state.get("relay_run", false)) else "物资 %d/2    电池 %s" % [cargo,battery_status]
 		if bool(_state.get("survey_run", false)): detail = "观测点 %d/2" % int(_state.get("survey_count", 0))
+		detail = str(_state.get("objective_detail", detail))
 		_scene_text(Vector2(40,y+19),detail,11,FIELD_MUTED)
 
 func _objective() -> String:
+	if _state.has("objective_detail"): return str(_state.get("objective_zh", ""))
 	if bool(_state.get("survey_run", false)):
 		return str(_state.get("objective_zh", ""))
 	if bool(_state.get("relay_run", false)):
@@ -531,6 +535,19 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		p.x = minf(p.x, 1044.0)
 		p = _safe_prompt_position(p, Vector2(190, 42), Vector2(8, -20))
 		var prompt := "松开瞄准后重试" if requires_release else ("保持对准" if progress > 0.0 else ("按住 LT 对准观测点" if _using_pad else "按住右键对准观测点"))
+		var anchor := p + Vector2(14, -5)
+		_scene_text(anchor, prompt, 12, FIELD_WHITE)
+		if progress > 0.0:
+			var bar := Rect2(anchor + Vector2(0, 9), Vector2(96, 2))
+			_surface.draw_rect(bar, Color(1, 1, 1, 0.24))
+			_surface.draw_rect(Rect2(bar.position, Vector2(bar.size.x * progress, bar.size.y)), FIELD_WHITE)
+		return
+	if _state.get("interaction_kind", "") == "depot_control" and ready:
+		p.x = minf(p.x, 1018.0)
+		p = _safe_prompt_position(p, Vector2(204, 42), Vector2(8, -20))
+		var action := str(_state.get("interaction_name", ""))
+		var key := "X" if _using_pad else "E"
+		var prompt := "松开后重新按住" if requires_release else ("继续按住 " + key if progress > 0.0 else "按住 %s · %s" % [key, action])
 		var anchor := p + Vector2(14, -5)
 		_scene_text(anchor, prompt, 12, FIELD_WHITE)
 		if progress > 0.0:
@@ -597,7 +614,7 @@ func _draw_toast() -> void:
 func _draw_extraction() -> void:
 	var progress := clampf(float(_state.get("extraction",0)),0,1)
 	if progress <= 0 or bool(_state.get("completed",false)): return
-	_scene_text(Vector2(553,547),"正在撤离  %d 秒" % ceili((1-progress)*4),15)
+	_scene_text(Vector2(553,547),"正在撤离  %d 秒" % ceili((1-progress)*float(_state.get("extraction_seconds", 4.0))),15)
 	_scene_text(Vector2(553,566),"留在区域内 · 离开取消",10,FIELD_MUTED)
 	_field_progress(progress,576)
 
@@ -641,7 +658,7 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 	var cell := "已接入" if bool(_state.get("powered",false)) else ("1/1" if battery else "0/1")
 	var supplies := "中继记录 %d/1" % cargo if bool(_state.get("relay_run", false)) else "物资 %d/2     电池 %s" % [cargo,cell]
 	if bool(_state.get("survey_run", false)): supplies = "观测点 %d/2" % int(_state.get("survey_count", 0))
-	_text(Vector2(94,319),supplies,15,MUTED)
+	_text(Vector2(94,319),str(_state.get("objective_detail", supplies)),15,MUTED)
 	_text(Vector2(94,366),"重新部署将清空本次任务进度。",13,MUTED)
 	_text(Vector2(802,448),"SETTINGS / 视角设置",19,PAPER,true)
 	if _controls != null and _controls.has_method("get_settings"):
@@ -666,7 +683,10 @@ func _draw_campaign_settlement() -> void:
 	if outcome == "extracted":
 		var records := int(rewards.get("relay_record", 0))
 		var observations := int(rewards.get("survey_report", 0))
-		if observations > 0:
+		var dispatches := int(rewards.get("depot_manifest", 0))
+		if dispatches > 0:
+			detail = "已存入仓库：调度清单 ×%d" % dispatches
+		elif observations > 0:
 			detail = "已存入仓库：观测报告 ×%d" % observations
 		elif records > 0:
 			detail = "已存入仓库：中继记录 ×%d" % records
