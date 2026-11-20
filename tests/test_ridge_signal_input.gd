@@ -14,7 +14,7 @@ var _spawn_health := 0
 func _base_m6(p: Dictionary) -> bool:
 	return _earlier(p) and ID in p.get("completed_missions", []) and int(p.get("stash", {}).get(REWARD, 0)) == 1
 
-func _deploy_signal() -> bool:
+func _deploy_signal(carry_recovered := false) -> bool:
 	var p := snapshot()
 	_start_receipts = p.get("receipts", {}).size()
 	_start_reward = int(p.get("stash", {}).get(ARCHIVE, 0))
@@ -27,12 +27,18 @@ func _deploy_signal() -> bool:
 	for target in ["pine_survey", "depot_dispatch", "floodway_transit", ID, SIDE]:
 		if not check(await click(get_button_named("MissionNext")) and menu.entries[menu.selected].get("mission_id", "") == target,
 			"actual carousel Next selects " + target): return false
+	if carry_recovered:
+		var choice := get_button_named("RidgeLoadoutChoice")
+		if not check(choice != null and choice.text.contains("基础") and await click(choice)
+				and choice.text.contains("携带"), "actual menu loadout button explicitly chooses recovered pulse"): return false
 	if not check(await click(menu.start_button) and await wait_scene(RIDGE), "ordinary Start opens shared ridge geometry"): return false
 	mission = current_scene
 	player = mission.get_node("Player")
 	await ticks(12)
 	var active: Dictionary = snapshot().get("active", {})
 	_sortie_id = str(active.get("id", ""))
+	if not check(active.get("ridge_loadout", "") == (RECOVERED_GEAR_KEY if carry_recovered else "basic"),
+			"active sortie carries exact committed menu choice"): return false
 	_spawn_health = int(mission.get_player_stats().get("health", 0))
 	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"ridge_jammer": Vector2(6, 3)},
 		"ridge_jammer", "optional spawn shows actual jammer only, never main relay"): return false

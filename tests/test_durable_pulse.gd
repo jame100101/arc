@@ -92,6 +92,20 @@ func _fail_with_pickup() -> bool:
 	return check(count_entitlement()==0 and pulse_rows().is_empty() and physical_pulse_targets().size()==1,
 		"normal retry obtains no issue and original pickup exists after failed extraction")
 
+func _basic_owned_route() -> bool:
+	var physical := physical_pulse_targets()
+	if not check(count_entitlement()==1 and pulse_rows().is_empty() and physical.size()==1
+			and not physical[0].taken and physical[0].visual.visible and physical[0].body.collision_layer!=0,
+			"owned Basic preparation still goes in without Pulse and keeps actual pickup"): return false
+	if not await _grounded(PULSE_POINT,"actual Basic fallback pickup"): return false
+	await ticks(6)
+	if not check(mission.get_ui_state().get("interaction_id","")==PULSE,"Basic route can still reach the physical pickup"): return false
+	await tap_key(KEY_E)
+	await ticks(10)
+	if not check(count_entitlement()==1 and pulse_rows().size()==1 and physical[0].taken,
+			"Basic can physically pick up a local copy without increasing ownership"): return false
+	return await abandon() and check_receipt("abandoned",0,0)
+
 func _issue_and_equip() -> bool:
 	var rifle: Node3D = mission.get("firearm")
 	var owned := pulse_rows()
@@ -147,7 +161,7 @@ func _fresh_reissue() -> bool:
 	if not check(rifle.shots_fired==shots+1 and rifle.hud_snapshot().ammo==4 and rifle.hud_snapshot().reserve==15
 		and count_entitlement()==1,"real charge uses one sortie-local cell without changing durable amount"): return false
 	if not await abandon() or not check_receipt("abandoned",0,0): return false
-	if not await _deploy_signal(): return false
+	if not await _deploy_signal(true): return false
 	return await _issue_and_equip()
 
 func _replay_no_award() -> bool:
@@ -192,12 +206,13 @@ func run() -> void:
 	_snapshot_base()
 	if mode.begins_with("scope-"):
 		check(await _scope(),"scope trial final gate")
-	elif await _deploy_signal():
+	elif await _deploy_signal(mode in ["issue","replay"]):
 		match mode:
 			"recover","recover-old": check(await _finish_with_pickup(),"actual recovery reached final gate")
 			"abandon":
 				if await pickup_live() and await abandon(): check_receipt("abandoned",0,0)
 			"failed": check(await _fail_with_pickup(),"actual failed and retry route reached final gate")
+			"basic": check(await _basic_owned_route(),"owned Basic route reached final gate")
 			"issue": check(await _fresh_reissue(),"fresh-process issue and subsequent sortie reset reached final gate")
 			"replay": check(await _replay_no_award(),"actual repeat reached final zero-payout gate")
 			_: check(false,"unknown durable mode "+mode)

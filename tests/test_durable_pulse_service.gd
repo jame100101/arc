@@ -11,8 +11,8 @@ func expect(ok:bool, note:String) -> void:
 	if ok:passed+=1
 	else:failed+=1
 
-func start(service:RefCounted, mission:=C.RIDGE_SIDE_ID) -> String:
-	var r:Dictionary=service.deploy(mission)
+func start(service:RefCounted, mission:=C.RIDGE_SIDE_ID, choice:=C.RIDGE_LOADOUT_BASIC) -> String:
+	var r:Dictionary=service.deploy(mission,choice)
 	expect(r.error==OK,"deploy "+mission)
 	return str(r.get("sortie",{}).get("id",""))
 
@@ -33,7 +33,9 @@ func _initialize() -> void:
 	var id:=start(s,C.MISSION_ID)
 	expect(s.record_interaction(id,C.RIDGE_PULSE_RECOVERED)==ERR_DOES_NOT_EXIST and not s.can_issue_ridge_pulse(id),"normal Pine cannot authenticate/issue Ridge gear")
 	expect(s.settle(id,S.ABANDONED).error==OK,"Pine clean abandon")
-	id=start(s)
+	id=start(s,C.RIDGE_SIDE_ID,C.RIDGE_DURABLE_PULSE)
+	expect(s.snapshot().active.get("ridge_loadout")==C.RIDGE_LOADOUT_BASIC and not s.can_issue_ridge_pulse(id),
+		"unowned Pulse request normalizes to Basic")
 	expect(s.record_interaction(id,C.RIDGE_PULSE_RECOVERED)==ERR_UNAUTHORIZED,"early optional evidence rejected")
 	objectives(s,id)
 	expect(s.record_interaction(id,C.RIDGE_PULSE_RECOVERED)==OK,"optional after objectives")
@@ -67,8 +69,22 @@ func _initialize() -> void:
 	expect(success.error==OK and success.receipt.rewards=={C.RIDGE_DURABLE_PULSE:1},"recovery settles only new gear after first clear")
 	expect(recovered.settle(id,S.EXTRACTED).get("already_settled",false),"duplicate settlement returns same receipt")
 	expect(recovered.snapshot().stash.get(C.RIDGE_DURABLE_PULSE)==1.0 and recovered.snapshot().stash.get(C.RIDGE_SIDE_REWARD)==1.0,"exactly one archive and one durable copy")
-	var next:=start(recovered)
-	expect(recovered.can_issue_ridge_pulse(next) and not recovered.can_issue_ridge_pulse(id),"issue only currently active Ridge side")
+	var basic:=start(recovered)
+	expect(recovered.snapshot().active.get("ridge_loadout")==C.RIDGE_LOADOUT_BASIC and not recovered.can_issue_ridge_pulse(basic),
+		"owned profile still defaults to Basic with no issue")
+	expect(recovered.settle(basic,S.ABANDONED).error==OK,"Basic is an ordinary valid run")
+	var invalid:=start(recovered,C.RIDGE_SIDE_ID,"invalid")
+	expect(recovered.snapshot().active.get("ridge_loadout")==C.RIDGE_LOADOUT_BASIC and not recovered.can_issue_ridge_pulse(invalid),
+		"unknown stable ID normalizes to Basic")
+	expect(recovered.settle(invalid,S.FAILED).error==OK and recovered.has_ridge_pulse_entitlement(),
+		"failed fallback retains prior legitimate entitlement")
+	var next:=start(recovered,C.RIDGE_SIDE_ID,C.RIDGE_DURABLE_PULSE)
+	expect(recovered.snapshot().active.get("ridge_loadout")==C.RIDGE_DURABLE_PULSE
+		and recovered.can_issue_ridge_pulse(next) and not recovered.can_issue_ridge_pulse(id),
+		"only eligible explicit current choice issues owned Pulse")
+	var resume:=S.new()
+	expect(resume.open(PATH)==OK and resume.snapshot().active.get("ridge_loadout")==C.RIDGE_DURABLE_PULSE
+		and resume.can_issue_ridge_pulse(next),"fresh service sees normalized choice and sortie in one write")
 	objectives(recovered,next)
 	expect(recovered.record_interaction(next,C.RIDGE_PULSE_RECOVERED)==OK and recovered.confirm_extraction(next)==OK,"already-owned extraction is valid")
 	var replay:Dictionary=recovered.settle(next,S.EXTRACTED)

@@ -1,6 +1,7 @@
 extends Control
 ## Frameless menu. Glass tint is reserved for controls, not decorative panel frames or top strips.
 const Catalog = preload("res://scripts/menu/map_catalog.gd")
+const Missions = preload("res://scripts/campaign/mission_catalog.gd")
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
 var canvas: Control
@@ -13,6 +14,9 @@ var character_buttons:Array[Button]=[]
 var start_button: Button
 var back_button: Button
 var quit_button: Button
+var ridge_loadout_button: Button
+var ridge_loadout_choice := Missions.RIDGE_LOADOUT_BASIC
+var requested_ridge_loadout := Missions.RIDGE_LOADOUT_BASIC
 var title_label: Label
 var description_label: Label
 var preview: TextureRect
@@ -106,6 +110,9 @@ void fragment() {
  progress_bar.add_theme_stylebox_override("background",UI.style(Color("292c29"),Color.TRANSPARENT,0))
  progress_bar.add_theme_stylebox_override("fill",UI.style(Color("aeb9a0"),Color.TRANSPARENT,0))
  canvas.add_child(progress_bar);progress_bar.hide()
+ ridge_loadout_button = _button("",Rect2(96,689,360,42),_toggle_ridge_loadout)
+ ridge_loadout_button.name = "RidgeLoadoutChoice"
+ ridge_loadout_button.hide()
  start_button=_button("开始",Rect2(96,742,320,60),start_selected);start_button.name="Start"
  back_button=_button("取消",Rect2(440,742,200,60),cancel_loading);back_button.name="Cancel";back_button.hide()
  quit_button=_button("退出",Rect2(1144,742,200,60),func():get_tree().quit());quit_button.name="Quit"
@@ -153,6 +160,7 @@ func _cycle_mission(direction: int) -> void:
 
 func select_map(index:int)->void:
  if loading or index<0 or index>=entries.size() or not bool(entries[index].enabled):return
+ if selected != index:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
  selected=index;title_label.text=str(entries[index].title);description_label.text=str(entries[index].description)
  if index >= 2:
   visible_mission_index = index
@@ -169,13 +177,29 @@ func select_map(index:int)->void:
  preview_caption.text="地图预览 · 场景实拍" if preview.texture else "地图预览"
  for i in map_buttons.size():
   _set_selection_style(map_buttons[i],(i if i < 2 else visible_mission_index)==selected)
- status_label.text="";last_error="";_update_selection_summary()
+ status_label.text="";last_error="";_update_selection_summary();_refresh_ridge_loadout()
+func _refresh_ridge_loadout() -> void:
+ var available := str(entries[selected].get("mission_id","")) == Missions.RIDGE_SIDE_ID and ArcCampaign.can_choose_ridge_pulse()
+ if not available:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
+ ridge_loadout_button.visible = available and not loading
+ var carry := ridge_loadout_choice == Missions.RIDGE_DURABLE_PULSE
+ ridge_loadout_button.text = "装备准备：携带晨星脉冲器" if carry else "装备准备：基础"
+ ridge_loadout_button.tooltip_text = "切换基础装备或携带已回收的晨星脉冲器"
+ _set_selection_style(ridge_loadout_button,carry)
+ _wire_focus()
+
+func _toggle_ridge_loadout() -> void:
+ if not ridge_loadout_button.visible or loading:return
+ ridge_loadout_choice = (Missions.RIDGE_LOADOUT_BASIC if ridge_loadout_choice == Missions.RIDGE_DURABLE_PULSE
+  else Missions.RIDGE_DURABLE_PULSE)
+ _refresh_ridge_loadout()
+
 func start_selected()->void:
  if loading or not bool(entries[selected].enabled):return
- _start_path(str(entries[selected].scene), str(entries[selected].get("mission_id", "")))
-func _start_path(path:String,mission_id:String="")->void:
+ _start_path(str(entries[selected].scene), str(entries[selected].get("mission_id", "")), ridge_loadout_choice)
+func _start_path(path:String,mission_id:String="",loadout:=Missions.RIDGE_LOADOUT_BASIC)->void:
  if loading:return
- last_error="";requested_path=path;requested_mission=mission_id
+ last_error="";requested_path=path;requested_mission=mission_id;requested_ridge_loadout=loadout
  if not ResourceLoader.exists(path,"PackedScene"):
   _fail("无法读取地图，请重试。");return
  if not pending_paths.has(path):
@@ -184,6 +208,7 @@ func _start_path(path:String,mission_id:String="")->void:
    _fail("无法加载地图，请重试。");return
   pending_paths[path]=true
  loading=true;selection_summary.hide();start_button.disabled=true;quit_button.disabled=true
+ _refresh_ridge_loadout()
  for button in map_buttons:button.disabled=true
  if mission_previous != null:
   mission_previous.disabled = true
@@ -193,7 +218,13 @@ func _start_path(path:String,mission_id:String="")->void:
 func cancel_loading()->void:
  if not loading:return
  # The engine request may finish in cache; this menu no longer consumes it.
- loading=false;requested_path="";requested_mission="";_restore_buttons();status_label.text="";start_button.grab_focus()
+ loading=false;requested_path="";requested_mission="";_clear_ridge_loadout()
+ _restore_buttons();status_label.text="";start_button.grab_focus()
+func _clear_ridge_loadout()->void:
+ ridge_loadout_choice=Missions.RIDGE_LOADOUT_BASIC
+ requested_ridge_loadout=Missions.RIDGE_LOADOUT_BASIC
+ ArcCampaign.disarm_launch()
+ _refresh_ridge_loadout()
 func _restore_buttons()->void:
  start_button.disabled=false;quit_button.disabled=false;back_button.hide();progress_bar.hide();selection_summary.show()
  for i in map_buttons.size():map_buttons[i].disabled=not bool(entries[i if i < 2 else visible_mission_index].enabled)
@@ -203,6 +234,7 @@ func _restore_buttons()->void:
  for button in character_buttons:button.disabled=_appearance_override()
 func _fail(message:String)->void:
  loading=false;last_error=message;status_label.text=message;requested_path="";requested_mission=""
+ _clear_ridge_loadout()
  _restore_buttons();start_button.text="重试";start_button.grab_focus()
 func _process(_delta:float)->void:
  for path in pending_paths.keys():
@@ -223,8 +255,10 @@ func _process(_delta:float)->void:
   pending_paths.erase(requested_path)
   if scene==null:_fail("地图无法打开，请重试。");return
   var mission_id:=requested_mission
-  loading=false;requested_path="";requested_mission="";status_label.text="正在进入…";progress_bar.hide()
-  ArcCampaign.arm_launch(scene.resource_path, mission_id)
+  var ridge_choice:=requested_ridge_loadout
+  loading=false;requested_path="";requested_mission="";requested_ridge_loadout=Missions.RIDGE_LOADOUT_BASIC
+  status_label.text="正在进入…";progress_bar.hide()
+  ArcCampaign.arm_launch(scene.resource_path, mission_id, ridge_choice)
   var error:=get_tree().change_scene_to_packed(scene)
   if error!=OK:
    ArcCampaign.disarm_launch()
@@ -269,7 +303,10 @@ func _wire_focus()->void:
  if mission_previous != null:
   order.append(mission_previous)
   order.append(mission_next)
- order.append_array(character_buttons);order.append(start_button);order.append(quit_button)
+ order.append_array(character_buttons)
+ if is_instance_valid(ridge_loadout_button) and ridge_loadout_button.visible:
+  order.append(ridge_loadout_button)
+ order.append(start_button);order.append(quit_button)
  for i in order.size():
   order[i].focus_next=order[i].get_path_to(order[(i+1)%order.size()])
   order[i].focus_previous=order[i].get_path_to(order[(i-1+order.size())%order.size()])

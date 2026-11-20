@@ -10,6 +10,8 @@ const FOREST_SCENE := Catalog.FOREST_SCENE
 var _service := Service.new()
 var _opened := false
 var _pending_mission := ""
+var _pending_ridge_choice := Catalog.RIDGE_LOADOUT_BASIC
+var _bound_ridge_choice := Catalog.RIDGE_LOADOUT_BASIC
 var _bound_mission := ""
 var _world: Node
 var _sortie_id := ""
@@ -59,11 +61,18 @@ func menu_summary() -> String:
 	var messages := {"extracted": "上次行动：成功撤离", "failed": "上次行动：失败", "abandoned": "上次行动：已放弃"}
 	return str(messages.get(receipt.get("outcome"), ""))
 
-func arm_launch(path: String, mission_id: String = MISSION) -> void:
+func can_choose_ridge_pulse() -> bool:
+	return _opened and _service.has_ridge_pulse_entitlement()
+
+func arm_launch(path: String, mission_id: String = MISSION, ridge_choice := Catalog.RIDGE_LOADOUT_BASIC) -> void:
 	_pending_mission = mission_id if not path.is_empty() and path == Catalog.scene_for(mission_id) else ""
+	_pending_ridge_choice = (Catalog.RIDGE_DURABLE_PULSE
+		if _pending_mission == Catalog.RIDGE_SIDE_ID and ridge_choice == Catalog.RIDGE_DURABLE_PULSE
+		else Catalog.RIDGE_LOADOUT_BASIC)
 
 func disarm_launch() -> void:
 	_pending_mission = ""
+	_pending_ridge_choice = Catalog.RIDGE_LOADOUT_BASIC
 
 func pending_forest_mission(world: Node) -> String:
 	return pending_mission(world) if world.scene_file_path == FOREST_SCENE else ""
@@ -78,16 +87,19 @@ func bind_world(world: Node) -> Error:
 	var mission_id := pending_mission(world)
 	if mission_id.is_empty():
 		return OK
+	var intended_choice := _pending_ridge_choice
 	disarm_launch()
 	var error := open_profile()
 	if error != OK:
 		return error
 	_world = world
 	_bound_mission = mission_id
+	_bound_ridge_choice = intended_choice
 	error = redeploy(world)
 	if error != OK:
 		_world = null
 		_bound_mission = ""
+		_bound_ridge_choice = Catalog.RIDGE_LOADOUT_BASIC
 		return error
 	world.interaction_committed.connect(_on_objective.bind(world))
 	world.mission_completed.connect(_on_extraction.bind(world))
@@ -181,11 +193,12 @@ func redeploy(world: Node) -> Error:
 		var error := leave(world, false)
 		if error != OK:
 			return error
-	var result: Dictionary = _service.deploy(_bound_mission)
+	var result: Dictionary = _service.deploy(_bound_mission, _bound_ridge_choice)
 	var error := int(result.get("error", ERR_BUG)) as Error
 	if error != OK:
 		return error
 	_sortie_id = str(result.sortie.id)
+	_bound_ridge_choice = str(result.sortie.get("ridge_loadout", Catalog.RIDGE_LOADOUT_BASIC))
 	_objective_events.clear()
 	_outcome = ""
 	last_error = OK
@@ -197,6 +210,7 @@ func leave_scene(world: Node) -> void:
 	if owns(world):
 		_world = null
 		_bound_mission = ""
+		_bound_ridge_choice = Catalog.RIDGE_LOADOUT_BASIC
 		_sortie_id = ""
 		_objective_events.clear()
 		_outcome = ""

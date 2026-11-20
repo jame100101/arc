@@ -64,7 +64,10 @@ func last_receipt() -> Dictionary:
 			latest = _profile.receipts[id]
 	return latest.duplicate(true)
 
-func deploy(mission_id: String) -> Dictionary:
+func has_ridge_pulse_entitlement() -> bool:
+	return not _profile.is_empty() and int(_profile.stash.get(Catalog.RIDGE_DURABLE_PULSE, 0)) > 0
+
+func deploy(mission_id: String, ridge_choice := Catalog.RIDGE_LOADOUT_BASIC) -> Dictionary:
 	if _profile.is_empty():
 		return {"error": ERR_UNCONFIGURED}
 	if not _profile.active.is_empty():
@@ -75,6 +78,10 @@ func deploy(mission_id: String) -> Dictionary:
 	var serial := int(next.next_sortie)
 	next.next_sortie = serial + 1
 	next.active = {"id": "sortie-%d" % serial, "mission_id": mission_id, "character_id": next.character_id, "interactions": [], "extraction_confirmed": false}
+	if mission_id == Catalog.RIDGE_SIDE_ID:
+		next.active.ridge_loadout = (Catalog.RIDGE_DURABLE_PULSE
+			if ridge_choice == Catalog.RIDGE_DURABLE_PULSE and has_ridge_pulse_entitlement()
+			else Catalog.RIDGE_LOADOUT_BASIC)
 	var error := _commit(next)
 	return {"error": error, "sortie": _profile.active.duplicate(true) if error == OK else {}}
 
@@ -155,7 +162,8 @@ func settle(sortie_id: String, outcome: String) -> Dictionary:
 
 func can_issue_ridge_pulse(sortie_id: String) -> bool:
 	return (_is_active(sortie_id) and _profile.active.mission_id == Catalog.RIDGE_SIDE_ID
-		and int(_profile.stash.get(Catalog.RIDGE_DURABLE_PULSE, 0)) > 0)
+		and _profile.active.get("ridge_loadout", Catalog.RIDGE_LOADOUT_BASIC) == Catalog.RIDGE_DURABLE_PULSE
+		and has_ridge_pulse_entitlement())
 
 func _is_active(sortie_id: String) -> bool:
 	return not _profile.is_empty() and _profile.active.get("id") == sortie_id
