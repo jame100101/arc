@@ -13,6 +13,9 @@ const Defense = preload("res://scripts/campaign/ridge_relay_objective.gd")
 const Guard = preload("res://scripts/enemies/ridge_relay_guard.gd")
 const RELAY_RADIUS := 3.0
 const Jammer = preload("res://scripts/enemies/ridge_jammer.gd")
+const Inspector = preload("res://scripts/enemies/ridge_signal_inspector.gd")
+const INSPECTOR_PATROL := [Vector3(8.0, 0.0, 7.0), Vector3(10.0, 0.0, 7.0)]
+const REINFORCEMENT_ENTRY := Vector3(9.5, 0.0, 6.0)
 const SIDE_HOLD_SECONDS := 1.7
 const JAMMER_LOCATION := Vector3(6.0, 0.0, 3.0)
 const CACHE_LOCATION := Vector3(0.0, 0.8, 0.0)
@@ -21,6 +24,9 @@ var ready_for_play := false
 var defense := Defense.new()
 var side_contract := false
 var side_jammer: StaticBody3D
+var side_inspector: CharacterBody3D
+var side_reinforcement: CharacterBody3D
+var _side_alarm_consumed := false
 var side_disabled := false
 var side_sampled := false
 var _side_target: Dictionary = {}
@@ -232,6 +238,7 @@ func _commit(target: Dictionary) -> void:
 	interaction_committed.emit(str(target.id))
 
 func _start_side() -> void:
+	_reset_side_patrol()
 	if is_instance_valid(side_jammer):
 		side_jammer.set_physics_process(false)
 		side_jammer.set_deferred("collision_layer", 0)
@@ -266,6 +273,46 @@ func _start_side() -> void:
 	_side_target = {"id":Catalog.RIDGE_SIGNAL_SAMPLED, "point": to_global(CACHE_LOCATION),
 		"taken":false, "kind":"ridge_signal", "action":"下载干扰样本"}
 	_set_beacon(Color("#e59569"))
+	_start_side_patrol()
+
+func _reset_side_patrol() -> void:
+	for actor in [side_inspector, side_reinforcement]:
+		if is_instance_valid(actor):
+			actor.set_physics_process(false)
+			actor.set_deferred("collision_layer", 0)
+			actor.set_deferred("collision_mask", 0)
+			actor.queue_free()
+	side_inspector = null
+	side_reinforcement = null
+	_side_alarm_consumed = false
+
+func _start_side_patrol() -> void:
+	var inspector := Inspector.new()
+	inspector.name = "RidgeSignalInspector"
+	inspector.position = INSPECTOR_PATROL[0]
+	add_child(inspector)
+	var world_points := PackedVector3Array([to_global(INSPECTOR_PATROL[0]), to_global(INSPECTOR_PATROL[1])])
+	if inspector.setup(player, world_points, melee) != OK:
+		inspector.queue_free()
+		return
+	side_inspector = inspector
+	inspector.reinforcement_requested.connect(_on_side_alarm.bind(inspector), CONNECT_ONE_SHOT)
+
+func _on_side_alarm(inspector: CharacterBody3D) -> void:
+	if not side_contract or completed or _side_alarm_consumed or not ready_for_play: return
+	if not is_instance_valid(inspector) or inspector != side_inspector or inspector.is_queued_for_deletion(): return
+	if not ArcCampaign.owns(self) or not player.input_enabled or not _character_can_act(): return
+	_side_alarm_consumed = true
+	var guard := Guard.new()
+	guard.name = "RidgeSideReinforcement"
+	guard.position = REINFORCEMENT_ENTRY
+	guard.rotation.y = PI * 0.5
+	add_child(guard)
+	var world_points := PackedVector3Array([to_global(Vector3(8.0, 0.0, 5.2)), to_global(REINFORCEMENT_ENTRY)])
+	if guard.setup(player, world_points, melee) != OK:
+		guard.queue_free()
+		return
+	side_reinforcement = guard
 
 func _side_defeat(scanner: StaticBody3D) -> void:
 	if not is_instance_valid(scanner) or scanner != side_jammer or scanner.is_queued_for_deletion():
