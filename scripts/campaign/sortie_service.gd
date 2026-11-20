@@ -79,7 +79,7 @@ func deploy(mission_id: String) -> Dictionary:
 	return {"error": error, "sortie": _profile.active.duplicate(true) if error == OK else {}}
 
 func record_interaction(sortie_id: String, interaction_id: String) -> Error:
-	if not _is_active(sortie_id):
+	if interaction_id.is_empty() or not _is_active(sortie_id):
 		return ERR_DOES_NOT_EXIST
 	var active: Dictionary = _profile.active
 	var mission := Catalog.get_mission(active.mission_id)
@@ -104,7 +104,7 @@ func confirm_extraction(sortie_id: String) -> Error:
 		return ERR_DOES_NOT_EXIST
 	var active: Dictionary = _profile.active
 	var mission := Catalog.get_mission(active.mission_id)
-	if not _has_supplies(mission, active.interactions) or not mission.relay_interaction in active.interactions:
+	if not _has_supplies(mission, active.interactions) or (not str(mission.relay_interaction).is_empty() and not mission.relay_interaction in active.interactions):
 		return ERR_UNAUTHORIZED
 	for id in mission.post_relay_interactions:
 		if not id in active.interactions:

@@ -26,6 +26,15 @@ var cargo := 0
 var battery := false
 var powered := false
 var _return_route := false
+var _survey_run := false
+const SURVEY_SECONDS := 1.5
+const SURVEY_REACH := 3.0
+const SURVEY_ALIGN := 0.998
+var _survey_stations: Array[Dictionary] = []
+var _survey_done: Dictionary = {}
+var _survey_elapsed := 0.0
+var _survey_active := ""
+var _survey_requires_release := false
 var _record_recovered := false
 var completed := false
 var extraction := 0.0
@@ -55,8 +64,11 @@ func _ready() -> void:
 	if not is_inside_tree() or not is_instance_valid(player): return
 	await get_tree().physics_frame
 	if not is_inside_tree() or not is_instance_valid(player): return
-	_return_route = ArcCampaign.pending_forest_mission(self) == CampaignCatalog.RELAY_MISSION_ID
+	var mission_id: String = ArcCampaign.pending_forest_mission(self)
+	_return_route = mission_id == CampaignCatalog.RELAY_MISSION_ID
+	_survey_run = mission_id == CampaignCatalog.SURVEY_MISSION_ID
 	if _return_route: _status = "ACTIVATE THE RELAY"
+	if _survey_run: _status = "SURVEY TWO STATIONS"
 	_build_play_space()
 	if not placement_errors.is_empty():
 		_reject_map()
@@ -77,7 +89,7 @@ func _ready() -> void:
 	if campaign_error != OK:
 		_reject_map("玩家档案未能保存，未开始行动。\n请返回主菜单重试。")
 		return
-	if ArcCampaign.owns(self): _spawn_recon_guard()
+	if ArcCampaign.owns(self) and not _survey_run: _spawn_recon_guard()
 	_bind_forest_map.call_deferred()
 	ready_for_play = placement_errors.is_empty()
 	player.set_physics_process(ready_for_play)
@@ -154,6 +166,9 @@ func _build_play_space() -> void:
 			["console","console","按住 E 启动中继",Vector3(22.7,0,19.5)],
 			[CampaignCatalog.RELAY_CACHE,"supply","按 E 取回中继记录",Vector3(18.2,0,31.0)],
 		]
+	if _survey_run:
+		specs = []
+		_build_survey_stations(props)
 	for spec in specs:
 		var ground := _ground(spec[3])
 		var offset := 0.325 if spec[1]=="supply" else 0.30
@@ -164,6 +179,59 @@ func _build_play_space() -> void:
 	marker.hide()
 	_exit_beacon = _spawn_forest_prop("ExtractionBeacon", props, EXIT_CENTER + Vector3(1.72, 0, 1.05))
 	_set_light_power(_exit_beacon, "signal_lens", false)
+
+func _build_survey_stations(props: Node3D) -> void:
+	# Use the detailed field prop from the same forest kit, with a raised
+	# optical lens. No pickup collision or supply inventory entry.
+	for index in CampaignCatalog.SURVEY_EVENTS.size():
+		var ground := _ground(Vector3(29.0, 0.0, 22.0 if index == 0 else 25.0))
+		var model := _spawn_forest_prop("ExtractionBeacon", props, ground)
+		if model == null: continue
+		model.name = "SurveyNorth" if index == 0 else "SurveySouth"
+		_set_light_power(model, "signal_lens", false)
+		_survey_stations.append({"id": CampaignCatalog.SURVEY_EVENTS[index], "ground": ground,
+			"point": ground + Vector3.UP * 1.1, "model": model})
+
+func _survey_near(station: Dictionary) -> bool:
+	var offset: Vector3 = player.global_position - station.ground
+	return absf(offset.y) <= 0.65 and Vector2(offset.x, offset.z).length_squared() <= SURVEY_REACH * SURVEY_REACH
+
+func _survey_clear(from: Vector3, to: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(from, to, 3, [player.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+func _advance_survey(delta: float, active: bool) -> void:
+	if not Input.is_action_pressed("aim"):
+		_survey_requires_release = false
+	var rig := player.get_node("CameraRig")
+	var camera: Camera3D = rig.get_camera()
+	var candidate: Dictionary = {}
+	if active and not completed and _character_can_act() and not _survey_requires_release and rig.is_focusing() and is_instance_valid(camera):
+		var forward := -camera.global_basis.z.normalized()
+		var alignment := SURVEY_ALIGN
+		for station in _survey_stations:
+			if _survey_done.has(station.id) or not _survey_near(station): continue
+			var dot := forward.dot(camera.global_position.direction_to(station.point))
+			if dot <= alignment: continue
+			if not _survey_clear(player.global_position + Vector3.UP * 1.55, station.point): continue
+			if not _survey_clear(camera.global_position, station.point): continue
+			alignment = dot
+			candidate = station
+	var id := str(candidate.get("id", ""))
+	if id != _survey_active or id.is_empty():
+		_survey_elapsed = 0.0
+		_survey_active = id
+	if id.is_empty(): return
+	_survey_elapsed += clampf(delta, 0.0, 0.05)
+	if _survey_elapsed < SURVEY_SECONDS: return
+	_survey_done[id] = true
+	_survey_active = ""
+	_survey_elapsed = 0.0
+	_set_light_power(candidate.model, "signal_lens", true)
+	if _can_extract():
+		_status = "SURVEY COMPLETE · REACH EXTRACTION"
+		_activate_exit_beacon()
+	interaction_committed.emit(id)
 
 func _spawn_forest_prop(asset: String, parent: Node3D, position: Vector3) -> Node3D:
 	var packed := load(FOREST_PROP_DIR + asset + ".glb") as PackedScene
@@ -273,9 +341,16 @@ func _physics_process(delta: float) -> void:
 	if not active:
 		if held: _require_interact_release = true
 		if not _pickup_id.is_empty() or _hold > 0.0: cancel_interaction()
+
+	if _survey_run:
+		_advance_survey(delta, active)
 	advance_mission(delta, held and not _require_interact_release and active)
 
 func cancel_interaction() -> void:
+	if _survey_run:
+		_survey_elapsed = 0.0
+		_survey_active = ""
+		_survey_requires_release = Input.is_action_pressed("aim")
 	_pickup_id = ""
 	_pickup_elapsed = 0.0
 	_hold = 0.0
@@ -336,6 +411,8 @@ func advance_mission(delta: float, held: bool) -> void:
 	state_changed.emit(get_ui_state())
 
 func _can_extract() -> bool:
+	if _survey_run:
+		return _survey_done.size() == CampaignCatalog.SURVEY_EVENTS.size()
 	return powered and (not _return_route or _record_recovered)
 
 func _in_exit() -> bool:
@@ -462,15 +539,41 @@ func get_ui_state() -> Dictionary:
 	var localized := ["搜集物资与动力电池", "接入电池，启动撤离信标", "前往撤离区", "回收完成"]
 	if _return_route:
 		localized = ["启动北侧中继", "沿原路取回中继记录", "返回南侧营地并停留撤离", "中继记录已撤离"]
-	return {"relay_run": _return_route, "objective_zh": localized[step], "objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 1 if _return_route else 2, "supplies": cargo, "battery": battery,
-		"interaction_name": label, "interaction_progress": clampf(_hold / HOLD_SECONDS, 0, 1),
-		"interaction_id": str(target.get("id", "")), "interaction_kind": str(target.get("kind", "")), "interaction_hold_seconds": HOLD_SECONDS,
-		"interaction_requires_release": _require_interact_release, "interaction_tap": not target.is_empty() and target.get("kind", "") != "console",
+	if _survey_run:
+		var count := _survey_done.size()
+		step = 3 if completed else (2 if _can_extract() else count)
+		objectives = ["Survey either station", "Survey the remaining station", "Reach the north extraction", "Extraction successful"]
+		localized = ["靠近东坡观测点，持续对准记录", "记录另一处东坡观测点", "前往北侧撤离区并停留", "观测记录已撤离"]
+		var next_station: Dictionary = {}
+		if step < 2:
+			var nearest := INF
+			for station in _survey_stations:
+				if _survey_done.has(station.id): continue
+				var distance: float = player.global_position.distance_squared_to(station.point)
+				if station.id == _survey_active or distance < nearest:
+					next_station = station
+					nearest = distance
+					if station.id == _survey_active: break
+		if not next_station.is_empty() and (target.is_empty() or _survey_near(next_station)):
+			marker = next_station.point
+			marker_label = "北观测点" if next_station.id == "survey_north" else "南观测点"
+			if _survey_near(next_station):
+				# Use the existing world locator/progress, not the pickup prompt.
+				target = {"kind": "survey", "id": next_station.id}
+				label = "按住瞄准并对准观测点"
+		elif target.is_empty():
+			marker = EXIT_CENTER + Vector3.UP
+			marker_label = "北侧撤离区"
+	var surveying: bool = target.get("kind", "") == "survey"
+	return {"survey_run": _survey_run, "survey_count": _survey_done.size(), "relay_run": _return_route, "objective_zh": localized[step], "objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 1 if _return_route else 2, "supplies": cargo, "battery": battery,
+		"interaction_name": label, "interaction_progress": clampf(_survey_elapsed / SURVEY_SECONDS if surveying else _hold / HOLD_SECONDS, 0, 1),
+		"interaction_id": str(target.get("id", "")), "interaction_kind": str(target.get("kind", "")), "interaction_hold_seconds": SURVEY_SECONDS if surveying else HOLD_SECONDS,
+		"interaction_requires_release": _survey_requires_release if surveying else _require_interact_release, "interaction_tap": not surveying and not target.is_empty() and target.get("kind", "") != "console",
 		"interaction_finishing_pickup": not _pickup_id.is_empty() and target.get("id","") == _pickup_id,
-		"interaction_ready": _can_use(target) and not completed, "target_world": marker,
+		"interaction_ready": (_character_can_act() if surveying else _can_use(target)) and not completed, "target_world": marker,
 		"target_label": marker_label, "target_visible": not completed, "extraction": extraction, "completed": completed,
 		"distance": player.global_position.distance_to(marker) if is_instance_valid(player) else 0.0,
-		"melee": melee.get_state() if is_instance_valid(melee) else {}, "armor": armor.get_state() if is_instance_valid(armor) else {}, "status": _status, "powered": powered, "interaction_key": "E", "inventory_manifest": get_inventory_manifest(), "player_stats": get_player_stats()}
+		"melee": melee.get_state() if is_instance_valid(melee) else {}, "armor": armor.get_state() if is_instance_valid(armor) else {}, "status": _status, "powered": powered, "interaction_key": "RMB" if surveying else "E", "inventory_manifest": get_inventory_manifest(), "player_stats": get_player_stats()}
 
 func get_player_stats() -> Dictionary:
 	var vitals := get_node_or_null("FieldVitals")
@@ -520,6 +623,14 @@ func restart_run() -> void:
 	# Restart must not turn a held menu input into a new pickup press.
 	_require_interact_release = Input.is_action_pressed("interact")
 	_status = "ACTIVATE THE RELAY" if _return_route else "RECOVER THE MANIFEST"
+	if _survey_run:
+		_status = "SURVEY TWO STATIONS"
+		_survey_done.clear()
+		_survey_elapsed = 0.0
+		_survey_active = ""
+		_survey_requires_release = Input.is_action_pressed("aim")
+		for station in _survey_stations:
+			_set_light_power(station.model, "signal_lens", false)
 	for target in _targets:
 		target["taken"] = false
 		var detailed := target.get("detailed_visual") as Node3D
@@ -538,5 +649,5 @@ func restart_run() -> void:
 	if is_instance_valid(armor): armor.reset_for_run()
 	if is_instance_valid(melee): melee.reset_for_run()
 	if is_instance_valid(firearm): firearm.reset_for_run()
-	if ArcCampaign.owns(self): _spawn_recon_guard()
+	if ArcCampaign.owns(self) and not _survey_run: _spawn_recon_guard()
 	state_changed.emit(get_ui_state())

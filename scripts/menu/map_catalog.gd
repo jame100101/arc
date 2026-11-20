@@ -5,8 +5,11 @@ const MAPS := [
  {"id":"pine_forest", "mission_id":"pine_recovery", "title":"松林溪谷 · 测试版", "description":"沿溪谷搜集物资与电池，启动撤离。\n地图细节与性能仍在验证。", "scene":"res://scenes/maps/pine_forest.tscn", "enabled":true},
 ]
 const RELAY := {"id":"pine_relay", "mission_id":"pine_relay", "preview_id":"pine_forest", "title":"松林溪谷 · 中继记录", "description":"先启动溪谷北侧中继，再沿原路读取缓存。\n带着记录返回南侧营地撤离。", "scene":"res://scenes/maps/pine_forest.tscn", "enabled":true}
+const SURVEY := {"id":"pine_survey", "mission_id":"pine_survey", "preview_id":"pine_forest", "title":"松林溪谷 · 双点观测", "description":"在东坡靠近两个观测点，持续对准以记录。\n顺序不限，记录后由北侧撤离。", "scene":"res://scenes/maps/pine_forest.tscn", "enabled":true}
 static func maps(unlocked: Array = []) -> Array:
  var entries := MAPS.duplicate(true)
  if RELAY.mission_id in unlocked:
   entries.append(RELAY.duplicate(true))
+ if SURVEY.mission_id in unlocked:
+  entries.append(SURVEY.duplicate(true))
  return entries

@@ -63,3 +63,21 @@ for mode in locked success relay read; do
   grep -Eq "$pattern" "$dir/$mode.log"
   test -s "$dir/$mode.json"
 done
+
+# First two missions ran via the normal earlier input sequence and unlocked M3.
+for mode in survey read; do
+  script=test_pine_survey_input.gd
+  if [[ "$mode" == survey ]]; then script=test_pine_survey_blocker.gd; fi
+  timeout 240 "$godot" --headless --path "$project" --fixed-fps 60 \
+    --script "res://tests/$script" -- "--mode=$mode" "--evidence=$dir/survey-$mode.json" 2>&1 | tee "$dir/survey-$mode.log"
+  ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/survey-$mode.log"
+  grep -Eq 'PINE_SURVEY_RESULT\|[1-9][0-9]* steps\|0 failures' "$dir/survey-$mode.log"
+  test -s "$dir/survey-$mode.json"
+done
+
+dir="$out/survey-profile"
+export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+timeout 45 "$godot" --headless --path "$project" --script res://tests/test_pine_survey_profile.gd 2>&1 | tee "$dir/service.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$dir/service.log"
+grep -Fq 'ARC_PINE_SURVEY_SERVICE 18 PASS 0 FAIL' "$dir/service.log"

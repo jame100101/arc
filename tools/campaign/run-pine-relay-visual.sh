@@ -32,3 +32,17 @@ if cmp -s "$dest/01-m2-unlocked-menu.png" "$dest/02-m2-debrief.png"; then
   echo 'Menu and debrief produced identical frames' >&2
   exit 1
 fi
+
+# Reuse only the genuine M1+M2 clear above, not a hand-edited unlock.
+timeout 230 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
+  --path "$project" --fixed-fps 60 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x800 \
+  --script res://tests/test_pine_survey_input.gd -- --mode=survey "--visual-dir=$dest" "--evidence=$dest/m3-route.json" 2>&1 | tee "$dest/m3-route.log"
+! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/m3-route.log"
+grep -Eq '^PINE_SURVEY_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/m3-route.log"
+for image in 01-survey-focus 02-survey-settlement; do
+  test -s "$dest/$image.png"
+done
+if cmp -s "$dest/01-survey-focus.png" "$dest/02-survey-settlement.png"; then
+  echo 'Focus and settlement produced identical frames' >&2
+  exit 1
+fi

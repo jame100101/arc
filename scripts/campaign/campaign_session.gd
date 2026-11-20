@@ -93,7 +93,7 @@ func owns(world: Node) -> bool:
 	return world != null and is_instance_valid(_world) and world == _world
 
 func _on_objective(id: String, world: Node) -> void:
-	if not owns(world) or not _outcome.is_empty() or id in _objective_events:
+	if not owns(world) or not _outcome.is_empty() or id.is_empty() or id in _objective_events:
 		return
 	var mission := Catalog.get_mission(_bound_mission)
 	if mission.is_empty() or (id != mission.relay_interaction and id not in mission.required_interactions and id not in mission.post_relay_interactions):
