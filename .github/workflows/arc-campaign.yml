@@ -8,12 +8,16 @@ permissions:
   contents: read
 concurrency:
   group: arc-campaign-verification
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   verify:
     if: github.repository == 'jame100101/arc' && github.event.repository.private && github.ref == 'refs/heads/development/arc-campaign'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [headless, 1280x720, 1280x800, 1920x1080, 2560x1440]
     steps:
       - name: Check out campaign commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -42,7 +46,11 @@ jobs:
           curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip -o "$pkg"
           printf '%s  %s\n' d0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3 "$pkg" | sha256sum -c
           unzip -oq "$pkg" -d "$RUNNER_TEMP/arc-campaign/engine"
-      - name: Capture original four-size game UI
+      - name: Capture exact published UI
+        if: matrix.target != 'headless'
+        env:
+          ARC_UI_SIZES: ${{ matrix.target }}
+          ARC_UI_TIMEOUT: '400'
         shell: bash
         run: |
           set -euo pipefail
@@ -53,7 +61,8 @@ jobs:
           timeout 160 "$GODOT_BIN" --headless --path "$work/baseline" --import > "$work/proof/baseline-import.log" 2>&1
           if grep -E 'SCRIPT ERROR:|^ERROR:' "$work/proof/baseline-import.log"; then exit 1; fi
           bash tools/campaign/run-ui-baseline.sh "$work/baseline" "$work/proof/v0.0"
-      - name: Run integrated campaign gates when present
+      - name: Run integrated campaign gates
+        if: matrix.target == 'headless'
         shell: bash
         run: |
           set -euo pipefail
@@ -64,13 +73,27 @@ jobs:
             timeout 160 "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --import > "$work/proof/candidate-import.log" 2>&1
             if grep -E 'SCRIPT ERROR:|^ERROR:' "$work/proof/candidate-import.log"; then exit 1; fi
             bash tests/run_campaign_verification.sh "$GITHUB_WORKSPACE" "$work/proof/campaign-checks"
-            bash tools/campaign/run-ui-baseline.sh "$GITHUB_WORKSPACE" "$work/proof/development"
           fi
+      - name: Capture integrated campaign UI
+        if: matrix.target != 'headless'
+        env:
+          ARC_UI_SIZES: ${{ matrix.target }}
+          ARC_UI_TIMEOUT: '400'
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/arc-campaign"
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          printf 'candidate: %s\n' "$GITHUB_SHA" >> "$work/proof/identity.txt"
+          timeout 160 "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --import > "$work/proof/candidate-import.log" 2>&1
+          if grep -E 'SCRIPT ERROR:|^ERROR:' "$work/proof/candidate-import.log"; then exit 1; fi
+          bash tools/campaign/run-ui-baseline.sh "$GITHUB_WORKSPACE" "$work/proof/development"
       - name: Save visual and verification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: arc-campaign-evidence-${{ github.sha }}
+          name: arc-campaign-evidence-${{ github.sha }}-${{ matrix.target }}
           path: |
             ${{ runner.temp }}/arc-campaign/proof/**/*.png
             ${{ runner.temp }}/arc-campaign/proof/**/*.log
