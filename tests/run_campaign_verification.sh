@@ -184,3 +184,15 @@ for mode in cover alert-cleanup disable bypass main; do
     test -s "$dir/result.json"
   )
 done
+
+# Real original rifle from normal forest deployment and a clean independent profile.
+(
+  dir="$out/rifle-identity"
+  mkdir -p "$dir"/{home,data,config,cache}
+  export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+  timeout 120 "$godot" --headless --path "$project" --fixed-fps 60 \
+    --script res://tests/test_original_rifle_identity.gd -- "--evidence=$dir/rifle-identity.json" 2>&1 | tee "$dir/rifle-identity.log"
+  if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/rifle-identity.log"; then exit 1; fi
+  grep -Fxq 'SORTIE_RESULT|24 steps|0 failures' "$dir/rifle-identity.log"
+  test -s "$dir/rifle-identity.json"
+)

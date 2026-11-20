@@ -195,17 +195,16 @@ func _reference_bar(points: PackedVector2Array,ratio: float,color: Color,blue :=
 func combat_values(state: Dictionary) -> Dictionary:
 	# Read only the live authorities. No screenshot numbers or synthetic inventory.
 	var bars := bar_values(state)
-	var rifle: Node = mission.get("firearm") as Node if is_instance_valid(mission) else null
-	var is_rifle := bool(rifle.equipped) if is_instance_valid(rifle) else false
-	var display: Dictionary = _weapon_hud.resolve(state.get("melee",{}),is_rifle)
+	var firearm: Node = mission.get("firearm") as Node if is_instance_valid(mission) else null
+	var live: Dictionary = firearm.hud_snapshot() if is_instance_valid(firearm) else {}
+	var firearm_id := str(live.get("item_id",""))
+	var display: Dictionary = _weapon_hud.resolve_equipped(state.get("melee",{}),firearm_id)
 	return {"display":display,"health_ratio":bars.health_ratio,"energy_ratio":bars.energy_ratio,
 		"connected":bars.connected,"alive":bars.alive,
-		"rifle":is_instance_valid(rifle),"equipped":is_rifle,
-		"ammo":int(rifle.ammo) if is_rifle else 0,
-		"reserve":int(rifle.reserve) if is_rifle else 0,
-		"capacity":int(rifle.CAPACITY) if is_rifle else 0,
-		"reloading":bool(rifle.reloading) if is_rifle else false,
-		"reload_ratio":clampf(float(rifle.reload_time)/float(rifle.RELOAD_SECONDS),0,1) if is_rifle else 0.0}
+		"rifle":is_instance_valid(firearm),"equipped":not firearm_id.is_empty(),
+		"ammo":int(live.get("ammo",0)),"reserve":int(live.get("reserve",0)),
+		"capacity":int(live.get("capacity",0)),"reloading":bool(live.get("reloading",false)),
+		"reload_ratio":float(live.get("reload_ratio",0.0))}
 
 func draw_status(state: Dictionary,_data: Dictionary) -> void:
 	var live := combat_values(state)

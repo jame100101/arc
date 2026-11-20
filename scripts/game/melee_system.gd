@@ -1,4 +1,5 @@
 extends Node3D
+const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 ## Melee authority: inventory, finite attacks, stamina, guard cones, swept hits.
 signal feedback(message: String)
 signal combat_event(event: Dictionary)
@@ -532,7 +533,7 @@ func can_pickup(item:Dictionary) -> bool:
 		# Pickup animation must first pack the actual rifle. Preview cannot
 		# run concurrently with a held rifle when its larger footprint is blocked.
 		var before:=items.duplicate(true)
-		var stowed:=_stow_record("rifle")
+		var stowed:=_stow_record(mission.firearm.equipped_item_id())
 		var fits:bool=stowed and _free_cell(Catalog.DATA[kind].span).x>=0
 		items=before
 		return fits
@@ -569,7 +570,7 @@ func _equipment_changed() -> void:
 
 func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 	if is_instance_valid(mission.firearm) and mission.firearm.holstering:return false
-	if id=="rifle" and _firearm_active():
+	if id==FirearmItem.ID and _firearm_active():
 		if not can_place(id,grid,cell):return false
 		mission.firearm.unequip(false,true)
 		if mission.firearm.holstering:mission.firearm.pending_inventory_move={"grid":grid,"cell":cell}
@@ -584,12 +585,12 @@ func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 		off_hand=""
 	if main_hand==id:main_hand=""
 	if off_hand==id:off_hand=""
-	if id=="rifle" and _firearm_active():mission.firearm._deactivate()
+	if id==FirearmItem.ID and _firearm_active():mission.firearm._deactivate()
 	_equipment_changed();return true
 
 func equip_weapon(kind:String) -> bool:
 	if is_instance_valid(mission.firearm) and mission.firearm.holstering:return false
-	if kind=="rifle":return is_instance_valid(mission.firearm) and mission.firearm.equip(true)
+	if kind==FirearmItem.ID:return is_instance_valid(mission.firearm) and mission.firearm.equip(true)
 	cancel_inspection()
 	if not Catalog.DATA.has(kind) or _find(kind)<0 or phase not in ["idle","block"] or vitals.health<=0:return false
 	if _firearm_active():
@@ -607,7 +608,7 @@ func equip_weapon(kind:String) -> bool:
 	# Incoming item frees its actual footprint before outgoing items are packed.
 	items[_find(kind)].equipped=true;items[_find(kind)].grid=-1
 	var outgoing:Array[String]=[]
-	if _firearm_active():outgoing.append("rifle")
+	if _firearm_active():outgoing.append(mission.firearm.equipped_item_id())
 	if to_off:outgoing.append(off_hand)
 	else:
 		outgoing.append(main_hand)
@@ -643,7 +644,7 @@ func toggle_grip() -> bool:
 	return false
 
 func get_state() -> Dictionary:
-	return {"items":items.duplicate(true),"main_hand":"rifle" if _firearm_active() else main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · I 查看武器 · O 查看盾 · F 收起 · T 训练"}
+	return {"items":items.duplicate(true),"main_hand":mission.firearm.equipped_item_id() if _firearm_active() else main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · I 查看武器 · O 查看盾 · F 收起 · T 训练"}
 func reset_for_run() -> void:
 	_pickup_motion().reset()
 	items.clear();main_hand="";off_hand="";two_handed=false;obstructed=false;pose.blocked_pose=false;attack_id=0;hit_count=0;blocked_count=0;guard_break_count=0

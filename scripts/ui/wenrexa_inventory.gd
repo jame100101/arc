@@ -12,7 +12,8 @@ signal weapon_grip_requested
 const DESIGN := Vector2(2560, 1440)
 const CELL := 60
 const WEAPON_GRID := 3
-const WEAPON_NAMES := {"rifle":"训练步枪","sword":"裂光剑", "axe":"断层斧", "spear":"脉冲长矛", "shield":"棱面盾"}
+const FirearmItem = preload("res://scripts/game/firearm_item.gd")
+const WEAPON_NAMES := {FirearmItem.ID:FirearmItem.NAME,"sword":"裂光剑", "axe":"断层斧", "spear":"脉冲长矛", "shield":"棱面盾"}
 const INK := Color("#111d23a8")
 const PAPER := Color("f4f4f4")
 const MUTED := Color("c7d3d6")
@@ -175,7 +176,7 @@ func focus_for_controller() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey or not event.pressed or event.echo: return
-	var choices := {KEY_5:"rifle",KEY_1:"sword",KEY_2:"axe",KEY_3:"spear",KEY_4:"shield"}
+	var choices := {FirearmItem.HOTKEY:FirearmItem.ID,KEY_1:"sword",KEY_2:"axe",KEY_3:"spear",KEY_4:"shield"}
 	if choices.has(event.physical_keycode):
 		var kind: String = choices[event.physical_keycode]
 		var id := weapon_item_index(kind)
@@ -981,7 +982,7 @@ func _show_weapon_details() -> void:
 	selected = id
 	var equipped := bool(item.get("equipped",false))
 	var kind := str(item.kind)
-	var grip := "双手步枪" if kind=="rifle" else "独立左手剑" if kind=="sword_off" else ("副手格挡" if kind=="shield" else "单手武器")
+	var grip := FirearmItem.GRIP if kind==FirearmItem.ID else "独立左手剑" if kind=="sword_off" else ("副手格挡" if kind=="shield" else "单手武器")
 	weapon_action.disabled = false
 	weapon_action.text = ("收起 %s · STOW" if equipped else "装备 %s · EQUIP") % str(item.name)
 	weapon_action.tooltip_text = "收起至武器背包的连续空格。" if equipped else "替换武器会收纳原武器；空间不足则保留当前装备。"
@@ -989,8 +990,8 @@ func _show_weapon_details() -> void:
 	if selection_mark.visible:
 		selection_mark.position = grids[int(item.grid)].origin + Vector2(item.cell) * CELL
 		selection_mark.size = Vector2(item.span) * CELL
-	var note := "左键射击 · 右键瞄准 · R 换弹；弹药不随装备切换补充。" if kind=="rifle" else "副手盾牌用于格挡。" if kind=="shield" else "保持单手握持，可搭配盾牌。"
-	selected_info.text = "%s · %s\n%d × %d · %d 格 · %s\n\n%s\n双击 / 右键：装备或收起\n拖放：移动 / 装备 / 收起\n%s" % [str(item.name),"已装备" if equipped else "武器背包",int(item.span.x),int(item.span.y),int(item.span.x)*int(item.span.y),grip,"左键射击 · 右键瞄准 · R 换弹" if kind=="rifle" else "左键连击 · 右键格挡",note]
+	var note := FirearmItem.INVENTORY_NOTE if kind==FirearmItem.ID else "副手盾牌用于格挡。" if kind=="shield" else "保持单手握持，可搭配盾牌。"
+	selected_info.text = "%s · %s\n%d × %d · %d 格 · %s\n\n%s\n双击 / 右键：装备或收起\n拖放：移动 / 装备 / 收起\n%s" % [str(item.name),"已装备" if equipped else "武器背包",int(item.span.x),int(item.span.y),int(item.span.x)*int(item.span.y),grip,FirearmItem.CONTROLS if kind==FirearmItem.ID else "左键连击 · 右键格挡",note]
 
 func _weapon_icon(kind: String, rect: Rect2, parent: Control = null) -> Control:
 	var art := Control.new()
@@ -1012,7 +1013,7 @@ func weapon_item_art(item: Dictionary, rect: Rect2, parent: Control = null) -> C
 	var icon := _weapon_icon(str(item.kind),Rect2(Vector2(7,10),art.size-Vector2(14,40)),art)
 	icon.name = "WeaponIcon_" + str(item.kind)
 	var text_rect := Rect2(4,art.size.y-27,art.size.x-8,22)
-	var short_name := {"rifle":"步枪","sword":"长剑", "axe":"战斧", "spear":"长矛", "shield":"盾牌"}
+	var short_name := {FirearmItem.ID:FirearmItem.SHORT_NAME,"sword":"长剑", "axe":"战斧", "spear":"长矛", "shield":"盾牌"}
 	var title := label(str(short_name.get(item.kind,item.name)),text_rect,15,Color("c9e9e4"),true,art)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.size = text_rect.size

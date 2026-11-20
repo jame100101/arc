@@ -1,6 +1,7 @@
 extends Node3D
 ## Rifle authority; ownership is an item in the shared weapon backpack.
 ## Finite ammo and atomic reload; camera selection is rechecked from real muzzle.
+const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 const Effects = preload("res://scripts/game/rifle_effects.gd")
 var effects:Node3D
 var _queued_shot:=false
@@ -27,7 +28,7 @@ var mission:Node3D
 var player:PlayerController
 var melee:Node3D
 var pose:SkeletonModifier3D
-const ITEM_SPAN := Vector2i(2,4)
+const ITEM_SPAN := FirearmItem.SPAN
 var targets:Array[Dictionary]=[]
 var holstering:=false
 var holster_time:=0.0
@@ -58,7 +59,7 @@ func _ready() -> void:
 	effects=Effects.new();effects.name="RifleEffects";add_child(effects)
 	mission=get_parent();player=mission.player;melee=mission.melee
 	pose=player.get_node("Model").firearm_pose
-	mission._ensure_action("weapon_rifle",KEY_5)
+	mission._ensure_action("weapon_rifle",FirearmItem.HOTKEY)
 	mission._ensure_action("firearm_reload",KEY_R)
 	mission.get_node("FieldControls").menu_changed.connect(_on_menu)
 	_build_hud()
@@ -102,7 +103,7 @@ func _can_act() -> bool:
 	return not holstering and player.input_enabled and melee.vitals.health>0 and not mission.completed and player.state==PlayerController.State.GROUND and player.is_on_floor() and not player.is_pushing and not Input.is_action_pressed("interact") and not player.get_node("Model").pickup_motion.is_busy()
 
 func owns_rifle() -> bool:
-	return melee._find("rifle") >= 0
+	return melee._find(FirearmItem.ID) >= 0
 
 func _create_pickup() -> void:
 	# Shared mission placement is overridden only when a mission supplies it.
@@ -116,7 +117,7 @@ func _create_pickup() -> void:
 	body.collision_layer=2;body.collision_mask=0;add_child(body)
 	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(0.45,0.26,1.0);shape.shape=box;body.add_child(shape)
 	var visual:Node3D=preload("res://scripts/game/firearm_visual.gd").build();visual.rotation.z=PI*0.5;body.add_child(visual)
-	targets.append({"id":"rifle","kind":"rifle","label":"训练步枪 · 按住 E 拾取","point":body.global_position,"body":body,"visual":visual,"taken":false})
+	targets.append({"id":FirearmItem.ID,"kind":FirearmItem.ID,"label":FirearmItem.NAME+" · 按住 E 拾取","point":body.global_position,"body":body,"visual":visual,"taken":false})
 
 func can_pickup(item:Dictionary) -> bool:
 	return targets.has(item) and not item.taken and not owns_rifle() and melee._free_cell(ITEM_SPAN).x>=0
@@ -125,9 +126,9 @@ func pickup_from(item:Dictionary) -> bool:
 	# Mission rechecks distance/visibility immediately before this atomic commit.
 	if not can_pickup(item):return false
 	var cell:Vector2i=melee._free_cell(ITEM_SPAN)
-	melee.items.append({"id":"rifle","kind":"rifle","name":"训练步枪","span":ITEM_SPAN,"grid":melee.Catalog.GRID,"cell":cell,"equipped":false})
+	melee.items.append({"id":FirearmItem.ID,"kind":FirearmItem.ID,"name":FirearmItem.NAME,"span":ITEM_SPAN,"grid":melee.Catalog.GRID,"cell":cell,"equipped":false})
 	item.taken=true;item.visual.hide();item.body.collision_layer=0
-	melee.feedback.emit("训练步枪已入背包 · 5 装备")
+	melee.feedback.emit(FirearmItem.NAME+"已入背包 · "+FirearmItem.SLOT+" 装备")
 	return true
 
 func equip(from_inventory:=false) -> bool:
@@ -138,7 +139,7 @@ func equip(from_inventory:=false) -> bool:
 	if equipped:return true
 	if (not from_inventory and not _can_act()) or melee.phase not in ["idle","block"] or melee.vitals.health<=0 or mission.completed:return false
 	var before:Array[Dictionary]=melee.items.duplicate(true)
-	var index:int=melee._find("rifle")
+	var index:int=melee._find(FirearmItem.ID)
 	melee.items[index].equipped=true;melee.items[index].grid=-1
 	for kind in [melee.main_hand,melee.off_hand]:
 		if not melee._stow_record(kind):
@@ -155,7 +156,7 @@ func unequip(allow_interact:=false,allow_menu:=false) -> bool:
 	if holstering:return false
 	# Preflight without changing inventory: the final transfer remains atomic.
 	var before:Array[Dictionary]=melee.items.duplicate(true)
-	var fits:bool=melee._stow_record("rifle")
+	var fits:bool=melee._stow_record(FirearmItem.ID)
 	melee.items=before
 	if not fits:
 		melee.feedback.emit("武器背包空间不足");return false
@@ -201,13 +202,13 @@ func _physics_process(delta:float) -> void:
 		holster_time=minf(holster_time+delta,pose.Stow.DURATION)
 		pose.stow_time=holster_time
 		if holster_time>=pose.Stow.DURATION:
-			if melee._stow_record("rifle"):
+			if melee._stow_record(FirearmItem.ID):
 				var next_equipment:=pending_equipment
 				var next_move:=pending_inventory_move.duplicate()
 				_deactivate();pose.back_stowed=true;pose.weapon.visible=true
 				melee.feedback.emit("训练步枪已收起")
 				if not next_equipment.is_empty():melee.equip_weapon(next_equipment)
-				if not next_move.is_empty() and not melee.move_item("rifle",next_move.grid,next_move.cell):melee.feedback.emit("步枪已收起，原目标格已被占用")
+				if not next_move.is_empty() and not melee.move_item(FirearmItem.ID,next_move.grid,next_move.cell):melee.feedback.emit("步枪已收起，原目标格已被占用")
 			else:
 				holstering=false;pending_equipment="";pending_inventory_move.clear();pose.abort_stow();_sync_pose()
 				melee.feedback.emit("武器背包空间不足，未收起步枪")
@@ -314,16 +315,26 @@ func resolve_shot(origin:Vector3,aim:Vector3) -> Dictionary:
 	if not hit.is_empty():
 		var target:Object=hit.get("collider")
 		if target.has_method("receive_hit") and cover.is_empty():
-			if target.receive_hit(DAMAGE,shot_serial,hit.position,{"weapon":"rifle","direction":ray_direction,"shape_index":int(hit.get("shape",-1))}):hit_count+=1
+			if target.receive_hit(DAMAGE,shot_serial,hit.position,{"weapon":FirearmItem.ID,"direction":ray_direction,"shape_index":int(hit.get("shape",-1))}):hit_count+=1
 		else:melee.impact(hit.position,Color("f2c17a"))
 	return hit
 
 func reset_for_run() -> void:
 	_deactivate()
-	var index:int=melee._find("rifle")
+	var index:int=melee._find(FirearmItem.ID)
 	if index>=0:melee.items.remove_at(index)
 	for target in targets:target.taken=false;target.visual.show();target.body.collision_layer=2
 	effects.clear();ammo=CAPACITY;reserve=INITIAL_RESERVE;shots_fired=0;hit_count=0;cooldown=0.0;cancel()
+
+func equipped_item_id() -> String:
+	return FirearmItem.ID if equipped else ""
+
+func hud_snapshot() -> Dictionary:
+	var id := equipped_item_id()
+	if id.is_empty():
+		return {"item_id":"","ammo":0,"reserve":0,"capacity":0,"reloading":false,"reload_ratio":0.0}
+	return {"item_id":id,"ammo":ammo,"reserve":reserve,"capacity":CAPACITY,
+		"reloading":reloading,"reload_ratio":clampf(reload_time / RELOAD_SECONDS,0.0,1.0)}
 
 func get_state() -> Dictionary:
 	return {"spread_degrees":current_spread_degrees(),"last_spread_degrees":last_spread_degrees,"precision_focus":dynamics.focus,"bloom":dynamics.bloom,"turn_load":dynamics.turn_load,"shot_direction":last_shot_direction,"view_direction":last_view_direction,"equipped":equipped,"ammo":ammo,"reserve":reserve,"reloading":reloading,"reload_progress":reload_time/RELOAD_SECONDS,"shots":shots_fired,"shot_id":shot_serial,"hits":hit_count,"recoil":recoil,"cooldown":cooldown,"pose":pose.debug_state()}

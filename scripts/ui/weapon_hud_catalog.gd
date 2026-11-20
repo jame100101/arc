@@ -1,8 +1,9 @@
 extends RefCounted
 ## Display-only registry. Adding an icon does not create inventory, ammunition,
 ## equipment, input bindings, or a weapon. The live gameplay authority owns those.
+const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 const DEFAULTS := {
-	"rifle":{"label":"训练步枪","icon":"rifle","slot":"5"},
+	FirearmItem.ID:{"label":FirearmItem.NAME,"icon":"rifle","slot":FirearmItem.SLOT},
 	"sword":{"label":"裂光剑","icon":"sword","slot":"1"},
 	"axe":{"label":"断层斧","icon":"axe","slot":"2"},
 	"spear":{"label":"脉冲长矛","icon":"spear","slot":"3"},
@@ -27,9 +28,12 @@ func describe(kind: String) -> Dictionary:
 	return entries.get(kind,{"label":kind,"icon":"generic","slot":""}).duplicate()
 
 func resolve(melee: Dictionary, rifle_equipped: bool) -> Dictionary:
-	if rifle_equipped:
-		var result:=describe("rifle")
-		result.merge({"kind":"rifle","offhand":"","show_ammo":true})
+	return resolve_equipped(melee, FirearmItem.ID if rifle_equipped else "")
+
+func resolve_equipped(melee: Dictionary, firearm_id: String) -> Dictionary:
+	if not firearm_id.is_empty():
+		var result:=describe(firearm_id)
+		result.merge({"kind":firearm_id,"offhand":"","show_ammo":true})
 		return result
 	var main:=str(melee.get("main_hand",""))
 	var off:=str(melee.get("off_hand",""))
