@@ -40,6 +40,10 @@ position = Vector3(21.44, 2, 39.65)
 
 [node name="FieldControls" type="Node" parent="."]
 script = ExtResource("3_controls")
+camera_start_distance = 2.4
+camera_standing_height = 1.68
+camera_start_pitch_deg = 1.5
+
 [node name="FieldVitals" type="Node" parent="."]
 script = ExtResource("5_vitals")
 
