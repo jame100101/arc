@@ -1,0 +1,80 @@
+name: ARC campaign verification
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['project.godot', 'scripts/**', 'tests/**', 'tools/campaign/**', '.github/workflows/arc-campaign.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arc-campaign-verification
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'jame100101/arc' && github.event.repository.private && github.ref == 'refs/heads/development/arc-campaign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out campaign commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          lfs: true
+          persist-credentials: false
+      - name: Prepare Godot and checkout the exact published UI baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/arc-campaign"/{engine,proof,data,config,cache}
+          baseline=6c9da17707d97be3aebe5f1894e6d72711e9a91c
+          git merge-base --is-ancestor "$baseline" HEAD
+          git worktree add --detach "$RUNNER_TEMP/arc-campaign/baseline" "$baseline"
+          for tree in "$GITHUB_WORKSPACE" "$RUNNER_TEMP/arc-campaign/baseline"; do
+            for f in assets/ui/maps/pine_forest.png assets/maps/pine_forest/groundcover_layout.dat assets/characters/original_endoskeleton/original-endoskeleton.glb; do
+              test -s "$tree/$f"
+              test "$(cd "$tree"; git hash-object --no-filters "$f")" = "$(git -C "$tree" rev-parse "HEAD:$f")"
+            done
+          done
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+          pkg="$RUNNER_TEMP/arc-campaign/editor.zip"
+          curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip -o "$pkg"
+          printf '%s  %s\n' d0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3 "$pkg" | sha256sum -c
+          unzip -oq "$pkg" -d "$RUNNER_TEMP/arc-campaign/engine"
+      - name: Capture original four-size game UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/arc-campaign"
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          printf 'v0.0 exact baseline: %s\nRun: %s\n' "$(git -C "$work/baseline" rev-parse HEAD)" "$GITHUB_RUN_ID" > "$work/proof/identity.txt"
+          timeout 160 "$GODOT_BIN" --headless --path "$work/baseline" --import > "$work/proof/baseline-import.log" 2>&1
+          if grep -E 'SCRIPT ERROR:|^ERROR:' "$work/proof/baseline-import.log"; then exit 1; fi
+          bash tools/campaign/run-ui-baseline.sh "$work/baseline" "$work/proof/v0.0"
+      - name: Run integrated campaign gates when present
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/arc-campaign"
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          if [[ -f tests/run_campaign_verification.sh ]]; then
+            timeout 160 "$GODOT_BIN" --headless --path "$GITHUB_WORKSPACE" --import > "$work/proof/candidate-import.log" 2>&1
+            if grep -E 'SCRIPT ERROR:|^ERROR:' "$work/proof/candidate-import.log"; then exit 1; fi
+            bash tests/run_campaign_verification.sh "$GITHUB_WORKSPACE" "$work/proof/campaign-checks"
+            bash tools/campaign/run-ui-baseline.sh "$GITHUB_WORKSPACE" "$work/proof/development"
+          fi
+      - name: Save visual and verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arc-campaign-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/arc-campaign/proof/**/*.png
+            ${{ runner.temp }}/arc-campaign/proof/**/*.log
+            ${{ runner.temp }}/arc-campaign/proof/**/*.json
+            ${{ runner.temp }}/arc-campaign/proof/identity.txt
+          if-no-files-found: warn
+          retention-days: 30
