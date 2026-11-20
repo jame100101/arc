@@ -1,5 +1,5 @@
 extends Control
-## Native, asset-free menu. Uses actual threaded scene loading, no timed progress.
+## Native glass menu with optional map imagery. Uses actual threaded scene loading.
 const Catalog = preload("res://scripts/menu/map_catalog.gd")
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
@@ -13,6 +13,8 @@ var quit_button: Button
 var title_label: Label
 var description_label: Label
 var preview: TextureRect
+var backdrop: TextureRect
+var preview_placeholder: Label
 var preview_caption: Label
 var selection_summary: Label
 var status_label: Label
@@ -28,12 +30,39 @@ func _ready() -> void:
  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
  entries = Catalog.maps()
  var bg := ColorRect.new()
- bg.color = Color("141518")
+ bg.color = Color("101a20")
+ var spectrum := Shader.new()
+ spectrum.code = """shader_type canvas_item;
+void fragment() {
+ vec2 p = UV;
+ float sky = pow(1.0 - p.y, 1.7);
+ vec2 d = (p - vec2(0.70, 0.29)) * vec2(1.05, 1.35);
+ float halo = exp(-dot(d,d) * 6.0);
+ vec3 base = mix(vec3(.035,.058,.080),vec3(.095,.165,.198),sky);
+ COLOR = vec4(base + vec3(.041,.102,.116) * halo,1.0);
+}"""
+ var background_material := ShaderMaterial.new()
+ background_material.shader = spectrum
+ bg.material = background_material
  bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
  add_child(bg)
+ backdrop=TextureRect.new();backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ backdrop.texture=preload("res://assets/ui/maps/training.png")
+ backdrop.modulate=Color(0.50,0.61,0.67,0.41)
+ add_child(backdrop)
+ var tint:=ColorRect.new()
+ tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ tint.color=Color("#0c182048");tint.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ add_child(tint)
  canvas = Control.new();canvas.name="MenuCanvas";canvas.size=DESIGN
  add_child(canvas)
+ _glass_plate(Rect2(79,222,541,462))
+ _glass_plate(Rect2(724,230,632,445))
+ _glass_plate(Rect2(79,725,1277,99))
  _text("02  选择角色",Rect2(99,514,480,36),22,Color("b4b5af"))
  character_buttons.append(_button("机械骨骼",Rect2(96,564,238,60),func():select_character(Appearance.ROBOT)))
  character_buttons.append(_button("人类 · 贴身裤",Rect2(350,564,246,60),func():select_character(Appearance.HUMAN)))
@@ -48,6 +77,10 @@ func _ready() -> void:
   row.tooltip_text="场景尚未接入" if row.disabled else ""
   map_buttons.append(row)
  _line(Rect2(666,238,1,383))
+ _glass_plate(Rect2(740,238,600,300))
+ preview_placeholder=_text("暂无预览图",Rect2(740,238,600,300),20,Color("c4dce1"))
+ preview_placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ preview_placeholder.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
  preview=TextureRect.new();preview.position=Vector2(740,238);preview.size=Vector2(600,300)
  preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
  preview.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(preview)
@@ -76,16 +109,23 @@ func _text(text:String,rect:Rect2,font_size:int,color:Color)->Label:
  label.add_theme_font_override("font",font);label.add_theme_font_size_override("font_size",font_size)
  label.add_theme_color_override("font_color",color);label.mouse_filter=Control.MOUSE_FILTER_IGNORE
  canvas.add_child(label);return label
+func _glass_plate(rect:Rect2)->void:
+ var plate:=Panel.new();plate.position=rect.position;plate.size=rect.size
+ plate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ plate.add_theme_stylebox_override("panel",UI.style(Color("#182a347a"),Color("#91bdcb70"),1,11))
+ canvas.add_child(plate)
+ var rim:=ColorRect.new();rim.position=Vector2(14,2);rim.size=Vector2(rect.size.x*0.43,1)
+ rim.color=Color("#cef3f481");rim.mouse_filter=Control.MOUSE_FILTER_IGNORE;plate.add_child(rim)
 func _line(rect:Rect2)->void:
- var line:=ColorRect.new();line.position=rect.position;line.size=rect.size;line.color=Color("3a3e38");line.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(line)
+ var line:=ColorRect.new();line.position=rect.position;line.size=rect.size;line.color=Color("#9bbac24f");line.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(line)
 func _button(text:String,rect:Rect2,action:Callable)->Button:
  var button:=Button.new();button.text=text;button.position=rect.position;button.size=rect.size
  UI.apply_button(button,Color("20231f"),22)
  var font:Font=UI.FONT.duplicate();font.fallbacks=[load("res://assets/ui/NotoSansSC.otf")]
  button.add_theme_font_override("font",font)
- button.add_theme_stylebox_override("normal",UI.style(Color("20231f"),Color("4c5248"),1))
- button.add_theme_stylebox_override("focus",UI.style(Color.TRANSPARENT,Color("f2f0e8"),3))
- button.add_theme_stylebox_override("disabled",UI.style(Color("191b19"),Color("30342f"),1))
+ _set_selection_style(button,false)
+ button.add_theme_stylebox_override("focus",UI.style(Color("#a9e4df24"),Color("b8f0e2"),2,6))
+ button.add_theme_stylebox_override("disabled",UI.style(Color("#16242d92"),Color("#7d9ba147"),1,6))
  button.pressed.connect(action);canvas.add_child(button);return button
 func _resize()->void:
  var factor:=minf(size.x/DESIGN.x,size.y/DESIGN.y)
@@ -94,8 +134,13 @@ func select_map(index:int)->void:
  if loading or index<0 or index>=entries.size() or not bool(entries[index].enabled):return
  selected=index;title_label.text=str(entries[index].title);description_label.text=str(entries[index].description)
  var image_path="res://assets/ui/maps/"+str(entries[index].id)+".png"
- preview.texture=load(image_path) if ResourceLoader.exists(image_path) else null
- preview_caption.text="地图预览 · 场景实拍 · 测试版" if str(entries[index].id)=="pine_forest" else "地图预览 · 场景实拍"
+ preview.texture=load(image_path) if ResourceLoader.exists(image_path,"Texture2D") else null
+ if preview.texture!=null:
+  backdrop.texture=preview.texture
+ else:
+  backdrop.texture=null
+ preview_placeholder.visible=preview.texture==null
+ preview_caption.text="地图预览 · 场景实拍" if preview.texture else "地图预览"
  for i in map_buttons.size():
   _set_selection_style(map_buttons[i],i==selected)
  status_label.text="";last_error="";_update_selection_summary()
@@ -182,13 +227,13 @@ func _wire_focus()->void:
   order[i].focus_previous=order[i].get_path_to(order[(i-1+order.size())%order.size()])
 
 func _selection_style(active:bool)->StyleBoxFlat:
- var box=UI.style(Color("37432e") if active else Color("20231f"),Color("b4c79b") if active else Color("4c5248"),2 if active else 1)
+ var box=UI.style(Color("#2e5b55d9") if active else Color("#283d49bc"),Color("b5e2d9") if active else Color("#91bdcb88"),2 if active else 1,6)
  box.content_margin_left=18;box.content_margin_right=18
  return box
 
 func _set_selection_style(button:Button,active:bool)->void:
  button.add_theme_stylebox_override("normal",_selection_style(active))
- var hover=_selection_style(active);hover.bg_color=Color("435036") if active else Color("2c302a")
+ var hover=_selection_style(active);hover.bg_color=Color("#3d6e67e8") if active else Color("#3d5966d9")
  button.add_theme_stylebox_override("hover",hover)
- var pressed=_selection_style(active);pressed.bg_color=Color("50613b")
+ var pressed=_selection_style(active);pressed.bg_color=Color("#41776ce8")
  button.add_theme_stylebox_override("pressed",pressed)
