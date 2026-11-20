@@ -4,12 +4,14 @@ extends RefCounted
 const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 const DEFAULTS := {
 	FirearmItem.ID:{"label":FirearmItem.NAME,"icon":"rifle","slot":FirearmItem.SLOT},
+	FirearmItem.PULSE_ID:{"label":FirearmItem.PULSE_NAME,"icon":FirearmItem.PULSE_ID,"slot":""},
 	"sword":{"label":"裂光剑","icon":"sword","slot":"1"},
 	"axe":{"label":"断层斧","icon":"axe","slot":"2"},
 	"spear":{"label":"脉冲长矛","icon":"spear","slot":"3"},
 	"shield":{"label":"棱面盾","icon":"shield","slot":"4"},
 	"unarmed":{"label":"空手","icon":"unarmed","slot":""}}
 const SHAPES := {
+	FirearmItem.PULSE_ID:[[Vector2(7,18),Vector2(41,14),Vector2(86,16),Vector2(98,10),Vector2(135,11),Vector2(131,16),Vector2(101,18),Vector2(101,27),Vector2(131,29),Vector2(135,34),Vector2(97,35),Vector2(87,25),Vector2(62,26),Vector2(57,38),Vector2(48,38),Vector2(48,25),Vector2(7,25)]],
 	"rifle":[[Vector2(0,9),Vector2(25,9),Vector2(35,14),Vector2(105,14),Vector2(109,16),Vector2(136,16),Vector2(136,20),Vector2(109,20),Vector2(105,24),Vector2(62,24),Vector2(66,38),Vector2(54,40),Vector2(49,24),Vector2(42,24),Vector2(39,36),Vector2(31,33),Vector2(34,24),Vector2(29,24),Vector2(24,19),Vector2(0,25)],[Vector2(43,9),Vector2(56,9),Vector2(56,4),Vector2(73,4),Vector2(73,9),Vector2(98,9),Vector2(98,12),Vector2(43,12)],[Vector2(122,10),Vector2(125,10),Vector2(125,17),Vector2(122,17)]],
 	"sword":[[Vector2(5,19),Vector2(25,19),Vector2(25,8),Vector2(30,8),Vector2(34,17),Vector2(117,17),Vector2(138,22),Vector2(117,27),Vector2(34,27),Vector2(30,36),Vector2(25,36),Vector2(25,25),Vector2(5,25)]],
 	"axe":[[Vector2(24,38),Vector2(74,9),Vector2(77,14),Vector2(28,43)],[Vector2(57,6),Vector2(68,7),Vector2(82,2),Vector2(105,8),Vector2(111,18),Vector2(104,30),Vector2(83,28),Vector2(76,20),Vector2(65,18)]],

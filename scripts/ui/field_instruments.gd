@@ -204,7 +204,8 @@ func combat_values(state: Dictionary) -> Dictionary:
 		"rifle":is_instance_valid(firearm),"equipped":not firearm_id.is_empty(),
 		"ammo":int(live.get("ammo",0)),"reserve":int(live.get("reserve",0)),
 		"capacity":int(live.get("capacity",0)),"reloading":bool(live.get("reloading",false)),
-		"reload_ratio":float(live.get("reload_ratio",0.0))}
+		"reload_ratio":float(live.get("reload_ratio",0.0)),
+		"charging":bool(live.get("charging",false)),"charge_ratio":float(live.get("charge_ratio",0.0))}
 
 func draw_status(state: Dictionary,_data: Dictionary) -> void:
 	var live := combat_values(state)
@@ -260,9 +261,11 @@ func draw_status(state: Dictionary,_data: Dictionary) -> void:
 	# Only a contextual action label. No stance, speed, state, force, or key wall.
 	if live.reloading:
 		hud._scene_text(Vector2(1068,565),"装填中",16,white)
+	elif live.charging:
+		hud._scene_text(Vector2(1068,565),"蓄力中",16,white)
 	elif active and int(live.ammo)==0:
 		hud._scene_text(Vector2(1097,565),"R  换弹" if int(live.reserve)>0 else "弹药耗尽",16,white)
-	var progress: float = live.reload_ratio if live.reloading else (float(live.ammo)/maxf(1,float(live.capacity)) if active else 0.0)
+	var progress: float = live.reload_ratio if live.reloading else (live.charge_ratio if live.charging else float(live.ammo)/maxf(1,float(live.capacity)) if active else 0.0)
 	if active:
 		s.draw_rect(Rect2(960,679,235,3),Color(0.035,0.043,0.047,0.7))
 		if progress>0:s.draw_rect(Rect2(960,679,235*progress,3),white)

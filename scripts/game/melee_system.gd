@@ -570,7 +570,7 @@ func _equipment_changed() -> void:
 
 func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 	if is_instance_valid(mission.firearm) and mission.firearm.holstering:return false
-	if id==FirearmItem.ID and _firearm_active():
+	if _firearm_active() and id==mission.firearm.equipped_item_id():
 		if not can_place(id,grid,cell):return false
 		mission.firearm.unequip(false,true)
 		if mission.firearm.holstering:mission.firearm.pending_inventory_move={"grid":grid,"cell":cell}
@@ -585,12 +585,12 @@ func move_item(id:String,grid:int,cell:Vector2i) -> bool:
 		off_hand=""
 	if main_hand==id:main_hand=""
 	if off_hand==id:off_hand=""
-	if id==FirearmItem.ID and _firearm_active():mission.firearm._deactivate()
+	if _firearm_active() and id==mission.firearm.equipped_item_id():mission.firearm._deactivate()
 	_equipment_changed();return true
 
 func equip_weapon(kind:String) -> bool:
 	if is_instance_valid(mission.firearm) and mission.firearm.holstering:return false
-	if kind==FirearmItem.ID:return is_instance_valid(mission.firearm) and mission.firearm.equip(true)
+	if FirearmItem.supports(kind):return is_instance_valid(mission.firearm) and mission.firearm.equip(true,kind)
 	cancel_inspection()
 	if not Catalog.DATA.has(kind) or _find(kind)<0 or phase not in ["idle","block"] or vitals.health<=0:return false
 	if _firearm_active():

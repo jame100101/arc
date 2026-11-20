@@ -35,6 +35,11 @@ var holster_time:=0.0
 var pending_equipment:=""
 var pending_inventory_move:Dictionary={}
 var equipped:=false
+var _active_id := FirearmItem.ID
+var _stored_ammo: Dictionary = {}
+var _charge := 0.0
+var _charge_consumed := false
+var _pulse_fire_authorized := false
 var ammo:=CAPACITY
 var reserve:=INITIAL_RESERVE
 var reloading:=false
@@ -92,7 +97,7 @@ func _input(event:InputEvent) -> void:
 func _unhandled_input(event:InputEvent) -> void:
 	if event.is_echo() or not player.input_enabled:return
 	if event.is_action_pressed("weapon_rifle"):
-		if equipped:unequip()
+		if equipped_item_id()==FirearmItem.ID:unequip()
 		else:equip()
 		return
 	if not equipped:return
@@ -104,6 +109,31 @@ func _can_act() -> bool:
 
 func owns_rifle() -> bool:
 	return melee._find(FirearmItem.ID) >= 0
+
+func _is_pulse() -> bool:
+	return _active_id == FirearmItem.PULSE_ID
+
+func _capacity() -> int:
+	return FirearmItem.PULSE_CAPACITY if _is_pulse() else CAPACITY
+
+func _reload_seconds() -> float:
+	return FirearmItem.PULSE_RELOAD if _is_pulse() else RELOAD_SECONDS
+
+func _default_reserve() -> int:
+	return FirearmItem.PULSE_RESERVE if _is_pulse() else INITIAL_RESERVE
+
+func add_pulse_pickup(at: Vector3) -> void:
+	for item in targets:
+		if item.id == FirearmItem.PULSE_ID:return
+	var body := StaticBody3D.new()
+	body.name="PulseProjectorPickup";body.position=at+Vector3.UP*0.13
+	body.collision_layer=2;body.collision_mask=0;add_child(body)
+	var shape:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(0.45,0.26,0.75)
+	shape.shape=box;body.add_child(shape)
+	var visual:Node3D=preload("res://scripts/game/pulse_projector_visual.gd").build()
+	visual.rotation.z=PI*0.5;body.add_child(visual)
+	targets.append({"id":FirearmItem.PULSE_ID,"kind":FirearmItem.PULSE_ID,
+		"label":FirearmItem.PULSE_NAME,"point":body.global_position,"body":body,"visual":visual,"taken":false})
 
 func _create_pickup() -> void:
 	# Shared mission placement is overridden only when a mission supplies it.
@@ -120,35 +150,49 @@ func _create_pickup() -> void:
 	targets.append({"id":FirearmItem.ID,"kind":FirearmItem.ID,"label":FirearmItem.NAME+" · 按住 E 拾取","point":body.global_position,"body":body,"visual":visual,"taken":false})
 
 func can_pickup(item:Dictionary) -> bool:
-	return targets.has(item) and not item.taken and not owns_rifle() and melee._free_cell(ITEM_SPAN).x>=0
+	var id := str(item.get("id",""))
+	return FirearmItem.supports(id) and targets.has(item) and not item.taken and melee._find(id)<0 and melee._free_cell(FirearmItem.item_span(id)).x>=0
 
 func pickup_from(item:Dictionary) -> bool:
 	# Mission rechecks distance/visibility immediately before this atomic commit.
 	if not can_pickup(item):return false
-	var cell:Vector2i=melee._free_cell(ITEM_SPAN)
-	melee.items.append({"id":FirearmItem.ID,"kind":FirearmItem.ID,"name":FirearmItem.NAME,"span":ITEM_SPAN,"grid":melee.Catalog.GRID,"cell":cell,"equipped":false})
+	var id := str(item.id)
+	var span := FirearmItem.item_span(id)
+	var cell:Vector2i=melee._free_cell(span)
+	melee.items.append({"id":id,"kind":id,"name":FirearmItem.item_name(id),"span":span,"grid":melee.Catalog.GRID,"cell":cell,"equipped":false})
 	item.taken=true;item.visual.hide();item.body.collision_layer=0
-	melee.feedback.emit(FirearmItem.NAME+"已入背包 · "+FirearmItem.SLOT+" 装备")
+	melee.feedback.emit(FirearmItem.NAME+"已入背包 · "+FirearmItem.SLOT+" 装备" if id==FirearmItem.ID else FirearmItem.PULSE_NAME+"已入背包")
 	return true
 
-func equip(from_inventory:=false) -> bool:
-	if not owns_rifle():
-		melee.feedback.emit("此地图尚未配置步枪拾取点" if targets.is_empty() else "先拾取训练步枪")
+func equip(from_inventory:=false, id:=FirearmItem.ID) -> bool:
+	if not FirearmItem.supports(id):return false
+	if melee._find(id)<0:
+		melee.feedback.emit(("此地图尚未配置步枪拾取点" if targets.is_empty() else "先拾取训练步枪") if id==FirearmItem.ID else "先拾取晨星脉冲器")
 		return false
 	if holstering:return false
-	if equipped:return true
+	if equipped:
+		if _active_id == id:return true
+		unequip(false,from_inventory)
+		if holstering:pending_equipment=id
+		return false
 	if (not from_inventory and not _can_act()) or melee.phase not in ["idle","block"] or melee.vitals.health<=0 or mission.completed:return false
 	var before:Array[Dictionary]=melee.items.duplicate(true)
-	var index:int=melee._find(FirearmItem.ID)
+	var index:int=melee._find(id)
 	melee.items[index].equipped=true;melee.items[index].grid=-1
 	for kind in [melee.main_hand,melee.off_hand]:
 		if not melee._stow_record(kind):
 			melee.items=before;melee.feedback.emit("武器背包空间不足");return false
 	melee.main_hand="";melee.off_hand=""
 	pose.abort_stow()
+	if _active_id != id:
+		_stored_ammo[_active_id]=Vector2i(ammo,reserve)
+		_active_id=id
+		var stored:Vector2i=_stored_ammo.get(id, Vector2i(_capacity(),_default_reserve()))
+		ammo=stored.x;reserve=stored.y
+	pose.set_pulse_shell(_is_pulse())
 	melee.cancel_combat();equipped=true;release_latch=Input.is_action_pressed("melee_attack")
 	_press_pending=false;melee._update_pose();_sync_pose()
-	melee.feedback.emit("训练步枪")
+	melee.feedback.emit(FirearmItem.item_name(id))
 	return true
 
 func unequip(allow_interact:=false,allow_menu:=false) -> bool:
@@ -156,7 +200,7 @@ func unequip(allow_interact:=false,allow_menu:=false) -> bool:
 	if holstering:return false
 	# Preflight without changing inventory: the final transfer remains atomic.
 	var before:Array[Dictionary]=melee.items.duplicate(true)
-	var fits:bool=melee._stow_record(FirearmItem.ID)
+	var fits:bool=melee._stow_record(_active_id)
 	melee.items=before
 	if not fits:
 		melee.feedback.emit("武器背包空间不足");return false
@@ -175,6 +219,7 @@ func _deactivate() -> void:
 
 func cancel() -> void:
 	reloading=false;reload_time=0.0;recoil=0.0;shot_age=10.0;_press_pending=false
+	_charge=0.0;_pulse_fire_authorized=false
 	dynamics.clear();_look_valid=false;_queued_shot=false;_prepare_time=0.0;_queue_time=0.0
 	release_latch=true
 	pose.clear_transients()
@@ -184,9 +229,11 @@ func _on_menu(_open:bool) -> void:
 	cancel();hud.visible=false
 
 func request_reload() -> bool:
-	if not equipped or not _can_act() or reloading or ammo>=CAPACITY or reserve<=0:return false
+	if not equipped or not _can_act() or reloading or ammo>=_capacity() or reserve<=0:return false
 	reloading=true;reload_time=0.0;_press_pending=false;_queued_shot=false;recoil=0.0;pose.flash_time=0.0
 	pose.reload_empty=ammo==0
+	_charge=0.0;_pulse_fire_authorized=false
+	if _is_pulse():release_latch=true
 	dynamics.clear()
 	return true
 
@@ -202,16 +249,17 @@ func _physics_process(delta:float) -> void:
 		holster_time=minf(holster_time+delta,pose.Stow.DURATION)
 		pose.stow_time=holster_time
 		if holster_time>=pose.Stow.DURATION:
-			if melee._stow_record(FirearmItem.ID):
+			if melee._stow_record(_active_id):
+				var stowed_id:=_active_id
 				var next_equipment:=pending_equipment
 				var next_move:=pending_inventory_move.duplicate()
 				_deactivate();pose.back_stowed=true;pose.weapon.visible=true
-				melee.feedback.emit("训练步枪已收起")
+				melee.feedback.emit(FirearmItem.item_name(stowed_id)+"已收起")
 				if not next_equipment.is_empty():melee.equip_weapon(next_equipment)
-				if not next_move.is_empty() and not melee.move_item(FirearmItem.ID,next_move.grid,next_move.cell):melee.feedback.emit("步枪已收起，原目标格已被占用")
+				if not next_move.is_empty() and not melee.move_item(stowed_id,next_move.grid,next_move.cell):melee.feedback.emit(("步枪" if stowed_id==FirearmItem.ID else FirearmItem.PULSE_NAME)+"已收起，原目标格已被占用")
 			else:
 				holstering=false;pending_equipment="";pending_inventory_move.clear();pose.abort_stow();_sync_pose()
-				melee.feedback.emit("武器背包空间不足，未收起步枪")
+				melee.feedback.emit("武器背包空间不足，未收起"+("步枪" if not _is_pulse() else FirearmItem.PULSE_NAME))
 		return
 	var rig:CameraRig=player.get_node("CameraRig")
 	var look:=Vector2(rig.yaw,rig.pitch)
@@ -233,7 +281,7 @@ func _physics_process(delta:float) -> void:
 		if not down:release_latch=false
 		else:edge=false
 	if equipped:
-		if edge and not release_latch and not reloading and ammo>0:
+		if not _is_pulse() and edge and not release_latch and not reloading and ammo>0:
 			_queued_shot=true;_queue_time=0.35
 		if not _can_act():cancel()
 		else:
@@ -243,13 +291,27 @@ func _physics_process(delta:float) -> void:
 			player.melee_speed_limit=2.4 if reloading else (3.6 if player.melee_busy else 99.0)
 			if reloading:
 				reload_time+=delta
-				if reload_time>=RELOAD_SECONDS:
+				if reload_time>=_reload_seconds():
 					# Only completed, still-authorized reloads transfer ammunition.
-					var transfer:=mini(CAPACITY-ammo,reserve);ammo+=transfer;reserve-=transfer
-					pose.finish_reload()
+					var transfer:=mini(_capacity()-ammo,reserve);ammo+=transfer;reserve-=transfer
+					if not _is_pulse():pose.finish_reload()
 					reloading=false;reload_time=0.0
+			elif _is_pulse():_advance_pulse(delta,down)
 			elif (down or edge or _queued_shot) and not release_latch:request_fire()
 	_sync_pose()
+
+func _advance_pulse(delta: float, down: bool) -> void:
+	if not down:
+		_charge=0.0;_charge_consumed=false
+		return
+	if release_latch or _charge_consumed or ammo<=0 or cooldown>0.00001:return
+	_charge=minf(FirearmItem.PULSE_CHARGE+0.35,_charge+delta)
+	if _charge < FirearmItem.PULSE_CHARGE:return
+	_pulse_fire_authorized=true
+	var fired:=request_fire()
+	_pulse_fire_authorized=false
+	if fired or _charge>=FirearmItem.PULSE_CHARGE+0.35:
+		_charge=0.0;_charge_consumed=true
 
 func _process(_delta:float) -> void:
 	hud.visible=equipped and player.input_enabled and melee.vitals.health>0 and not mission.completed
@@ -259,7 +321,7 @@ func _process(_delta:float) -> void:
 
 func _sync_pose() -> void:
 	pose.equipped=equipped;pose.usable=equipped and _can_act()
-	pose.reload_progress=reload_time/RELOAD_SECONDS if reloading else -1.0
+	pose.reload_progress=reload_time/RELOAD_SECONDS if reloading and not _is_pulse() else -1.0
 	pose.recoil=recoil;pose.shot_age=shot_age
 	pose.recoil_gun=dynamics.gun.x;pose.recoil_chest=dynamics.chest.x;pose.recoil_hips=dynamics.hips.x
 	pose.precision_focus=dynamics.focus
@@ -271,6 +333,7 @@ func _sync_pose() -> void:
 	pose.sprinting=player.is_sprinting
 
 func request_fire() -> bool:
+	if _is_pulse() and not _pulse_fire_authorized:return false
 	if not equipped or not _can_act() or reloading or cooldown>0.00001 or ammo<=0 or release_latch or not pose.pose_ready:return false
 	var camera:Camera3D=player.get_node("CameraRig").get_camera()
 	var origin:Vector3=pose.muzzle_world
@@ -286,16 +349,19 @@ func request_fire() -> bool:
 	last_spread_degrees=current_spread_degrees()
 	direction=Dynamics.sample_cone(view_direction,deg_to_rad(last_spread_degrees),spread_rng)
 	last_view_direction=view_direction;last_shot_direction=direction
-	ammo-=1;shots_fired+=1;shot_serial+=1;cooldown=SHOT_INTERVAL
+	ammo-=1;shots_fired+=1;shot_serial+=1;cooldown=0.48 if _is_pulse() else SHOT_INTERVAL
 	dynamics.fire()
 	recoil=minf(1.0,recoil+0.72);shot_age=0.0;pose.shot_age=0.0;pose.pulse()
-	effects.eject_case(pose.weapon.get_node("EjectionPort").global_transform,player.velocity)
+	if not _is_pulse():effects.eject_case(pose.weapon.get_node("EjectionPort").global_transform,player.velocity)
 	var camera_hit:=_ray(from,from+direction*MAX_RANGE,11)
 	var aim:Vector3=camera_hit.position if not camera_hit.is_empty() else from+direction*MAX_RANGE
 	# Never shoot back toward a camera-selected point behind the gun.
 	if (aim-origin).dot(direction)<0.10:aim=origin+direction*MAX_RANGE
 	last_hit=resolve_shot(origin,aim)
-	_play_shot_audio(origin)
+	if _is_pulse():
+		melee.impact(origin,Color("#6ec9f1"))
+	else:
+		_play_shot_audio(origin)
 	return true
 
 func current_spread_degrees() -> float:
@@ -315,29 +381,33 @@ func resolve_shot(origin:Vector3,aim:Vector3) -> Dictionary:
 	if not hit.is_empty():
 		var target:Object=hit.get("collider")
 		if target.has_method("receive_hit") and cover.is_empty():
-			if target.receive_hit(DAMAGE,shot_serial,hit.position,{"weapon":FirearmItem.ID,"direction":ray_direction,"shape_index":int(hit.get("shape",-1))}):hit_count+=1
+			if target.receive_hit(100 if _is_pulse() else DAMAGE,shot_serial,hit.position,{"weapon":_active_id,"direction":ray_direction,"shape_index":int(hit.get("shape",-1))}):hit_count+=1
 		else:melee.impact(hit.position,Color("f2c17a"))
 	return hit
 
 func reset_for_run() -> void:
 	_deactivate()
-	var index:int=melee._find(FirearmItem.ID)
-	if index>=0:melee.items.remove_at(index)
+	for id in [FirearmItem.ID,FirearmItem.PULSE_ID]:
+		var index:int=melee._find(id)
+		if index>=0:melee.items.remove_at(index)
+	_active_id=FirearmItem.ID;_stored_ammo.clear();_charge_consumed=false
+	pose.set_pulse_shell(false)
 	for target in targets:target.taken=false;target.visual.show();target.body.collision_layer=2
 	effects.clear();ammo=CAPACITY;reserve=INITIAL_RESERVE;shots_fired=0;hit_count=0;cooldown=0.0;cancel()
 
 func equipped_item_id() -> String:
-	return FirearmItem.ID if equipped else ""
+	return _active_id if equipped else ""
 
 func hud_snapshot() -> Dictionary:
 	var id := equipped_item_id()
 	if id.is_empty():
 		return {"item_id":"","ammo":0,"reserve":0,"capacity":0,"reloading":false,"reload_ratio":0.0}
-	return {"item_id":id,"ammo":ammo,"reserve":reserve,"capacity":CAPACITY,
-		"reloading":reloading,"reload_ratio":clampf(reload_time / RELOAD_SECONDS,0.0,1.0)}
+	return {"item_id":id,"ammo":ammo,"reserve":reserve,"capacity":_capacity(),
+		"reloading":reloading,"reload_ratio":clampf(reload_time / _reload_seconds(),0.0,1.0),
+		"charging":_charge>0.0,"charge_ratio":clampf(_charge/FirearmItem.PULSE_CHARGE,0.0,1.0)}
 
 func get_state() -> Dictionary:
-	return {"spread_degrees":current_spread_degrees(),"last_spread_degrees":last_spread_degrees,"precision_focus":dynamics.focus,"bloom":dynamics.bloom,"turn_load":dynamics.turn_load,"shot_direction":last_shot_direction,"view_direction":last_view_direction,"equipped":equipped,"ammo":ammo,"reserve":reserve,"reloading":reloading,"reload_progress":reload_time/RELOAD_SECONDS,"shots":shots_fired,"shot_id":shot_serial,"hits":hit_count,"recoil":recoil,"cooldown":cooldown,"pose":pose.debug_state()}
+	return {"spread_degrees":current_spread_degrees(),"last_spread_degrees":last_spread_degrees,"precision_focus":dynamics.focus,"bloom":dynamics.bloom,"turn_load":dynamics.turn_load,"shot_direction":last_shot_direction,"view_direction":last_view_direction,"equipped":equipped,"ammo":ammo,"reserve":reserve,"reloading":reloading,"reload_progress":reload_time/_reload_seconds(),"shots":shots_fired,"shot_id":shot_serial,"hits":hit_count,"recoil":recoil,"cooldown":cooldown,"pose":pose.debug_state()}
 
 func _play_shot_audio(origin: Vector3) -> void:
 	# One reusable emitter, bounded polyphony. Only accepted shots emit audio.

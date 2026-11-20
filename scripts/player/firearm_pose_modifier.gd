@@ -46,6 +46,26 @@ var _armed_skin_cache:Dictionary={}
 var aim_blend := 0.0
 var ads_alignment_weight:=0.0
 var weapon: Node3D
+var _pulse_shell: Node3D
+var _pulse_selected := false
+var _rifle_shell_visibility: Dictionary = {}
+
+func set_pulse_shell(enabled: bool) -> void:
+	if _pulse_selected == enabled or not is_instance_valid(weapon):return
+	_pulse_selected=enabled
+	if enabled:
+		if not is_instance_valid(_pulse_shell):
+			_pulse_shell=preload("res://scripts/game/pulse_projector_visual.gd").build()
+			weapon.add_child(_pulse_shell)
+		for child in weapon.get_children():
+			if child is Node3D and not child is Marker3D and child != _pulse_shell:
+				_rifle_shell_visibility[child]=child.visible
+				child.hide()
+	else:
+		for child in _rifle_shell_visibility:
+			if is_instance_valid(child):child.visible=_rifle_shell_visibility[child]
+		_rifle_shell_visibility.clear()
+	_pulse_shell.visible=enabled
 var flash: Node3D
 var flash_time := 0.0
 var magazine: Node3D
@@ -140,8 +160,8 @@ func pulse() -> void:
 func clear_transients() -> void:
 	flash_time=0.0;recoil=0.0;shot_age=10.0;firing_level=0.0;ads_alignment_weight=0.0;fire_requested=false;_carry_clearance=0.0;_carry_pose_valid=false;recoil_gun=0.0;recoil_chest=0.0;recoil_hips=0.0;reload_progress=-1.0;reload_stage="ready";left_contact_object="handguard"
 	if is_instance_valid(flash):flash.visible=false
-	if is_instance_valid(magazine):magazine.transform=magazine_rest;magazine.visible=true
-	if is_instance_valid(spare_magazine):spare_magazine.transform=_pocket_pose(spare_slot);spare_magazine.visible=equipped
+	if is_instance_valid(magazine):magazine.transform=magazine_rest;magazine.visible=not _pulse_selected
+	if is_instance_valid(spare_magazine):spare_magazine.transform=_pocket_pose(spare_slot);spare_magazine.visible=equipped and not _pulse_selected
 
 func _build_pockets(sk:Skeleton3D) -> void:
 	var material:=StandardMaterial3D.new();material.albedo_color=Color("4a5147");material.roughness=0.95
@@ -193,7 +213,7 @@ func _update_pockets() -> void:
 		belt_segments[i].transform=motion*Transform3D(Basis(tangent,Vector3.UP,tangent.cross(Vector3.UP)),(start+end)*0.5)
 		belt_segments[i].scale=Vector3(start.distance_to(end)+0.002,0.022 if mechanical else 0.045,0.008)
 	for i in pocket_visuals.size():
-		var pocket:=_pocket_pose(i);pocket_visuals[i].visible=equipped;pocket_visuals[i].transform=pocket
+		var pocket:=_pocket_pose(i);pocket_visuals[i].visible=equipped and not _pulse_selected;pocket_visuals[i].transform=pocket
 		# Short belt loops remain in the pouch's pelvis-local frame, not a
 		# world-axis outrigger that floats away when the hips turn.
 		for j in 2:
@@ -230,8 +250,8 @@ func _process_modification() -> void:
 	weapon.visible=equipped or stowing or back_stowed
 	_update_pockets()
 	_update_stow_harness(sk)
-	if is_instance_valid(spare_magazine):spare_magazine.visible=equipped
-	flash.visible=equipped and usable and flash_time>0.0
+	if is_instance_valid(spare_magazine):spare_magazine.visible=equipped and not _pulse_selected
+	flash.visible=not _pulse_selected and equipped and usable and flash_time>0.0
 	pose_ready=false
 	if stowing:
 		_apply_stow(sk)
@@ -360,8 +380,8 @@ func _process_modification() -> void:
 	var left:=weapon.transform*marker("LeftGrip")
 	var mag_grip:=weapon.transform*marker("MagazineGrip")
 	var magazine_basis:=_hand_basis(sk,"l",weapon.basis,true)
-	if magazine:magazine.transform=magazine_rest;magazine.visible=true
-	if spare_magazine:spare_magazine.transform=_pocket_pose(spare_slot);spare_magazine.visible=true
+	if magazine:magazine.transform=magazine_rest;magazine.visible=not _pulse_selected
+	if spare_magazine:spare_magazine.transform=_pocket_pose(spare_slot);spare_magazine.visible=not _pulse_selected
 	reload_stage="ready";left_contact_object="handguard"
 	_update_weapon_action()
 	if reload_progress>=0:

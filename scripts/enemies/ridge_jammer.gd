@@ -1,4 +1,5 @@
 extends StaticBody3D
+const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 ## Stationary signal unit. Breaking line of sight cancels its visible charge.
 ## Uses the field combat authority for damage, blocking, and final settlement.
 signal defeated
@@ -52,7 +53,7 @@ func is_disabled() -> bool:
 	return _health <= 0
 
 func receive_hit(amount: int, serial: int, point: Vector3, context: Dictionary = {}) -> bool:
-	if context.get("weapon") != "rifle":
+	if not FirearmItem.supports(str(context.get("weapon",""))):
 		return receive_melee_hit(amount, serial, point, context)
 	if not _setup_done or is_disabled() or amount <= 0 or serial <= _last_rifle:
 		return false

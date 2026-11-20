@@ -196,3 +196,21 @@ done
   grep -Fxq 'SORTIE_RESULT|24 steps|0 failures' "$dir/rifle-identity.log"
   test -s "$dir/rifle-identity.json"
 )
+
+# Real menu/inputs for both equipped identities, with independent earned profiles.
+for mode in pulse damage main; do
+  (
+    dir="$out/ridge-pulse-$mode"
+    mkdir -p "$dir"/{home,data,config,cache}
+    seed="$out/ridge-ridge/data"
+    if [[ "$mode" == main ]]; then seed="$out/floodway-west/data"; fi
+    save='godot/app_userdata/FIELD 07 - Whitebox Recovery/arc_campaign_v1.json'
+    install -D "$seed/$save" "$dir/data/$save"
+    export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+    timeout 175 "$godot" --headless --path "$project" --fixed-fps 60 \
+      --script res://tests/test_pulse_route.gd -- "--mode=$mode" "--evidence=$dir/result.json" 2>&1 | tee "$dir/result.log"
+    if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/result.log"; then exit 1; fi
+    grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dir/result.log"
+    test -s "$dir/result.json"
+  )
+done

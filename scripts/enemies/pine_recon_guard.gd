@@ -1,4 +1,5 @@
 extends "res://scripts/enemies/recon_actor.gd"
+const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 ## Optional local encounter, away from the supply/extraction route.
 const GUARD_HP := 160.0
 const PULSE_DAMAGE := 95
@@ -36,7 +37,7 @@ func _can_see(candidate: Vector3) -> bool:
 	return _inside(candidate) and _inside(global_position) and super._can_see(candidate)
 
 func receive_hit(amount: int, serial: int, point: Vector3, context: Dictionary = {}) -> bool:
-	if context.get("weapon") == "rifle":
+	if FirearmItem.supports(str(context.get("weapon",""))):
 		if amount <= 0 or _health <= 0 or serial <= _last_rifle: return false
 		_last_rifle = serial
 		return _accept_hit(amount, point)

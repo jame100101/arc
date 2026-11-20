@@ -1,4 +1,5 @@
 extends Node3D
+const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 ## The relay site binds real enemy defeats to one active sortie.
 signal map_ready
 signal state_changed(state: Dictionary)
@@ -66,6 +67,7 @@ func _ready() -> void:
 	_add_field_gear()
 	_request_release = Input.is_action_pressed("interact")
 	side_contract = ArcCampaign.pending_mission(self) == Catalog.RIDGE_SIDE_ID
+	if side_contract:firearm.add_pulse_pickup(Vector3(-2.8,0,9.8))
 	var error: Error = ArcCampaign.bind_world(self)
 	if error != OK:
 		$FieldControls.set_menu_open(true)
@@ -162,7 +164,7 @@ func _physics_process(delta: float) -> void:
 		_hold = 0.0
 		_active_id = ""
 	if pressed and usable and not _request_release:
-		if target.kind in ["rifle", "armor"]:
+		if target.kind in [FirearmItem.ID, FirearmItem.PULSE_ID, "armor"]:
 			_commit(target)
 			target = {}
 		else:
@@ -213,7 +215,7 @@ func _nearest_target() -> Dictionary:
 func _can_use(target: Dictionary) -> bool:
 	if target.is_empty() or target.taken or not player.is_on_floor() or not _character_can_act(): return false
 	match target.kind:
-		"rifle": return firearm.can_pickup(target)
+		FirearmItem.ID,FirearmItem.PULSE_ID: return firearm.can_pickup(target)
 		"weapon": return melee.can_pickup(target) and melee.can_reach_pickup(target)
 		"armor": return armor.can_equip(target)
 		"ridge_signal": return side_contract and side_disabled and not side_sampled and not _setup_failed and ArcCampaign.owns(self)
@@ -223,7 +225,7 @@ func _can_use(target: Dictionary) -> bool:
 func _commit(target: Dictionary) -> void:
 	if not _can_use(target): return
 	match target.kind:
-		"rifle":
+		FirearmItem.ID,FirearmItem.PULSE_ID:
 			if not firearm.pickup_from(target): return
 		"weapon":
 			if not melee.pickup_from(target, true): return
@@ -416,7 +418,7 @@ func _publish(target: Dictionary) -> void:
 		"cargo":{"supplies":0, "battery":0}, "supplies":0, "battery":false,
 		"powered":defended, "defense_wave":defense.wave, "defense_remaining":defense.remaining_enemies(), "defense_seconds":defense.relay_seconds, "side_contract":side_contract, "side_disabled":side_disabled, "side_sampled":side_sampled, "extraction":extraction, "extraction_seconds":EXTRACT_SECONDS, "completed":completed,
 		"interaction_kind":kind, "interaction_id":str(target.get("id", "")), "interaction_name":action,
-		"interaction_requires_release":_request_release, "interaction_tap":kind in ["rifle","armor"],
+		"interaction_requires_release":_request_release, "interaction_tap":kind in [FirearmItem.ID, FirearmItem.PULSE_ID, "armor"],
 		"interaction_finishing_pickup":kind == "weapon" and not _active_id.is_empty(),
 		"interaction_progress":clampf(_hold / (SIDE_HOLD_SECONDS if kind == "ridge_signal" else HOLD_SECONDS), 0.0, 1.0), "interaction_ready":ready,
 		"target_world":marker, "target_label":label, "target_visible":not completed,
@@ -434,7 +436,7 @@ func get_player_stats() -> Dictionary:
 
 func _target_label(id: String) -> String:
 	if id == Catalog.RIDGE_SIGNAL_SAMPLED: return "中继样本"
-	if id == "rifle": return "训练步枪"
+	if FirearmItem.supports(id): return FirearmItem.item_name(id)
 	if id.begins_with("weapon_"): return str(melee.Catalog.DATA.get(id.trim_prefix("weapon_"), {}).get("name", "武器"))
 	for item in armor.targets:
 		if item.id == id: return str(armor.Catalog.DATA[item.slot].name)

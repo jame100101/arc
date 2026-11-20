@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 ## An unarmed patrol unit. It stops to broadcast, never chases or deals damage.
 signal defeated
 signal reinforcement_requested
@@ -51,7 +52,7 @@ func is_disabled() -> bool:
 	return _health <= 0
 
 func receive_hit(amount: int, serial: int, point: Vector3, context: Dictionary = {}) -> bool:
-	if context.get("weapon") != "rifle":
+	if not FirearmItem.supports(str(context.get("weapon",""))):
 		return receive_melee_hit(amount, serial, point, context)
 	if _patrol.is_empty() or is_disabled() or amount <= 0 or serial <= _last_rifle: return false
 	_last_rifle = serial

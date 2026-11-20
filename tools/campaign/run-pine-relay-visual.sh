@@ -100,6 +100,18 @@ if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/ridge-inspector-visual
 grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/ridge-inspector-visual.log"
 test -s "$dest/01-ridge-inspector-charge.png"
 
+# Capture actual charged pulse overlay on a fresh copy of the earned six clears.
+pulse="$profile/ridge-pulse"
+install -D "$dir/data/$save" "$pulse/data/$save"
+mkdir -p "$pulse"/{home,config,cache}
+HOME="$pulse/home" XDG_DATA_HOME="$pulse/data" XDG_CONFIG_HOME="$pulse/config" XDG_CACHE_HOME="$pulse/cache" \
+  timeout 175 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
+  --path "$project" --fixed-fps 60 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x800 \
+  --script res://tests/test_pulse_route.gd -- --mode=pulse "--visual-dir=$dest" "--evidence=$dest/ridge-pulse-visual.json" 2>&1 | tee "$dest/ridge-pulse-visual.log"
+if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/ridge-pulse-visual.log"; then exit 1; fi
+grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/ridge-pulse-visual.log"
+test -s "$dest/01-ridge-pulse-charge.png"
+
 # The opt-in contract retains the previous six genuinely earned clears.
 XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache" \
   timeout 175 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
