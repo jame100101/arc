@@ -1,5 +1,5 @@
 extends Control
-## Native glass menu with optional map imagery. Uses actual threaded scene loading.
+## Frameless menu. Glass tint is reserved for controls, not decorative panel frames or top strips.
 const Catalog = preload("res://scripts/menu/map_catalog.gd")
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
@@ -60,9 +60,6 @@ void fragment() {
  add_child(tint)
  canvas = Control.new();canvas.name="MenuCanvas";canvas.size=DESIGN
  add_child(canvas)
- _glass_plate(Rect2(79,222,541,462))
- _glass_plate(Rect2(724,230,632,445))
- _glass_plate(Rect2(79,725,1277,99))
  _text("02  选择角色",Rect2(99,514,480,36),22,Color("b4b5af"))
  character_buttons.append(_button("机械骨骼",Rect2(96,564,238,60),func():select_character(Appearance.ROBOT)))
  character_buttons.append(_button("人类 · 贴身裤",Rect2(350,564,246,60),func():select_character(Appearance.HUMAN)))
@@ -76,8 +73,6 @@ void fragment() {
   row.disabled=not bool(entries[i].enabled)
   row.tooltip_text="场景尚未接入" if row.disabled else ""
   map_buttons.append(row)
- _line(Rect2(666,238,1,383))
- _glass_plate(Rect2(740,238,600,300))
  preview_placeholder=_text("暂无预览图",Rect2(740,238,600,300),20,Color("c4dce1"))
  preview_placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  preview_placeholder.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -88,7 +83,6 @@ void fragment() {
  title_label=_text("",Rect2(740,552,600,46),34,Color("f2f0e8"))
  description_label=_text("",Rect2(740,606,600,70),20,Color("b4b5af"))
  description_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- _line(Rect2(96,690,1248,1))
  status_label=_text("",Rect2(98,640,540,34),18,Color("b4b5af"))
  progress_bar=ProgressBar.new();progress_bar.position=Vector2(98,674);progress_bar.size=Vector2(1244,3)
  progress_bar.add_theme_font_size_override("font_size",1)
@@ -109,15 +103,6 @@ func _text(text:String,rect:Rect2,font_size:int,color:Color)->Label:
  label.add_theme_font_override("font",font);label.add_theme_font_size_override("font_size",font_size)
  label.add_theme_color_override("font_color",color);label.mouse_filter=Control.MOUSE_FILTER_IGNORE
  canvas.add_child(label);return label
-func _glass_plate(rect:Rect2)->void:
- var plate:=Panel.new();plate.position=rect.position;plate.size=rect.size
- plate.mouse_filter=Control.MOUSE_FILTER_IGNORE
- plate.add_theme_stylebox_override("panel",UI.style(Color("#182a347a"),Color("#91bdcb70"),1,11))
- canvas.add_child(plate)
- var rim:=ColorRect.new();rim.position=Vector2(14,2);rim.size=Vector2(rect.size.x*0.43,1)
- rim.color=Color("#cef3f481");rim.mouse_filter=Control.MOUSE_FILTER_IGNORE;plate.add_child(rim)
-func _line(rect:Rect2)->void:
- var line:=ColorRect.new();line.position=rect.position;line.size=rect.size;line.color=Color("#9bbac24f");line.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(line)
 func _button(text:String,rect:Rect2,action:Callable)->Button:
  var button:=Button.new();button.text=text;button.position=rect.position;button.size=rect.size
  UI.apply_button(button,Color("20231f"),22)

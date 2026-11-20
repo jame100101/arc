@@ -457,12 +457,6 @@ func _reticle(data: Dictionary) -> void:
 	if bool(data.get("aim", false)):
 		_surface.draw_circle(Vector2(640, 360), 2.0, PAPER)
 
-func _soft_backing(rect: Rect2) -> void:
-	var backing := UI.style(Color(INK,0.96), Color("414143"),1)
-	backing.shadow_size = 0
-	_surface.draw_style_box(backing,rect)
-	_surface.draw_rect(Rect2(rect.position,Vector2(rect.size.x,2)), UI.ACCENT)
-
 func _draw_footer() -> void:
 	# One compact help affordance; the detailed controls remain behind H.
 	var entries := [["VIEW" if _using_pad else "TAB","背包"],["UP" if _using_pad else "H","操作"]]
@@ -583,21 +577,14 @@ func _draw_completed() -> void:
 	_scene_text(Vector2(575,180),"撤离成功",21)
 	_scene_text(Vector2(539,205),"Start 菜单 → 重新部署" if _using_pad else "物资已回收 · Enter 重新部署",11,FIELD_MUTED)
 
-func _pause_glass(rect: Rect2) -> void:
-	_surface.draw_style_box(UI.style(Color("#14242dba"), Color("#9fc1ca99"), 1, 11), rect)
-	var start := rect.position + Vector2(11, 2)
-	_surface.draw_line(start, start + Vector2(rect.size.x - 22.0, 0), Color("#a9dbe752"), 1.0, true)
-	_surface.draw_line(start, start + Vector2(rect.size.x * 0.48, 0), Color("#cdf8f36a"), 1.5, true)
-
 func _draw_menu(cargo: int, battery: bool) -> void:
-	_pause_glass(Rect2(76,132,450,464))
+	# One uniform scene dimmer, never framed backplates or top-edge trim.
 	_text(Vector2(92,173),"PAUSED / 已暂停",30,PAPER,true)
 	_text(Vector2(94,247),"当前目标",13,MUTED)
 	_text(Vector2(94,281),_objective(),22)
 	var cell := "已接入" if bool(_state.get("powered",false)) else ("1/1" if battery else "0/1")
 	_text(Vector2(94,319),"物资 %d/2     电池 %s" % [cargo,cell],15,MUTED)
 	_text(Vector2(94,366),"重新部署将清空本次任务进度。",13,MUTED)
-	_pause_glass(Rect2(766,402,420,194))
 	_text(Vector2(802,448),"SETTINGS / 视角设置",19,PAPER,true)
 	if _controls != null and _controls.has_method("get_settings"):
 		_text(Vector2(802,483),"鼠标灵敏度     %.1f" % (float(_controls.get_settings().get("mouse_sensitivity",0.0022))*1000),13,MUTED)

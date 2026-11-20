@@ -18,7 +18,6 @@ const PAPER := Color("f4f4f4")
 const MUTED := Color("c7d3d6")
 const LINE := Color("#86a9b04a")
 const ACCENT := Color("#a2d5d0b8")
-const GLASS := Color("#1421279e")
 const GLASS_EDGE := Color("#9fc1ca73")
 const GLASS_BUTTON := Color("#293e49bf")
 const GLASS_HOVER := Color("#3a5965e0")
@@ -203,22 +202,6 @@ func style(fill: Color, border: Color, width := 1, radius := 0) -> StyleBoxFlat:
 	s.set_corner_radius_all(radius)
 	return s
 
-func panel(rect: Rect2, fill := GLASS, border := GLASS_EDGE, width := 1, parent: Control = null, chrome := false) -> Panel:
-	var p := Panel.new()
-	p.position = rect.position
-	p.size = rect.size
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", style(fill, border, width, 10 if chrome else 0))
-	(parent if parent != null else canvas).add_child(p)
-	if chrome:
-		# Restrained optical edge, drawn once per outer surface. No screen-copy or blur.
-		p.draw.connect(func():
-			var edge := p.size.x - 11.0
-			var shine := p.size.x * 0.52
-			p.draw_line(Vector2(11, 2), Vector2(edge, 2), Color("#a9dbe747"), 1.5, true)
-			p.draw_line(Vector2(12, 3), Vector2(shine, 3), Color("#cdf8f34f"), 1.0, true))
-	return p
-
 func label(text: String, rect: Rect2, font_size := 16, color := PAPER, heavy := false, parent: Control = null) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -249,8 +232,7 @@ func button(text: String, rect: Rect2, action: Callable, parent: Control = null,
 	return b
 
 func header(text: String, rect: Rect2) -> void:
-	panel(rect, Color("#29404ab8"), GLASS_EDGE, 1, null, true)
-	panel(Rect2(rect.position + Vector2(12, 2), Vector2(52, 2)), ACCENT, ACCENT, 0)
+	# Plain section text: no local backing, border, or top stripe.
 	label(text, Rect2(rect.position + Vector2(18, 12), rect.size - Vector2(36, 16)), 30)
 
 func region(rect: Rect2) -> AtlasTexture:
@@ -290,7 +272,12 @@ void fragment() {
 
 func _build_details() -> void:
 	header("DETAILS · 示例", Rect2(202, 193, 372, 65))
-	details_panel = panel(Rect2(202, 261, 372, 920), GLASS, GLASS_EDGE, 1, null, true)
+	details_panel = Control.new()
+	details_panel.name = "DetailsContent"
+	details_panel.position = Vector2(202, 261)
+	details_panel.size = Vector2(372, 920)
+	details_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(details_panel)
 	var groups := [
 		["STATUS", 276, [["Maximum Life", "447.650"], ["Current Life", "152.410"], ["Maximum Mana", "1.200.140"], ["Current Mana", "1.000.000"], ["Life Steal", "1.12%"], ["Life per Second", "0.00%"], ["Total Life Bonus", "+78.99%"]]],
 		["STATUS ARMOR", 459, [["Armor", "7.455"], ["Block Amount", "0.00%"], ["Cold Resistance", "400"], ["Fire Resistance", "98.77%"], ["Life Steal", "1.12%"], ["Life per Second", "0.00%"], ["Total Life Bonus", "+78.99%"], ["Winter Resistance", "1200"], ["Fire Resistance", "42.77%"], ["Life Steal", "1.12%"], ["Life per Second", "1.00%"], ["Total Life Damage", "+208.99%"]]],
@@ -324,15 +311,9 @@ func _build_details() -> void:
 	var empty := ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBA8))
 	for slot in ["increment", "decrement", "increment_highlight", "decrement_highlight", "increment_pressed", "decrement_pressed"]:
 		bar.add_theme_icon_override(slot, empty)
-	# The supplied reference has a short decorative position marker. Keep that
-	# reference appearance separate from the real wheel-scrollable content.
-	panel(Rect2(337,14,17,832), Color("17161b"), Color("414143"), 1, details_panel)
-	panel(Rect2(337,694,17,68), Color("606060"), Color("797979"), 1, details_panel)
 
 func _build_inventory() -> void:
 	header("INVENTORY · 护甲 / 武器", Rect2(590, 193, 634, 65))
-	panel(Rect2(590, 261, 634, 920), GLASS, GLASS_EDGE, 1, null, true)
-	panel(Rect2(606, 276, 212, 489), INK, Color("293333"), 2)
 	var level := label("示例等级 70", Rect2(622, 286, 180, 31), 20)
 	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var attrs := [["Strength:", "+710"], ["Dexterity:", "+200"], ["Intelligence:", "+147"], ["Vitality:", "+3500"]]
@@ -429,7 +410,6 @@ func _build_inventory() -> void:
 		else:
 			b.tooltip_text = name_text + " · 示例装备，不计入实际护甲"
 			if entry[2]: sprite(Rect2(Vector2.ZERO, rect.size), rect, b)
-			panel(Rect2(1,rect.size.y-18,rect.size.x-2,17),Color("17161a"),Color("17161a"),0,b)
 			var sample := label("示例",Rect2(1,rect.size.y-18,rect.size.x-2,17),11,MUTED,false,b)
 			sample.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			sample.size = Vector2(rect.size.x-2,17)
@@ -513,7 +493,6 @@ func _build_backpacks() -> void:
 	for index in packs.size():
 		var pack: Array = packs[index]
 		header("FIELD / 任务背包" if index == 0 else ("ARMORY / 武器背包" if index == 2 else pack[0]), pack[1])
-		panel(pack[2], GLASS, GLASS_EDGE, 1, null, true)
 		_add_grid(pack[0], pack[3], pack[4])
 		if index == 0:
 			field_pack_label = label("实际拾取 0 件 · 可拖放",pack[5],18,Color("94bcb0"))
@@ -524,7 +503,6 @@ func _build_backpacks() -> void:
 func _add_grid(title: String, origin: Vector2, dim: Vector2i) -> void:
 	var gid := grids.size()
 	grids.append({"name": title, "origin": origin, "dim": dim})
-	panel(Rect2(origin, Vector2(dim) * CELL), Color("#0a13195c"), LINE, 2)
 	for y in dim.y:
 		for x in dim.x:
 			var cell := GridCell.new()
@@ -557,7 +535,6 @@ func _add_grid(title: String, origin: Vector2, dim: Vector2i) -> void:
 			cells.append(cell)
 
 func _currency(rect: Rect2, large := false) -> void:
-	panel(rect, Color("#101d248b"), Color.TRANSPARENT, 0)
 	var widths := 347.0 if large else 273.0
 	var left := rect.position.x + (rect.size.x - widths) * 0.5
 	var values := ["示例", "—", "—"] # No live currency system is bound to this reference row.
