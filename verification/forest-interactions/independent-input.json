@@ -1,0 +1,237 @@
+{
+  "failures": [],
+  "method": "actual headless forest scene; synthetic Godot key/joypad events; teleport only as positional fixture; pre-restart target health seeded directly",
+  "rows": [
+    {
+      "evidence": null,
+      "frame": 23,
+      "pass": true,
+      "test": "physical E/X defined"
+    },
+    {
+      "evidence": [
+        "rifle",
+        "rifle",
+        "supply_a",
+        "supply_b",
+        "battery",
+        "console",
+        "weapon_sword",
+        "weapon_sword",
+        "armor_0"
+      ],
+      "frame": 27,
+      "pass": true,
+      "test": "X one press rifle"
+    },
+    {
+      "evidence": {
+        "events": [
+          "rifle",
+          "rifle",
+          "supply_a",
+          "supply_b",
+          "battery",
+          "console",
+          "weapon_sword",
+          "weapon_sword",
+          "armor_0"
+        ],
+        "held": true
+      },
+      "frame": 36,
+      "pass": true,
+      "test": "held X restart blocked"
+    },
+    {
+      "evidence": [
+        "rifle",
+        "rifle"
+      ],
+      "frame": 42,
+      "pass": true,
+      "test": "release then fresh X picks rifle"
+    },
+    {
+      "evidence": [
+        "rifle",
+        "rifle"
+      ],
+      "frame": 46,
+      "pass": true,
+      "test": "X bounce no duplicate"
+    },
+    {
+      "evidence": "supply_a",
+      "frame": 66,
+      "pass": true,
+      "test": "supply_a in actual range"
+    },
+    {
+      "evidence": null,
+      "frame": 70,
+      "pass": true,
+      "test": "E tap supply A"
+    },
+    {
+      "evidence": "supply_b",
+      "frame": 90,
+      "pass": true,
+      "test": "supply_b in actual range"
+    },
+    {
+      "evidence": null,
+      "frame": 94,
+      "pass": true,
+      "test": "X tap supply B"
+    },
+    {
+      "evidence": "battery",
+      "frame": 114,
+      "pass": true,
+      "test": "battery in actual range"
+    },
+    {
+      "evidence": {
+        "battery": true,
+        "taken": true
+      },
+      "frame": 118,
+      "pass": true,
+      "test": "X tap battery functional"
+    },
+    {
+      "evidence": {
+        "collision_layer": 0,
+        "detailed_visible": false,
+        "placeholder_visible": false
+      },
+      "frame": 118,
+      "pass": true,
+      "test": "X tap battery visual hidden"
+    },
+    {
+      "evidence": "console",
+      "frame": 138,
+      "pass": true,
+      "test": "console in actual range"
+    },
+    {
+      "evidence": null,
+      "frame": 142,
+      "pass": true,
+      "test": "console short X leaves unpowered"
+    },
+    {
+      "evidence": 0.666666666666667,
+      "frame": 182,
+      "pass": true,
+      "test": "console partial hold not committed"
+    },
+    {
+      "evidence": [
+        "rifle",
+        "rifle",
+        "supply_a",
+        "supply_b",
+        "battery",
+        "console"
+      ],
+      "frame": 235,
+      "pass": true,
+      "test": "console sustained X commits"
+    },
+    {
+      "evidence": null,
+      "frame": 235,
+      "pass": true,
+      "test": "3 stationary real targets"
+    },
+    {
+      "evidence": {
+        "battery": true,
+        "emission": false,
+        "lid": 0.0
+      },
+      "frame": 255,
+      "pass": true,
+      "test": "restart restores prop visuals"
+    },
+    {
+      "evidence": {
+        "after": 600,
+        "before": 600
+      },
+      "frame": 255,
+      "pass": true,
+      "test": "restart restores target health"
+    },
+    {
+      "evidence": {
+        "actual": "weapon_sword",
+        "target": "weapon_sword"
+      },
+      "frame": 277,
+      "pass": true,
+      "test": "melee test pose reachable"
+    },
+    {
+      "evidence": {
+        "pickup": "weapon_sword",
+        "taken": false
+      },
+      "frame": 281,
+      "pass": true,
+      "test": "single E starts pending melee but not instant"
+    },
+    {
+      "evidence": {
+        "events": [
+          "rifle",
+          "rifle",
+          "supply_a",
+          "supply_b",
+          "battery",
+          "console",
+          "weapon_sword"
+        ],
+        "mode": "",
+        "taken": true
+      },
+      "frame": 413,
+      "pass": true,
+      "test": "animated melee completes after E release"
+    },
+    {
+      "evidence": null,
+      "frame": 449,
+      "pass": true,
+      "test": "single X starts pending melee but not instant"
+    },
+    {
+      "evidence": [
+        "rifle",
+        "rifle",
+        "supply_a",
+        "supply_b",
+        "battery",
+        "console",
+        "weapon_sword",
+        "weapon_sword"
+      ],
+      "frame": 581,
+      "pass": true,
+      "test": "animated melee completes after X release"
+    },
+    {
+      "evidence": {
+        "armor": "armor_0",
+        "taken": true,
+        "visible": false
+      },
+      "frame": 605,
+      "pass": true,
+      "test": "X tap armor equips"
+    }
+  ]
+}

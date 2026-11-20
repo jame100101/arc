@@ -363,6 +363,8 @@ func _commit(target: Dictionary) -> void:
 			_status = "SUPPLIES SECURED · %d / 2" % cargo
 		target["indicator"].visible = false
 		if target["kind"] == "battery":
+			var detailed := target.get("detailed_visual") as Node3D
+			if detailed != null: detailed.hide()
 			target["visual"].visible = false
 			target["body"].collision_layer = 0
 	interaction_committed.emit(target["id"])
@@ -387,7 +389,7 @@ func get_ui_state() -> Dictionary:
 	if target.get("kind","") == "weapon":
 		if not melee.can_pickup(target): label = "已持有该武器或背包空间不足"
 		elif not melee.can_reach_pickup(target): label = "靠近并面向武器，站稳后按 E 拾取"
-	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久更好 · G 卸下"
+	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久更好 · 打开背包装备栏处理"
 	if not target.is_empty() and target["kind"] == "console" and not _can_use(target):
 		label = "Requires 2 supplies + power cell"
 	var localized := ["搜集物资与动力电池", "接入电池，启动撤离信标", "前往撤离区", "回收完成"]
