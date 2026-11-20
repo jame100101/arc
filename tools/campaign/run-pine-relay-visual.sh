@@ -57,3 +57,20 @@ for image in 01-depot-locked-gate 02-depot-settlement; do
   test -s "$dest/$image.png"
 done
 ! cmp -s "$dest/01-depot-locked-gate.png" "$dest/02-depot-settlement.png"
+
+# Two outcomes in independent copies of the genuinely earned unlock:
+# peak flow invalidates an unfinished attempt; a separate valid route settles.
+for mode in wet west; do
+  dir="$profile/floodway-$mode"
+  mkdir -p "$dir"/{data,config,cache}
+  cp -a "$profile/data/." "$dir/data"
+  XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache" \
+    timeout 160 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
+    --path "$project" --fixed-fps 60 --rendering-method gl_compatibility --audio-driver Dummy --resolution 1280x800 \
+    --script res://tests/test_floodway_input.gd -- "--mode=$mode" "--visual-dir=$dest" "--evidence=$dest/m5-$mode.json" 2>&1 | tee "$dest/m5-$mode.log"
+  ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dest/m5-$mode.log"
+  grep -Eq '^FLOODWAY_INPUT_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/m5-$mode.log"
+done
+test -s "$dest/01-floodway-rising.png"
+test -s "$dest/02-floodway-settlement.png"
+! cmp -s "$dest/01-floodway-rising.png" "$dest/02-floodway-settlement.png"

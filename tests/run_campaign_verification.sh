@@ -107,3 +107,22 @@ grep -Fq 'ARC_DEPOT_BINDING 8 checks 0 FAIL' "$dir/depot-bind.log"
 timeout 40 "$godot" --headless --path "$project" --fixed-fps 60 --script res://tests/test_depot_geometry.gd 2>&1 | tee "$dir/depot-geometry.log"
 ! grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL ' "$dir/depot-geometry.log"
 grep -Fq 'DEPOT_GEOMETRY_FINAL failures=0' "$dir/depot-geometry.log"
+
+# Copy the genuinely earned M1–M4 profile, independently for each route.
+flood_seed="$out/relay-input/data"
+for mode in locked east wet west; do
+  (
+    dir="$out/floodway-$mode"
+    mkdir -p "$dir"/{home,data,config,cache}
+    if [[ "$mode" != locked ]]; then cp -a "$flood_seed/." "$dir/data"; fi
+    export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+    if [[ "$mode" == east || "$mode" == west ]]; then modes=("$mode" read); else modes=("$mode"); fi
+    for step in "${modes[@]}"; do
+      timeout 160 "$godot" --headless --path "$project" --fixed-fps 60 \
+        --script res://tests/test_floodway_input.gd -- "--mode=$step" "--evidence=$dir/$step.json" 2>&1 | tee "$dir/$step.log"
+      ! grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/$step.log"
+      grep -Eq '^FLOODWAY_INPUT_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dir/$step.log"
+      test -s "$dir/$step.json"
+    done
+  )
+done
