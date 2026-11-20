@@ -16,6 +16,8 @@ const REACH := 2.25
 const HOLD_SECONDS := 1.25
 const EXTRACT_SECONDS := 4.0
 const Layout = preload("res://scripts/game/field_layout.gd")
+const ReconGuard = preload("res://scripts/enemies/pine_recon_guard.gd")
+var recon_guard: Node3D
 var armor: Node3D
 var melee: Node3D
 var firearm: Node3D
@@ -70,11 +72,31 @@ func _ready() -> void:
 	if campaign_error != OK:
 		_reject_map("玩家档案未能保存，未开始行动。\n请返回主菜单重试。")
 		return
+	if ArcCampaign.owns(self): _spawn_recon_guard()
 	_bind_forest_map.call_deferred()
 	ready_for_play = placement_errors.is_empty()
 	player.set_physics_process(ready_for_play)
 	state_changed.emit(get_ui_state())
 	map_ready.emit()
+
+func _spawn_recon_guard() -> void:
+	# Four terrain-sampled corners verified by the independent Pine patrol.
+	var points := PackedVector3Array()
+	for corner: Vector2 in [Vector2(27,22), Vector2(29,22), Vector2(29,25), Vector2(27,25)]:
+		var floor: Dictionary = stage.sample_ground(Vector3(corner.x, 0, corner.y))
+		if floor.is_empty(): return
+		points.append(floor.position)
+	if is_instance_valid(recon_guard):
+		recon_guard.queue_free()
+		remove_child(recon_guard)
+	var guard := ReconGuard.new()
+	guard.name = "PineReconGuard"
+	add_child(guard)
+	guard.global_position = points[0] + Vector3.UP * 0.04
+	if guard.setup(player, points, melee) != OK:
+		guard.queue_free()
+		return
+	recon_guard = guard
 
 func _exit_tree() -> void:
 	var session := get_node_or_null("/root/ArcCampaign")
@@ -475,4 +497,5 @@ func restart_run() -> void:
 	if is_instance_valid(armor): armor.reset_for_run()
 	if is_instance_valid(melee): melee.reset_for_run()
 	if is_instance_valid(firearm): firearm.reset_for_run()
+	if ArcCampaign.owns(self): _spawn_recon_guard()
 	state_changed.emit(get_ui_state())

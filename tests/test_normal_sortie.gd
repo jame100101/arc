@@ -196,6 +196,57 @@ func pause_redeploy() -> bool:
 		"in-place redeploy abandons the old sortie and resumes live new one without stale modal",
 		{"from": original, "to": active, "paused": paused, "prior": prior})
 
+func _mouse_edge(button: MouseButton, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	event.button_mask = (MOUSE_BUTTON_MASK_LEFT if button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT) if pressed else 0
+	Input.parse_input_event(event)
+
+func recon_encounter() -> bool:
+	var guard: Node3D = mission.get_node_or_null("PineReconGuard")
+	if not check(guard != null and guard == mission.recon_guard, "normal forest deployment owns live recon guard"): return false
+	var firearm: Node3D = mission.firearm
+	var prompt: Dictionary = mission.get_ui_state()
+	if not check(prompt.get("interaction_id") == "rifle", "actual rifle pickup prompt at spawn", {"prompt":prompt.get("interaction_id")}): return false
+	await tap_key(KEY_E)
+	if not check(firearm.owns_rifle(), "normal E pickup put rifle in inventory"): return false
+	await tap_key(KEY_5)
+	if not check(bool(firearm.get_state().equipped), "normal 5 key equipped rifle"): return false
+	for step: Array in [[Vector3(17.7,0,34), "supply_a"], [Vector3(17.2,0,31), "battery"],
+		[Vector3(17.8,0,27.7), "supply_b"], [Vector3(21.4,0,19.5), "console", 88]]:
+		if not await move_to(step[0], "recon approach " + step[1]) or not await interact(step[1], int(step[2]) if step.size()==3 else 2): return false
+	for stop: Vector3 in [Vector3(21.3,0,21),Vector3(24.7,0,22),Vector3(25.6,0,23.6)]:
+		if not await move_to(stop, "recon approach " + str(stop)): return false
+	var before: int = int(mission.get_player_stats().health)
+	for i in 470:
+		await ticks()
+		if int(mission.get_player_stats().health) < before: break
+	if not check(int(mission.get_player_stats().health) < before and guard.landed_pulses > 0,
+		"guard senses and strikes through real FieldVitals", {"before":before,"after":mission.get_player_stats().health,"guard":str(guard.global_position),"state":guard.current_state()}): return false
+	var rig: CameraRig = player.get_node("CameraRig")
+	var camera := rig.get_camera()
+	_mouse_edge(MOUSE_BUTTON_RIGHT, true)
+	for shot in 8:
+		for i in 18:
+			# Headless display cannot capture relative pointer input. Use the project's
+			# existing scripted camera seam; firing itself follows raw mouse events.
+			var aim := (guard.global_position + Vector3.UP * 0.88 - camera.global_position).normalized()
+			var target_yaw := atan2(-aim.x, -aim.z)
+			rig.add_look(clampf(wrapf(target_yaw - rig.yaw,-PI,PI),-0.28,0.28),
+				clampf(asin(aim.y) - rig.pitch,-0.22,0.22))
+			await ticks()
+		_mouse_edge(MOUSE_BUTTON_LEFT, true)
+		await ticks(9)
+		_mouse_edge(MOUSE_BUTTON_LEFT, false)
+		await ticks(15)
+		if guard.current_state() == guard.Brain.State.DEAD: break
+	_mouse_edge(MOUSE_BUTTON_RIGHT, false)
+	var fired: Dictionary = firearm.get_state()
+	return check(int(fired.shots) >= 2 and int(fired.hits) >= 2 and guard.accepted_hits == 2
+		and guard.current_state() == guard.Brain.State.DEAD and firearm.last_hit.get("collider") == guard,
+		"raw LMB fired actual rifle rays into the guard and stopped it", {"shots":fired.shots,"hits":fired.hits,"ammo":fired.ammo,"accepted":guard.accepted_hits,"guard":str(guard.global_position),"player":str(player.global_position),"state":guard.current_state(),"last_collider":str(firearm.last_hit.get("collider"))})
+
 func snapshot() -> Dictionary:
 	return campaign.call("snapshot") if is_instance_valid(campaign) else {}
 
@@ -228,7 +279,7 @@ func finish() -> void:
 		var f := FileAccess.open(output, FileAccess.WRITE)
 		if f != null:
 			f.store_string(JSON.stringify({"mode": mode, "failures": failures, "steps": evidence,
-				"method": "actual production scene/control tree; synthetic InputEventMouseButton/Key; no teleport or forced success; verify_failure alone calls production FieldVitals damage API"}, "  "))
+				"method": "actual production scene/control tree; synthetic InputEventMouseButton/Key; no teleport or forced success; verify_failure only calls production FieldVitals damage API; verify_recon uses scripted camera aim and raw fire/movement"}, "  "))
 			f.close()
 	print("SORTIE_RESULT|%d steps|%d failures" % [evidence.size(), failures.size()])
 	quit(0 if failures.is_empty() else 1)
@@ -268,6 +319,8 @@ func run() -> void:
 				if await return_after_settlement() and await deploy():
 					check(not snapshot().get("active", {}).is_empty() and mission.get_node("FieldVitals").get_state()["alive"], "actual menu redeploy after failure starts with live player and new sortie")
 					if await abandon(): check_profile("abandoned", 5)
+		"verify_recon":
+			if await deploy(): await recon_encounter()
 		"verify_restart":
 			check_profile("abandoned", 5)
 			if await deploy() and await pause_redeploy() and await abandon():
