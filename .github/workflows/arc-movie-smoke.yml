@@ -1,0 +1,65 @@
+name: ARC private movie smoke
+'on':
+  workflow_dispatch:
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['tools/campaign/movie-smoke.request']
+permissions:
+  contents: read
+concurrency:
+  group: arc-private-movie
+  cancel-in-progress: true
+jobs:
+  movie:
+    if: github.repository == 'jame100101/arc' && github.event.repository.private == true && github.ref == 'refs/heads/development/arc-campaign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Prepare fixed engine and isolated renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test -s tools/campaign/movie-smoke.request
+            grep -Fxq 'ARC M1 movie smoke' tools/campaign/movie-smoke.request
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri ffmpeg
+          pkg="$RUNNER_TEMP/arc-movie-editor.zip"
+          curl -fsSL --retry 2 https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_linux.x86_64.zip -o "$pkg"
+          printf '%s  %s\n' d0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3 "$pkg" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/arc-movie-engine"
+          unzip -oq "$pkg" -d "$RUNNER_TEMP/arc-movie-engine"
+      - name: Run opt-in capture
+        shell: bash
+        run: |
+          export GODOT_BIN="$RUNNER_TEMP/arc-movie-engine/Godot_v4.6.3-stable_linux.x86_64"
+          export ARC_MOVIE_SHA="$GITHUB_SHA"
+          bash tools/campaign/run-m1-movie.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/arc-movie-proof"
+      - name: Save private visual evidence
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arc-m1-movie-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/arc-movie-proof/arc-m1-silent.mp4
+            ${{ runner.temp }}/arc-movie-proof/*.json
+            ${{ runner.temp }}/arc-movie-proof/*.log
+            ${{ runner.temp }}/arc-movie-proof/source-sha.txt
+          if-no-files-found: error
+          retention-days: 1
+      - name: Save private failure evidence only
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arc-m1-movie-failed-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/arc-movie-proof/*.json
+            ${{ runner.temp }}/arc-movie-proof/*.log
+          if-no-files-found: ignore
+          retention-days: 1
