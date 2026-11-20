@@ -9,24 +9,39 @@ test "$(git -C "$project" rev-parse HEAD)" = "$sha"
 test -z "$(git -C "$project" status --porcelain --untracked-files=no)"
 test ! -e "$out"
 mkdir -p "$(dirname "$out")" "$out"
-for cmd in xvfb-run ffmpeg ffprobe python3 timeout; do command -v "$cmd" >/dev/null; done
+for cmd in xvfb-run ffmpeg ffprobe python3 timeout tar; do command -v "$cmd" >/dev/null; done
 test "$("$godot" --version | tail -1)" = "4.6.3.stable.official.7d41c59c4"
 test "$(df -Pk "$out" | awk 'END{print $4}')" -ge 4194304
 
 temp="$(mktemp -d "$out/.work.XXXXXX")"
 trap 'rm -rf -- "$temp"' EXIT
-mkdir -p "$temp"/{home,data,cache,config}
+mkdir -p "$temp"/{home,data,cache,config,project}
+capture_project="$temp/project"
+# Movie Maker reads project size settings before the capture script can resize
+# the root window. --resolution alone did not change the recorded resolution.
+# Reuse exact checked-out tracked bytes (including materialized LFS assets)
+# in a private tree. The override is never written to the checkout.
+git -C "$project" ls-files -z | tar -C "$project" --null -T - -cf - | tar -C "$capture_project" -xf -
+test ! -e "$capture_project/override.cfg"
+cat > "$capture_project/override.cfg" <<'CFG'
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+CFG
 export HOME="$temp/home" XDG_DATA_HOME="$temp/data" XDG_CACHE_HOME="$temp/cache" XDG_CONFIG_HOME="$temp/config"
 export LC_ALL=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=4
 printf '%s\n' "$sha" > "$out/source-sha.txt"
-timeout 120 "$godot" --headless --path "$project" --import > "$out/import.log" 2>&1
+timeout 120 "$godot" --headless --path "$capture_project" --import > "$out/import.log" 2>&1
 if grep -Eq 'SCRIPT ERROR:|^ERROR:' "$out/import.log"; then exit 1; fi
 
 render() {
   # Cap each regular output file at 1.5 GiB, below the AVI container limit.
   (ulimit -f 1572864
    timeout 170 xvfb-run -a -s '-screen 0 1440x900x24 -nolisten tcp' "$godot" \
-     --path "$project" --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 \
+     --path "$capture_project" --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 \
      --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 --disable-vsync "$@")
 }
 render --quit-after 60 --write-movie "$temp/probe.avi" res://scenes/front_menu.tscn > "$out/probe.log" 2>&1
@@ -34,13 +49,17 @@ if grep -Eq 'SCRIPT ERROR:|^ERROR:' "$out/probe.log"; then exit 1; fi
 ffmpeg -hide_banner -v error -xerror -threads 4 -i "$temp/probe.avi" -f null -
 ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=width,height,r_frame_rate,nb_read_frames \
   -of json "$temp/probe.avi" > "$out/probe.json"
-python3 - "$out/probe.json" "$temp/probe.avi" <<'PY'
+python3 - "$out/probe.json" "$temp/probe.avi" <<'PY' 2>&1 | tee "$out/probe-gate.log"
 import json, os, sys
 from fractions import Fraction
 s = json.load(open(sys.argv[1]))['streams'][0]
-assert (s['width'], s['height']) == (1280,720), s
-assert Fraction(s['r_frame_rate']) == 30 and 58 <= int(s['nb_read_frames']) <= 61, s
-assert os.path.getsize(sys.argv[2]) * (720 / int(s['nb_read_frames'])) * 1.5 < 1024**3
+if (s['width'], s['height']) != (1280,720):
+    raise SystemExit(f"Movie Maker raster mismatch: encoded {s['width']}x{s['height']}; required 1280x720")
+if Fraction(s['r_frame_rate']) != 30 or not 58 <= int(s['nb_read_frames']) <= 61:
+    raise SystemExit(f"Movie Maker timing mismatch: {s['r_frame_rate']} fps, {s['nb_read_frames']} decoded frames; required 30 fps and approx. 60 frames")
+if os.path.getsize(sys.argv[2]) * (720 / int(s['nb_read_frames'])) * 1.5 >= 1024**3:
+    raise SystemExit("Movie Maker projected AVI size exceeds the 1 GiB preflight budget")
+print("Movie Maker probe passed: 1280x720 at 30 fps; full decode and disk budget verified")
 PY
 rm -- "$temp/probe.avi"
 
