@@ -107,8 +107,17 @@ func _on_objective(id: String, world: Node) -> void:
 	_objective_events.append(id)
 	last_error = _service.record_interaction(_sortie_id, id)
 
+func can_issue_ridge_pulse(world: Node) -> bool:
+	return (owns(world) and _bound_mission == Catalog.RIDGE_SIDE_ID and _outcome.is_empty()
+		and _service.can_issue_ridge_pulse(_sortie_id))
+
 func _on_extraction(world: Node) -> void:
 	if owns(world) and _outcome.is_empty():
+		# Freeze actual backpack provenance on the bound world before confirmation.
+		# Re-use existing retry ordering so a confirmed save never predates this event.
+		if (_bound_mission == Catalog.RIDGE_SIDE_ID and world.has_method("has_recovered_pulse")
+				and world.has_recovered_pulse()):
+			_objective_events.append(Catalog.RIDGE_PULSE_RECOVERED)
 		_outcome = "extracted"
 		_commit_if_current.call_deferred(_sortie_id)
 

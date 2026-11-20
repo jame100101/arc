@@ -192,7 +192,7 @@ func _route() -> bool:
 	if not check(live().ammo == rounds-1 and live().reserve == 96, "reselect original retains independent 23 / 96 pool",live()): return false
 	if not await _bag_select_pulse(true) or not _pulse_ui(4,"reselect pulse retains independent 4 / 15 pool"): return false
 	if not await _switch_original(): return false
-	if not await _run_sample(false) or not await _run_exit() or not _receipt("extracted",1): return false
+	if not await _run_sample(false) or not await _run_exit() or not _receipt("extracted",1,1): return false
 	return await return_after_settlement()
 
 func run() -> void:

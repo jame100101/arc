@@ -49,6 +49,7 @@ var _cached_state: Dictionary = {}
 var armor: Node3D
 var melee: Node3D
 var firearm: Node3D
+var _pulse_picked_from_world := false
 @onready var player: CharacterBody3D = $Player
 @onready var relay_center: Vector3 = $RelayCenter.global_position
 @onready var vitals: Node = $FieldVitals
@@ -83,7 +84,9 @@ func _ready() -> void:
 		dialog.canceled.connect(_return_to_menu)
 		dialog.popup_centered.call_deferred()
 		return
-	if side_contract: _start_side()
+	if side_contract:
+		_start_side()
+		_issue_owned_pulse()
 	ready_for_play = true
 	_publish({})
 	map_ready.emit()
@@ -229,6 +232,8 @@ func _commit(target: Dictionary) -> void:
 	match target.kind:
 		FirearmItem.ID,FirearmItem.PULSE_ID,FirearmItem.PRISM_ID:
 			if not firearm.pickup_from(target): return
+			if side_contract and target.id == FirearmItem.PULSE_ID:
+				_pulse_picked_from_world = true
 		"weapon":
 			if not melee.pickup_from(target, true): return
 		"armor":
@@ -240,6 +245,13 @@ func _commit(target: Dictionary) -> void:
 			_set_beacon(Color("#75d9a7"))
 
 	interaction_committed.emit(str(target.id))
+
+func has_recovered_pulse() -> bool:
+	return side_contract and _pulse_picked_from_world and melee._find(FirearmItem.PULSE_ID) >= 0
+
+func _issue_owned_pulse() -> void:
+	if not _setup_failed and ArcCampaign.can_issue_ridge_pulse(self):
+		firearm.issue_recovered_pulse()
 
 func _start_side() -> void:
 	_reset_side_patrol()
@@ -469,5 +481,8 @@ func restart_run() -> void:
 	armor.reset_for_run()
 	melee.reset_for_run()
 	firearm.reset_for_run()
-	if side_contract: _start_side()
+	_pulse_picked_from_world = false
+	if side_contract:
+		_start_side()
+		_issue_owned_pulse()
 	cancel_interaction()

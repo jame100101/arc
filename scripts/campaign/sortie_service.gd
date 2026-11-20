@@ -91,6 +91,11 @@ func record_interaction(sortie_id: String, interaction_id: String) -> Error:
 	elif interaction_id in mission.post_relay_interactions:
 		if not mission.relay_interaction in active.interactions:
 			return ERR_UNAUTHORIZED
+	elif interaction_id == Catalog.RIDGE_PULSE_RECOVERED and active.mission_id == Catalog.RIDGE_SIDE_ID:
+		# Owned scene adapter sends this after it freezes extraction provenance.
+		if (not Catalog.RIDGE_JAMMER_DISABLED in active.interactions
+				or not Catalog.RIDGE_SIGNAL_SAMPLED in active.interactions):
+			return ERR_UNAUTHORIZED
 	elif not interaction_id in mission.required_interactions:
 		return ERR_DOES_NOT_EXIST
 	var next := snapshot()
@@ -138,10 +143,19 @@ func settle(sortie_id: String, outcome: String) -> Dictionary:
 		for id in mission.unlocks:
 			if not id in next.unlocked_missions:
 				next.unlocked_missions.append(id)
+	if (outcome == EXTRACTED and active.mission_id == Catalog.RIDGE_SIDE_ID
+			and Catalog.RIDGE_PULSE_RECOVERED in active.interactions
+			and int(next.stash.get(Catalog.RIDGE_DURABLE_PULSE, 0)) == 0):
+		next.stash[Catalog.RIDGE_DURABLE_PULSE] = 1
+		receipt.rewards[Catalog.RIDGE_DURABLE_PULSE] = 1
 	next.receipts[sortie_id] = receipt
 	next.active = {}
 	var error := _commit(next)
 	return {"error": error, "receipt": receipt.duplicate(true) if error == OK else {}, "already_settled": false}
+
+func can_issue_ridge_pulse(sortie_id: String) -> bool:
+	return (_is_active(sortie_id) and _profile.active.mission_id == Catalog.RIDGE_SIDE_ID
+		and int(_profile.stash.get(Catalog.RIDGE_DURABLE_PULSE, 0)) > 0)
 
 func _is_active(sortie_id: String) -> bool:
 	return not _profile.is_empty() and _profile.active.get("id") == sortie_id

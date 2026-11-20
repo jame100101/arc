@@ -289,7 +289,7 @@ func _run_prism() -> bool:
 	if not await _select_item(PULSE,PULSE_NAME) or not _retained(PULSE): return false
 	if not await _select_item(FAN,FAN_NAME) or not _retained(FAN): return false
 	if not await _switch_original(): return false
-	if not await _run_sample(false) or not await _run_exit() or not _receipt("extracted",1): return false
+	if not await _run_sample(false) or not await _run_exit() or not _receipt("extracted",1,1): return false
 	return await return_after_settlement()
 
 func run() -> void:

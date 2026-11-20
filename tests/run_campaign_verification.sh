@@ -230,3 +230,36 @@ for mode in prism clear masked; do
     test -s "$dir/result.json"
   )
 done
+
+# Durable entitlement service fence; a controlled fixture, not route evidence.
+(
+  dir="$out/ridge-durable-service"
+  mkdir -p "$dir"/{home,data,config,cache}
+  export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+  timeout 50 "$godot" --headless --path "$project" \
+    --script res://tests/test_durable_pulse_service.gd 2>&1 | tee "$dir/result.log"
+  if grep -Eq 'SCRIPT ERROR:|^ERROR:|^FAIL\|' "$dir/result.log"; then exit 1; fi
+  grep -Fxq 'DURABLE_SERVICE_RESULT|42|0' "$dir/result.log"
+)
+
+# Use genuine earlier settlements; the fresh process receives the unmodified
+# canonical save from the earlier successful normal Ridge recovery run below.
+for mode in recover recover-old abandon failed issue replay scope-ridge scope-training; do
+  (
+    dir="$out/ridge-durable-$mode"
+    mkdir -p "$dir"/{home,data,config,cache}
+    case "$mode" in
+      recover-old) seed="$out/ridge-signal-side/data";;
+      issue|replay|scope-*) seed="$out/ridge-durable-recover/data";;
+      *) seed="$out/ridge-ridge/data";;
+    esac
+    save='godot/app_userdata/FIELD 07 - Whitebox Recovery/arc_campaign_v1.json'
+    install -D "$seed/$save" "$dir/data/$save"
+    export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+    timeout 175 "$godot" --headless --path "$project" --fixed-fps 60 \
+      --script res://tests/test_durable_pulse.gd -- "--mode=$mode" "--evidence=$dir/result.json" 2>&1 | tee "$dir/result.log"
+    if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/result.log"; then exit 1; fi
+    grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dir/result.log"
+    test -s "$dir/result.json"
+  )
+done

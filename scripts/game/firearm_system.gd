@@ -180,12 +180,25 @@ func pickup_from(item:Dictionary) -> bool:
 	# Mission rechecks distance/visibility immediately before this atomic commit.
 	if not can_pickup(item):return false
 	var id := str(item.id)
+	_pack_pickup_record(item)
+	melee.feedback.emit(FirearmItem.NAME+"已入背包 · "+FirearmItem.SLOT+" 装备" if id==FirearmItem.ID else FirearmItem.item_name(id)+"已入背包")
+	return true
+
+func issue_recovered_pulse() -> bool:
+	# World adapter checks the durable entitlement and current sortie before this.
+	# Keep the ground pickup on any failure, and do not emit a pickup event.
+	for item in targets:
+		if item.id == FirearmItem.PULSE_ID and can_pickup(item):
+			_pack_pickup_record(item)
+			return true
+	return false
+
+func _pack_pickup_record(item: Dictionary) -> void:
+	var id := str(item.id)
 	var span := FirearmItem.item_span(id)
 	var cell:Vector2i=melee._free_cell(span)
 	melee.items.append({"id":id,"kind":id,"name":FirearmItem.item_name(id),"span":span,"grid":melee.Catalog.GRID,"cell":cell,"equipped":false})
 	item.taken=true;item.visual.hide();item.body.collision_layer=0
-	melee.feedback.emit(FirearmItem.NAME+"已入背包 · "+FirearmItem.SLOT+" 装备" if id==FirearmItem.ID else FirearmItem.item_name(id)+"已入背包")
-	return true
 
 func equip(from_inventory:=false, id:=FirearmItem.ID) -> bool:
 	if not FirearmItem.supports(id):return false

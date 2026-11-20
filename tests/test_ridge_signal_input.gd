@@ -2,10 +2,12 @@ extends "res://tests/test_ridge_input.gd"
 ## Optional real-menu route. Only existing game input entry points progress the side contract.
 const SIDE := "ridge_signal_cache"
 const ARCHIVE := "ridge_signal_archive"
+const RECOVERED_GEAR_KEY := "pulse_projector"
 const DISABLED := "ridge_jammer_disabled"
 const SAMPLED := "ridge_signal_sampled"
 var _start_receipts := 0
 var _start_reward := 0
+var _start_gear := 0
 var _sortie_id := ""
 var _spawn_health := 0
 
@@ -16,6 +18,7 @@ func _deploy_signal() -> bool:
 	var p := snapshot()
 	_start_receipts = p.get("receipts", {}).size()
 	_start_reward = int(p.get("stash", {}).get(ARCHIVE, 0))
+	_start_gear = int(p.get("stash", {}).get(RECOVERED_GEAR_KEY, 0))
 	if not check(_base_m6(p) and SIDE in p.get("unlocked_missions", []) and p.get("active", {}).is_empty(),
 		"earned M6 predecessor and normal menu unlock the separate optional contract"): return false
 	var menu := current_scene
@@ -47,7 +50,8 @@ func _pending_signal(events: Array, label: String) -> bool:
 	return check(active.get("mission_id") == SIDE and active.get("id") == _sortie_id
 		and active.get("interactions", []) == events and not active.get("extraction_confirmed", false)
 		and not mission.get("completed") and p.get("receipts", {}).size() == _start_receipts
-		and int(p.get("stash", {}).get(ARCHIVE, 0)) == _start_reward and _no_main_wave(), label,
+		and int(p.get("stash", {}).get(ARCHIVE, 0)) == _start_reward
+		and int(p.get("stash", {}).get(RECOVERED_GEAR_KEY, 0)) == _start_gear and _no_main_wave(), label,
 		{"active": active, "extraction": mission.get("extraction"), "step": mission.get_ui_state().get("step"),
 		"reward": p.get("stash", {}).get(ARCHIVE, 0)})
 
@@ -144,15 +148,18 @@ func _run_exit() -> bool:
 		await ticks()
 	return check(paused and bool(mission.get("completed")), "real presence at the north exit completes optional extraction")
 
-func _receipt(outcome: String, amount: int) -> bool:
+func _receipt(outcome: String, amount: int, gear_delta := 0) -> bool:
 	var p := snapshot()
 	var row: Dictionary = p.get("receipts", {}).get(_sortie_id, {})
 	var rewards: Dictionary = row.get("rewards", {})
 	return check(_base_m6(p) and row.get("mission_id") == SIDE and row.get("outcome") == outcome
 		and p.get("receipts", {}).size() == _start_receipts + 1 and p.get("active", {}).is_empty()
 		and int(p.get("stash", {}).get(ARCHIVE, 0)) == _start_reward + amount
-		and (rewards.size() == 1 and int(rewards.get(ARCHIVE, 0)) == amount if amount > 0 else rewards.is_empty()),
-		"side receipt preserves M1–M6 and grants archive " + str(amount) + " on " + outcome, {"receipt": row, "stash": p.get("stash")})
+		and int(p.get("stash", {}).get(RECOVERED_GEAR_KEY, 0)) == _start_gear + gear_delta
+		and rewards.size() == int(amount > 0) + int(gear_delta > 0)
+		and (int(rewards.get(ARCHIVE, 0)) == amount if amount > 0 else not rewards.has(ARCHIVE))
+		and (int(rewards.get(RECOVERED_GEAR_KEY, 0)) == gear_delta if gear_delta > 0 else not rewards.has(RECOVERED_GEAR_KEY)),
+		"side receipt preserves M1–M6, archive " + str(amount) + " and gear " + str(gear_delta) + " on " + outcome, {"receipt": row, "stash": p.get("stash")})
 
 func _enemy_signal_failure() -> bool:
 	if not await _grounded(RELAY, "scanner inside the live jammer reach"): return false

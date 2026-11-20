@@ -706,5 +706,7 @@ func _draw_campaign_settlement() -> void:
 			detail = "已存入仓库：中继记录 ×%d" % records
 		else:
 			detail = "已存入仓库：回收物资 ×%d" % recovered if recovered > 0 else "本次撤离已记录，无额外首通奖励。"
+		if int(rewards.get(FirearmItem.PULSE_ID, 0)) > 0:
+			detail = detail + " · " + FirearmItem.PULSE_NAME + " ×1" if signal_archives > 0 else "已存入仓库：" + FirearmItem.PULSE_NAME + " ×1"
 	_text(Vector2(94, 295), detail, 17, MUTED)
 	_text(Vector2(94, 332), "进度已保存，可以返回菜单重新出击。", 15, MUTED)
