@@ -143,6 +143,9 @@ test -s "$dest/01-ridge-prep-basic.png"
 test -s "$dest/02-ridge-prep-pulse.png"
 if cmp -s "$dest/01-ridge-prep-basic.png" "$dest/02-ridge-prep-pulse.png"; then exit 1; fi
 
+art_seed="$profile/ridge-art-seed.json"
+cp "$dir/data/$save" "$art_seed"
+
 # The opt-in contract retains the previous six genuinely earned clears.
 XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache" \
   timeout 175 xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' "$godot_bin" \
@@ -153,3 +156,17 @@ grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dest/ridge-sig
 test -s "$dest/01-signal-cache.png"
 test -s "$dest/02-signal-settlement.png"
 ! cmp -s "$dest/01-signal-cache.png" "$dest/02-signal-settlement.png"
+
+# Scope this single-pair diagnostic to the first art candidate. Keep all previous
+# visual acceptance evidence independent if the detached renderer fails.
+if [[ "${GITHUB_SHA:-}" != "" ]] && [[ "$(git -C "$project" rev-parse HEAD^ 2>/dev/null)" == 6a7de89c043e6657c0b31309bb4c4420703be076 ]]; then
+  mkdir -p "$dest/ridge-art-pair"
+  if bash "$(dirname "$script")/run-ridge-art-pair.sh" "$project" "$art_seed" "$dest/ridge-art-pair"; then
+    echo 'RIDGE_ART_PAIR_DIAGNOSTIC=captured'
+  else
+    if [[ ! -s "$dest/ridge-art-pair/step-result.log" ]]; then
+      echo 'RIDGE_ART_PAIR=not_verified' > "$dest/ridge-art-pair/step-result.log"
+    fi
+    echo '::warning::Exact Ridge prop pixel pair not verified; see dedicated proof marker.'
+  fi
+fi

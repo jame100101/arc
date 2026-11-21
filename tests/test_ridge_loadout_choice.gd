@@ -125,6 +125,20 @@ func _basic_pickup() -> bool:
 	return check(pulse_rows().size()==1 and count_entitlement()==1
 		and snapshot().get("active",{}).get(ACTIVE_FIELD)==BASIC,"actual E yields one sortie-local pulse without changing saved entitlement")
 
+func _selected_menu_bounds() -> bool:
+	var m := current_scene
+	var start: Button = m.start_button
+	var row: Button = get_button_named("Map_campaign")
+	var previous: Button = m.mission_previous
+	var summary: Label = m.selection_summary
+	var title := str(m.entries[m.selected].title)
+	return check(start.get_global_rect().end.x <= summary.get_global_rect().position.x
+		and row.get_global_rect().end.x <= previous.get_global_rect().position.x,
+		"long optional title leaves Start summary and previous map arrow unobstructed") \
+		and check(summary.text.contains(title) and m.title_label.text == title
+			and start.tooltip_text.contains(title) and row.tooltip_text.contains(title),
+			"existing mission summary, preview and tooltips retain complete title")
+
 func _run_loadout() -> bool:
 	var visible_layout := _existing_menu()
 	var m := current_scene
@@ -139,9 +153,11 @@ func _run_loadout() -> bool:
 		return check(count_entitlement()==0 and not _choice_visible() and snapshot().get("active",{}).is_empty(),
 			"real M6 unlock alone does not expose chooser without earned pulse")
 	if not check(count_entitlement()==1 and _label_contains(LABEL_BASIC),"authentically earned side-only chooser defaults Basic"): return false
+	if not _selected_menu_bounds(): return false
 	if mode == "visual":
 		if not await _capture("01-ridge-prep-basic.png"): return false
 		if not check(await click(_choice()) and _label_contains(LABEL_PULSE),"actual visual route toggled to carry recovered Pulse"): return false
+		if not _selected_menu_bounds(): return false
 		if not await _capture("02-ridge-prep-pulse.png"): return false
 		return await _launch_side(PULSE) and await _issue_and_equip()
 	match mode:

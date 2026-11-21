@@ -81,6 +81,8 @@ void fragment() {
   var row_rect := Rect2(96,309+i*84,500,66) if i < 2 else Rect2(96,467,500 if entries.size() == 3 else 386,41)
   var row := _button(_map_label(i),row_rect,func(): _press_map_row(i))
   row.name="Map_campaign" if i == 2 and entries.size() > 3 else "Map_"+str(entries[i].id)
+  if i == 2 and entries.size() > 3:
+   _bound_button_text(row,row_rect.size)
   row.alignment=HORIZONTAL_ALIGNMENT_LEFT
   row.add_theme_constant_override("outline_size",0)
   row.disabled=not bool(entries[i].enabled)
@@ -114,6 +116,7 @@ void fragment() {
  ridge_loadout_button.name = "RidgeLoadoutChoice"
  ridge_loadout_button.hide()
  start_button=_button("开始",Rect2(96,742,320,60),start_selected);start_button.name="Start"
+ _bound_button_text(start_button,Vector2(320,60))
  back_button=_button("取消",Rect2(440,742,200,60),cancel_loading);back_button.name="Cancel";back_button.hide()
  quit_button=_button("退出",Rect2(1144,742,200,60),func():get_tree().quit());quit_button.name="Quit"
  selection_summary=_text("",Rect2(440,742,640,32),20,Color("f2f0e8"))
@@ -136,6 +139,11 @@ func _button(text:String,rect:Rect2,action:Callable)->Button:
  button.add_theme_stylebox_override("focus",UI.style(Color("#a9e4df24"),Color("b8f0e2"),2,6))
  button.add_theme_stylebox_override("disabled",UI.style(Color("#16242d92"),Color("#7d9ba147"),1,6))
  button.pressed.connect(action);canvas.add_child(button);return button
+func _bound_button_text(button:Button,declared_size:Vector2)->void:
+ # A long translation must not become Button's minimum width or grow its hit area.
+ button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+ button.clip_text=true
+ button.size=declared_size
 func _resize()->void:
  var factor:=minf(size.x/DESIGN.x,size.y/DESIGN.y)
  canvas.scale=Vector2.ONE*factor;canvas.position=(size-DESIGN*factor)*0.5
@@ -166,7 +174,7 @@ func select_map(index:int)->void:
   visible_mission_index = index
   var row := map_buttons[2]
   row.text = _map_label(index)
-  row.tooltip_text = ""
+  row.tooltip_text = str(entries[index].title)
  var image_path="res://assets/ui/maps/"+str(entries[index].get("preview_id", entries[index].id))+".png"
  preview.texture=load(image_path) if ResourceLoader.exists(image_path,"Texture2D") else null
  if preview.texture!=null:
@@ -294,6 +302,7 @@ func _update_selection_summary()->void:
  var who="人类" if Appearance.active_id()==Appearance.HUMAN else "机械骨骼"
  selection_summary.text=str(entries[selected].title)+"  /  "+who
  start_button.text="进入"+str(entries[selected].title).replace(" · 测试版","")
+ start_button.tooltip_text="进入"+str(entries[selected].title)
 func _appearance_override()->bool:
  return OS.get_environment("ARC_HUMAN_APPEARANCE")=="1" or OS.get_environment("ARC_BOX_ROBOT_APPEARANCE")=="1"
 

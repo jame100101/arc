@@ -339,7 +339,7 @@ size = Vector3(1.65, 0.16, 0.21)
 material = SubResource("WeatherSteel")
 
 [sub_resource type="BoxMesh" id="S55"]
-size = Vector3(0.71, 1.32, 0.62)
+size = Vector3(0.63, 1.24, 0.55)
 material = SubResource("Cold")
 
 [sub_resource type="BoxShape3D" id="S56"]
@@ -404,6 +404,58 @@ size = Vector3(4.58, 0.33, 0.42)
 [sub_resource type="BoxMesh" id="S72"]
 size = Vector3(0.24, 0.013, 0.17)
 material = SubResource("Paint")
+
+[sub_resource type="BoxMesh" id="RelayHousingCap"]
+size = Vector3(0.71, 0.072, 0.62)
+material = SubResource("WeatherSteel")
+
+[sub_resource type="BoxMesh" id="RelayHousingRail"]
+size = Vector3(0.049, 1.176, 0.57)
+material = SubResource("WeatherSteel")
+
+[sub_resource type="BoxMesh" id="RelayServicePlate"]
+size = Vector3(0.46, 0.66, 0.026)
+material = SubResource("Panel")
+
+[sub_resource type="BoxMesh" id="RelayVentBar"]
+size = Vector3(0.292, 0.022, 0.008)
+material = SubResource("WeatherSteel")
+
+[sub_resource type="BoxMesh" id="RelayFastener"]
+size = Vector3(0.026, 0.026, 0.007)
+material = SubResource("WeatherSteel")
+
+[sub_resource type="BoxMesh" id="RelayServiceHandle"]
+size = Vector3(0.073, 0.022, 0.02)
+material = SubResource("Cold")
+
+[sub_resource type="BoxMesh" id="ShedAccessBezel"]
+size = Vector3(0.032, 2.33, 1.98)
+material = SubResource("WeatherSteel")
+
+[sub_resource type="BoxMesh" id="ShedAccessLeaf"]
+size = Vector3(0.022, 2.15, 0.89)
+material = SubResource("Panel")
+
+[sub_resource type="BoxMesh" id="ShedAccessLatch"]
+size = Vector3(0.016, 0.091, 0.14)
+material = SubResource("Cold")
+
+[sub_resource type="BoxMesh" id="ShedVentFrame"]
+size = Vector3(0.026, 0.44, 0.92)
+material = SubResource("Panel")
+
+[sub_resource type="BoxMesh" id="ShedVentSlat"]
+size = Vector3(0.011, 0.042, 0.78)
+material = SubResource("WeatherSteel")
+
+[sub_resource type="BoxMesh" id="ShedCladdingStrip"]
+size = Vector3(0.013, 0.14, 3.9)
+material = SubResource("Cold")
+
+[sub_resource type="BoxMesh" id="ShedCornerGuard"]
+size = Vector3(0.021, 2.54, 0.085)
+material = SubResource("WeatherSteel")
 
 [node name="RidgeOutpost" type="Node3D"]
 script = ExtResource("2_mission")
@@ -1289,6 +1341,62 @@ mesh = SubResource("S55")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="RelayBeacon/Unit"]
 shape = SubResource("S56")
 
+[node name="HousingTop" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0, 0.624, 0)
+mesh = SubResource("RelayHousingCap")
+
+[node name="HousingBase" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0, -0.624, 0)
+mesh = SubResource("RelayHousingCap")
+
+[node name="HousingRailLeft" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(-0.329, 0, 0)
+mesh = SubResource("RelayHousingRail")
+
+[node name="HousingRailRight" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0.329, 0, 0)
+mesh = SubResource("RelayHousingRail")
+
+[node name="ServicePlate" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0, -0.11, 0.29)
+mesh = SubResource("RelayServicePlate")
+
+[node name="VentBar0" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0, -0.227, 0.305)
+mesh = SubResource("RelayVentBar")
+
+[node name="VentBar1" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0, -0.183, 0.305)
+mesh = SubResource("RelayVentBar")
+
+[node name="VentBar2" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0, -0.139, 0.305)
+mesh = SubResource("RelayVentBar")
+
+[node name="VentBar3" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0, -0.095, 0.305)
+mesh = SubResource("RelayVentBar")
+
+[node name="PlateFastener0" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(-0.195, -0.378, 0.305)
+mesh = SubResource("RelayFastener")
+
+[node name="PlateFastener1" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0.195, -0.378, 0.305)
+mesh = SubResource("RelayFastener")
+
+[node name="PlateFastener2" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(-0.195, 0.158, 0.305)
+mesh = SubResource("RelayFastener")
+
+[node name="PlateFastener3" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0.195, 0.158, 0.305)
+mesh = SubResource("RelayFastener")
+
+[node name="ServiceHandle" type="MeshInstance3D" parent="RelayBeacon/Unit"]
+position = Vector3(0, 0.071, 0.3)
+mesh = SubResource("RelayServiceHandle")
+
 [node name="Panel" type="MeshInstance3D" parent="RelayBeacon"]
 position = Vector3(0, 1.195, 0.317)
 mesh = SubResource("S57")
@@ -1308,6 +1416,58 @@ mesh = SubResource("S59")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="ServiceShed"]
 shape = SubResource("S60")
+
+[node name="AccessBezel" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.448, -0.2, 0.07)
+mesh = SubResource("ShedAccessBezel")
+
+[node name="AccessDoor0" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.468, -0.2, -0.4)
+mesh = SubResource("ShedAccessLeaf")
+
+[node name="AccessLatch0" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.48, -0.19, -0.07)
+mesh = SubResource("ShedAccessLatch")
+
+[node name="AccessDoor1" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.468, -0.2, 0.54)
+mesh = SubResource("ShedAccessLeaf")
+
+[node name="AccessLatch1" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.48, -0.19, 0.21)
+mesh = SubResource("ShedAccessLatch")
+
+[node name="ServiceVentFrame" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.449, 0.876, -1.54)
+mesh = SubResource("ShedVentFrame")
+
+[node name="ServiceVentSlat0" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.463, 0.731, -1.54)
+mesh = SubResource("ShedVentSlat")
+
+[node name="ServiceVentSlat1" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.463, 0.825, -1.54)
+mesh = SubResource("ShedVentSlat")
+
+[node name="ServiceVentSlat2" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.463, 0.919, -1.54)
+mesh = SubResource("ShedVentSlat")
+
+[node name="ServiceVentSlat3" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.463, 1.013, -1.54)
+mesh = SubResource("ShedVentSlat")
+
+[node name="CladdingKickStrip" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.45, -1.39, 0)
+mesh = SubResource("ShedCladdingStrip")
+
+[node name="CornerGuard0" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.448, -0.012, -2.3)
+mesh = SubResource("ShedCornerGuard")
+
+[node name="CornerGuard1" type="MeshInstance3D" parent="ServiceShed"]
+position = Vector3(3.448, -0.012, 2.3)
+mesh = SubResource("ShedCornerGuard")
 
 [node name="ServiceRoof" type="MeshInstance3D" parent="."]
 position = Vector3(-11.45, 3.27, 7.8)
