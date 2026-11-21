@@ -311,3 +311,120 @@ jobs:
             ${{ runner.temp }}/arc-campaign/postready-ridge-proof/**/*.jsonl
           if-no-files-found: error
           retention-days: 14
+
+  # Verification only: package the exact already-verified parent, never this proof commit.
+  private-linux-package:
+    if: github.repository == 'jame100101/arc' && github.event.repository.private == true && github.ref == 'refs/heads/development/arc-campaign' && github.event_name == 'push' && !github.event.forced && github.run_attempt == '1' && github.event.before == '110dc24011a2ab7df6d98664c07480efd0753ea0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    permissions:
+      contents: read
+    steps:
+      - name: Check out proof-only child
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          lfs: false
+          persist-credentials: false
+      - name: Verify one-time marker and exact parent
+        id: private_package_request
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=110dc24011a2ab7df6d98664c07480efd0753ea0
+          api="tools/campaign/private-linux-package"
+          marker="$api/first-attempt.request"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n1 "$GITHUB_SHA")" = "$GITHUB_SHA $base"
+          if ! git cat-file -e "$GITHUB_SHA:$marker"; then exit 0; fi
+          printf '%s\n' 'requested=true' >>"$GITHUB_OUTPUT"
+          out="$RUNNER_TEMP/arc-private-linux-package-evidence"
+          mkdir -m 700 "$out"
+          printf '%s\n' 'not_verified=proof_child_guard' >"$out/workflow-result.log"
+          test "$(git diff --no-renames --name-status "$base" "$GITHUB_SHA")" = "$(printf 'M\t.github/workflows/arc-campaign.yml\nA\t%s/check_package.py\nA\t%s/first-attempt.request\nA\t%s/run_linux_package_smoke.sh\n' "$api" "$api" "$api")"
+          for f in "$api/check_package.py" "$marker" "$api/run_linux_package_smoke.sh"; do
+            test -f "$f" && test ! -L "$f"
+            test "$(git ls-tree "$GITHUB_SHA" "$f" | cut -d' ' -f1)" = 100644
+          done
+          cmp -s "$marker" <(printf '%s\n' 'ARC private Linux package smoke 01')
+          printf 'proof_commit=%s\npackage_parent=%s\nparent_tree=%s\n' "$GITHUB_SHA" "$base" "$(git rev-parse "$base^{tree}")" >"$out/workflow-identity.log"
+          printf '%s\n' 'not_verified=acquisition_or_export' >"$out/workflow-result.log"
+      - name: Verify private Linux export and normal controls
+        if: steps.private_package_request.outputs.requested == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          base=110dc24011a2ab7df6d98664c07480efd0753ea0
+          out="$RUNNER_TEMP/arc-private-linux-package-evidence"
+          work="$(mktemp -d "$RUNNER_TEMP/arc-private-linux-package.XXXXXX")"
+          clean() {
+            status=$?
+            git worktree remove --force "$work/source" >/dev/null 2>&1 || true
+            rm -rf -- "$work"
+            if ((status)); then printf 'not_verified=%s\n' "$stage" >"$out/workflow-result.log"; fi
+          }
+          stage=detached_parent
+          trap clean EXIT
+          GIT_LFS_SKIP_SMUDGE=1 git worktree add --detach "$work/source" "$base" >"$out/workflow-parent.log" 2>&1
+          test "$(git -C "$work/source" rev-parse HEAD)" = "$base"
+          test -z "$(git -C "$work/source" status --porcelain)"
+          stage=signed_runner_dependencies
+          # Use Ubuntu's runner package sources and normal APT signature checks only.
+          sudo -n timeout -k 5 70 apt-get -o Acquire::AllowInsecureRepositories=false -o Acquire::AllowDowngradeToInsecureRepositories=false -o Acquire::Retries=0 update >"$out/workflow-apt.log" 2>&1
+          sudo -n timeout -k 5 80 apt-get -o APT::Get::AllowUnauthenticated=false -o Acquire::AllowInsecureRepositories=false -o Acquire::Retries=0 install -y --no-install-recommends xvfb xauth xdotool x11-utils libgl1-mesa-dri >>"$out/workflow-apt.log" 2>&1
+          stage=pinned_official_archives_and_notices
+          dl=https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable
+          notices=https://raw.githubusercontent.com/godotengine/godot/4.6.3-stable
+          mkdir "$work/notices"
+          fetch() { curl -fsSL --proto '=https' --proto-redir '=https' --retry 0 --connect-timeout 12 --max-time "$3" "$1" -o "$2"; }
+          fetch "$dl/Godot_v4.6.3-stable_linux.x86_64.zip" "$work/editor.zip" 90
+          fetch "$dl/Godot_v4.6.3-stable_export_templates.tpz" "$work/templates.tpz" 90
+          fetch "$notices/LICENSE.txt" "$work/notices/Godot-LICENSE.txt" 20
+          fetch "$notices/COPYRIGHT.txt" "$work/notices/Godot-COPYRIGHT.txt" 20
+          stage=isolated_smoke
+          timeout -k 5 550 env ARC_PRIVATE_XVFB_SMOKE=1 ARC_PACKAGE_EXPECTED_SHA="$base" \
+            bash tools/campaign/private-linux-package/run_linux_package_smoke.sh "$work/source" "$work/editor.zip" "$work/templates.tpz" "$work/notices" "$out/run"
+          grep -q '^verified=' "$out/run/result.log"
+          printf '%s\n' 'verified=Linux_x86_64_private_packaged_Pine_M1_X11_automated_abandon_and_reopen' >"$out/workflow-result.log"
+      - name: Retain exact evidence files only
+        if: always() && steps.private_package_request.outputs.requested == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arc-private-linux-package-proof-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/arc-private-linux-package-evidence/workflow-result.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/workflow-identity.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/workflow-parent.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/workflow-apt.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/result.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/stages.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/identity.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/engine-hashes.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/import.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/export.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/executable-kind.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/pack-receipt.json
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/notice-packed.json
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/notice-unpacked.json
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/outer-files.sha256
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/archive.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/unpacked-hashes.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/private-xvfb.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/native-driver.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/runtime-1.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/window-1.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/window-info-1.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/active-1.json
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/abandoned-1.json
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/active-1.last-check.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/abandoned-1.last-check.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/runtime-2.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/window-2.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/window-info-2.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/active-2.json
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/abandoned-2.json
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/active-2.last-check.log
+            ${{ runner.temp }}/arc-private-linux-package-evidence/run/abandoned-2.last-check.log
+          if-no-files-found: error
+          retention-days: 7
