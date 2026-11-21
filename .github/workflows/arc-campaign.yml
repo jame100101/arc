@@ -146,3 +146,50 @@ jobs:
             ${{ runner.temp }}/arc-campaign/proof/ridge-responsiveness/identity.txt
           if-no-files-found: warn
           retention-days: 30
+      # One explicit first-attempt request, after primary verification and artifact upload.
+      - name: Optional normalized Ridge excerpt
+        id: ridge_excerpt
+        continue-on-error: true
+        if: matrix.target == 'headless' && github.event_name == 'push' && github.run_attempt == '1'
+        env:
+          ARC_PUSH_BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          marker=tools/campaign/ridge-excerpt.request
+          [[ "$ARC_PUSH_BEFORE" =~ ^[0-9a-f]{40}$ ]] || exit 0
+          git cat-file -e "$ARC_PUSH_BEFORE^{commit}" 2>/dev/null || exit 0
+          git diff --name-only "$ARC_PUSH_BEFORE" "$GITHUB_SHA" -- "$marker" | grep -Fxq "$marker" || exit 0
+          work="$RUNNER_TEMP/arc-campaign"
+          out="$work/normalized-ridge-proof"
+          echo 'requested=true' >>"$GITHUB_OUTPUT"
+          mkdir -p "$out"
+          step_failure() { printf '%s\n' 'RIDGE_EXCERPT_STEP=not_verified' >"$out/step-result.log"; }
+          set -E
+          trap step_failure ERR
+          test -f "$marker"
+          test "$(wc -l < "$marker")" -eq 1
+          request="$(cat "$marker")"
+          [[ "$request" =~ ^ARC\ Ridge\ normalized\ excerpt\ [a-zA-Z0-9-]{1,32}$ ]]
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          export ARC_CAPTURE_SHA="$GITHUB_SHA" ARC_SEED_SHA="$GITHUB_SHA"
+          seed="$work/proof/campaign-checks/ridge-ridge/data/godot/app_userdata/FIELD 07 - Whitebox Recovery/arc_campaign_v1.json"
+          test -s "$seed"
+          command -v ffmpeg >/dev/null
+          command -v ffprobe >/dev/null
+          bash tools/campaign/run-ridge-excerpt.sh "$GITHUB_WORKSPACE" "$seed" "$out/run"
+          grep -Fxq captured_await_manual_visual_review "$out/run/status.log"
+          test -s "$out/run/excerpt.mp4"
+          printf '%s\n' 'RIDGE_EXCERPT_STEP=captured_await_manual_visual_review' >"$out/step-result.log"
+      - name: Save optional normalized Ridge excerpt evidence
+        if: always() && steps.ridge_excerpt.outputs.requested == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arc-normalized-ridge-excerpt-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/arc-campaign/normalized-ridge-proof/**/*.mp4
+            ${{ runner.temp }}/arc-campaign/normalized-ridge-proof/**/*.log
+            ${{ runner.temp }}/arc-campaign/normalized-ridge-proof/**/*.json
+            ${{ runner.temp }}/arc-campaign/normalized-ridge-proof/**/*.jsonl
+          if-no-files-found: error
+          retention-days: 14
