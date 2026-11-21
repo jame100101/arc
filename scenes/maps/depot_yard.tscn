@@ -246,7 +246,7 @@ size = Vector3(0.52, 0.96, 0.57)
 
 [sub_resource type="BoxMesh" id="BoxMesh_29"]
 material = SubResource("Slate")
-size = Vector3(0.88, 0.26, 0.66)
+size = Vector3(0.824, 0.221, 0.602)
 
 [sub_resource type="BoxShape3D" id="BoxShape_10"]
 size = Vector3(0.88, 0.26, 0.66)
@@ -355,6 +355,46 @@ size = Vector3(4.53, 0.32, 0.19)
 [sub_resource type="BoxMesh" id="BoxMesh_50"]
 material = SubResource("Signal")
 size = Vector3(0.15, 0.14, 0.15)
+
+[sub_resource type="BoxMesh" id="DispatchDeskTop"]
+material = SubResource("Panel")
+size = Vector3(0.88, 0.03, 0.66)
+
+[sub_resource type="BoxMesh" id="DispatchDeskBase"]
+material = SubResource("Rail")
+size = Vector3(0.85, 0.02, 0.637)
+
+[sub_resource type="BoxMesh" id="DispatchCornerSteel"]
+material = SubResource("Struct")
+size = Vector3(0.033, 0.194, 0.609)
+
+[sub_resource type="BoxMesh" id="DispatchFaceRecess"]
+material = SubResource("Struct")
+size = Vector3(0.54, 0.108, 0.018)
+
+[sub_resource type="BoxMesh" id="DispatchFaceVent"]
+material = SubResource("Slate")
+size = Vector3(0.274, 0.011, 0.01)
+
+[sub_resource type="BoxMesh" id="DispatchFaceFastener"]
+material = SubResource("Rail")
+size = Vector3(0.018, 0.018, 0.009)
+
+[sub_resource type="BoxMesh" id="DispatchScreenEnd"]
+material = SubResource("Struct")
+size = Vector3(0.733, 0.019, 0.022)
+
+[sub_resource type="BoxMesh" id="DispatchScreenSide"]
+material = SubResource("Struct")
+size = Vector3(0.022, 0.019, 0.457)
+
+[sub_resource type="BoxMesh" id="DispatchKeycap"]
+material = SubResource("Black")
+size = Vector3(0.05, 0.042, 0.009)
+
+[sub_resource type="BoxMesh" id="DispatchKeyWitness"]
+material = SubResource("Pale")
+size = Vector3(0.024, 0.017, 0.004)
 
 [node name="DepotYard" type="Node3D"]
 script = ExtResource("2_mission")
@@ -1165,10 +1205,66 @@ mesh = SubResource("BoxMesh_29")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="DispatchConsole"]
 shape = SubResource("BoxShape_10")
 
+[node name="DeskTopLip" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(0, 0.115, 0)
+mesh = SubResource("DispatchDeskTop")
+
+[node name="DeskBaseLip" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(0, -0.12, 0)
+mesh = SubResource("DispatchDeskBase")
+
+[node name="CasingRailLeft" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(-0.4235, 0.007, 0)
+mesh = SubResource("DispatchCornerSteel")
+
+[node name="CasingRailRight" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(0.4235, 0.007, 0)
+mesh = SubResource("DispatchCornerSteel")
+
+[node name="ServiceFaceInset" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(0, -0.056, 0.31)
+mesh = SubResource("DispatchFaceRecess")
+
+[node name="ServiceFaceVent0" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(0, -0.085, 0.323)
+mesh = SubResource("DispatchFaceVent")
+
+[node name="ServiceFaceVent1" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(0, -0.058, 0.323)
+mesh = SubResource("DispatchFaceVent")
+
+[node name="ServiceFaceVent2" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(0, -0.031, 0.323)
+mesh = SubResource("DispatchFaceVent")
+
+[node name="ServiceFaceFastener0" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(-0.228, -0.056, 0.323)
+mesh = SubResource("DispatchFaceFastener")
+
+[node name="ServiceFaceFastener1" type="MeshInstance3D" parent="DispatchConsole"]
+position = Vector3(0.228, -0.056, 0.323)
+mesh = SubResource("DispatchFaceFastener")
+
 [node name="DispatchScreen" type="MeshInstance3D" parent="."]
 position = Vector3(4, 1.17, -5.48)
 rotation_degrees = Vector3(7, 0, 0)
 mesh = SubResource("BoxMesh_30")
+
+[node name="BezelEnd0" type="MeshInstance3D" parent="DispatchScreen"]
+position = Vector3(0, 0.019, -0.239)
+mesh = SubResource("DispatchScreenEnd")
+
+[node name="BezelEnd1" type="MeshInstance3D" parent="DispatchScreen"]
+position = Vector3(0, 0.019, 0.239)
+mesh = SubResource("DispatchScreenEnd")
+
+[node name="BezelSide0" type="MeshInstance3D" parent="DispatchScreen"]
+position = Vector3(-0.354, 0.019, 0)
+mesh = SubResource("DispatchScreenSide")
+
+[node name="BezelSide1" type="MeshInstance3D" parent="DispatchScreen"]
+position = Vector3(0.354, 0.019, 0)
+mesh = SubResource("DispatchScreenSide")
 
 [node name="DispatchLamp" type="MeshInstance3D" parent="."]
 position = Vector3(4.32, 1.065, -5.117)
@@ -1177,6 +1273,30 @@ mesh = SubResource("BoxMesh_31")
 [node name="DispatchKeys" type="MeshInstance3D" parent="."]
 position = Vector3(3.87, 1.043, -5.117)
 mesh = SubResource("BoxMesh_32")
+
+[node name="Keycap0" type="MeshInstance3D" parent="DispatchKeys"]
+position = Vector3(-0.143, 0, 0.018)
+mesh = SubResource("DispatchKeycap")
+
+[node name="Keycap1" type="MeshInstance3D" parent="DispatchKeys"]
+position = Vector3(-0.077, 0, 0.018)
+mesh = SubResource("DispatchKeycap")
+
+[node name="Keycap2" type="MeshInstance3D" parent="DispatchKeys"]
+position = Vector3(-0.011, 0, 0.018)
+mesh = SubResource("DispatchKeycap")
+
+[node name="Keycap3" type="MeshInstance3D" parent="DispatchKeys"]
+position = Vector3(0.055, 0, 0.018)
+mesh = SubResource("DispatchKeycap")
+
+[node name="Keycap4" type="MeshInstance3D" parent="DispatchKeys"]
+position = Vector3(0.134, 0, 0.018)
+mesh = SubResource("DispatchKeycap")
+
+[node name="KeyWitness" type="MeshInstance3D" parent="DispatchKeys"]
+position = Vector3(0.134, 0, 0.024)
+mesh = SubResource("DispatchKeyWitness")
 
 [node name="DispatchSign" type="Label3D" parent="."]
 position = Vector3(4, 1.56, -5.32)
