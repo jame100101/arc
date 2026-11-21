@@ -201,3 +201,17 @@ not target-system timing or video.
   real earned save, selected and started Ridge, then hit the 8-second
   no-progress guard before ready or recording. No video exists for that
   attempt. This differs from the previous attempt's 200-frame hard cap.
+
+### Ridge map selection preview
+- The two Ridge cards now share a single 960x480 preview captured from the
+  exact authored Ridge scene in private Godot 4.6.3 CI, with only the HUD
+  hidden for capture. It is an authentic current graybox view, not new map
+  art or normal flythrough footage. Tower, relay, and shed are visible.
+- Normal front menu synthetic clicks with a genuine six-clear profile:
+  baseline and candidate each 19 checks pass, with the only differences the
+  matching previews for the main/optional cards. Both load the same texture,
+  keep their original launch IDs and authored caption, and suppress the
+  existing missing-image placeholder. No other map or menu design changed.
+- Isolated Linux pack contents and independent path/dimension read passed.
+  This is not launch verification of the actual standalone executable.
+  Normal-menu rendered composition and other platforms remain unverified.

@@ -9,7 +9,7 @@ const SURVEY := {"id":"pine_survey", "mission_id":"pine_survey", "preview_id":"p
 const DEPOT := {"id":"depot_yard", "mission_id":"depot_dispatch", "title":"货运转运站 · 恢复调度", "description":"给货场闸门送电，穿过通道传送调度清单。\n发出清单后，从北侧出口撤离。", "scene":"res://scenes/maps/depot_yard.tscn", "enabled":true}
 const FLOODWAY := {"id":"floodway", "mission_id":"floodway_transit", "title":"泄洪渠 · 穿越测线", "description":"西侧高桥随时可走；东侧低桥需等退水。\n走完整条过渠路线，从北侧出口撤离。", "scene":"res://scenes/maps/floodway.tscn", "enabled":true}
 const RIDGE := {"id":"ridge_outpost", "mission_id":"ridge_relay_defense", "title":"山脊中继站 · 守线", "description":"进入中继区，挡住来袭机器人，并守到传输完成。\n带着中继记录从北侧撤离。", "scene":"res://scenes/maps/ridge_outpost.tscn", "enabled":true}
-const RIDGE_SIDE := {"id":"ridge_signal_cache", "mission_id":"ridge_signal_cache", "title":"山脊中继站 · 干扰源回收（支线）", "description":"高风险可选行动，不影响主线通关。\n关闭干扰装置，下载记录，再从北侧撤离。", "scene":"res://scenes/maps/ridge_outpost.tscn", "enabled":true}
+const RIDGE_SIDE := {"id":"ridge_signal_cache", "mission_id":"ridge_signal_cache", "preview_id":"ridge_outpost", "title":"山脊中继站 · 干扰源回收（支线）", "description":"高风险可选行动，不影响主线通关。\n关闭干扰装置，下载记录，再从北侧撤离。", "scene":"res://scenes/maps/ridge_outpost.tscn", "enabled":true}
 static func maps(unlocked: Array = []) -> Array:
  var entries := MAPS.duplicate(true)
  if RELAY.mission_id in unlocked:
