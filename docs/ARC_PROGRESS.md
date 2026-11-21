@@ -179,3 +179,25 @@ in four original 1280x800 captures. Gray idle and green sent, plus updated
 extraction guidance, are visible in both. The added trim, bezel, keys and
 vents are visible in the updated model. Both are Godot/Mesa cloud renders,
 not target-system timing or video.
+
+### Depot: the minimap follows the active objective
+- The existing minimap now identifies only the currently actionable Depot
+  objective: power, then dispatch when the gate is physically raised, then
+  extraction after successfully sending the manifest. The raising interval
+  and settled/failed results show no stale marker; the original status text
+  still describes the gate. Existing marker art, coordinates, map geometry,
+  objective and save code are untouched.
+- Godot 4.6.3 headless with actual normal route from a legitimately earned
+  same M3 save: 38 baseline checks identify early/stale markers. Candidate
+  49 normal route checks include real extraction and normal next Floodway
+  deployment; 23 physical restart and 14 controlled terminal-state checks
+  pass separately. No native comparison or natural Depot combat is implied.
+
+### Native settlement proof and bounded recording limit
+- Exact 463c9f6 compact evidence contains actual M4, M5 and M6 1280x800
+  settlement PNGs. All three show the new hints in the existing layout; M6
+  explicitly says optional. These are cloud render stills, not full motion.
+- The separate post-ready capture for the same commit preflighted codec and
+  real earned save, selected and started Ridge, then hit the 8-second
+  no-progress guard before ready or recording. No video exists for that
+  attempt. This differs from the previous attempt's 200-frame hard cap.

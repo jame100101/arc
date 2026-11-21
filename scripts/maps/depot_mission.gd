@@ -230,6 +230,20 @@ func _light(path: String, enabled: bool) -> void:
 	mat.emission = Color("#5ad7af")
 	lamp.material_override = mat
 
+# Depot has two ordered controls and a gated exit, not the training map's
+# parallel pickup list. Supply only the currently valid authored objective.
+func minimap_markers() -> Array[Dictionary]:
+	if not ready_for_play or completed or not _character_can_act() or ArcCampaign.has_outcome(self):
+		return []
+	if transmitted:
+		return [{"id": "extraction", "kind": "exit", "world": EXIT_CENTER, "active": true}]
+	if not powered:
+		return [{"id": Catalog.DEPOT_POWER, "kind": "console", "world": $PowerPoint.global_position, "active": true}]
+	if _gate_fully_open:
+		return [{"id": Catalog.DEPOT_SENT, "kind": "console", "world": $DispatchPoint.global_position, "active": true}]
+	# The existing objective says the physical gate is still opening.
+	return []
+
 func _publish(target: Dictionary) -> void:
 	var step := 3 if completed else 2 if transmitted else 1 if powered else 0
 	var objectives := ["到西侧供电柜启动闸门", "穿过闸门，传送货运清单", "前往北环出口并停留", "撤离完成"]
