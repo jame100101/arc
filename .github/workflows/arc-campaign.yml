@@ -154,6 +154,27 @@ jobs:
             printf '%s\n' 'CAMPAIGN_STOW_STILLS=not_verified' | tee "$out/step-result.log"
             exit 1
           fi
+      - name: Optional bounded original ADS closing stills
+        continue-on-error: true
+        timeout-minutes: 2
+        if: matrix.target == '1280x720' && github.event_name == 'push' && github.run_attempt == '1' && github.event.before == '2dd0ba64fc3dcd76e60cb87e56c3689d29e69d68'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin=2dd0ba64fc3dcd76e60cb87e56c3689d29e69d68
+          marker=tools/campaign/campaign-ads-stills.request
+          git diff --name-only "$pin" "$GITHUB_SHA" -- "$marker" | grep -Fxq "$marker" || exit 0
+          printf '%s\n' 'ARC original ADS supplement 2dd0ba6' | cmp -s - "$marker" || exit 0
+          work="$RUNNER_TEMP/arc-campaign"
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          out="$work/proof/campaign-ads-stills"
+          if bash tools/campaign/run-campaign-ads-stills.sh "$GITHUB_WORKSPACE" "$out" pixels; then
+            printf '%s\n' 'CAMPAIGN_ADS_STILLS=captured_await_manual_visual_review' | tee "$out/step-result.log"
+          else
+            mkdir -p "$out"
+            printf '%s\n' 'CAMPAIGN_ADS_STILLS=not_verified' | tee "$out/step-result.log"
+            exit 1
+          fi
       - name: Save visual and verification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -166,6 +187,8 @@ jobs:
             ${{ runner.temp }}/arc-campaign/proof/identity.txt
             ${{ runner.temp }}/arc-campaign/proof/campaign-stow-stills/identity.txt
             ${{ runner.temp }}/arc-campaign/proof/campaign-stow-stills/SHA256SUMS.stills
+            ${{ runner.temp }}/arc-campaign/proof/campaign-ads-stills/identity.txt
+            ${{ runner.temp }}/arc-campaign/proof/campaign-ads-stills/SHA256SUMS.stills
             ${{ runner.temp }}/arc-campaign/proof/ridge-responsiveness/identity.txt
           if-no-files-found: warn
           retention-days: 30

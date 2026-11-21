@@ -176,7 +176,7 @@ fi
 
 # First matching Dispatch Console source after its parent only; retain the
 # existing main-route evidence if the optional four-frame renderer fails.
-if [[ "${GITHUB_SHA:-}" != "" ]] && [[ "$(git -C "$project" rev-parse HEAD^ 2>/dev/null)" == 03c7d9400d1eab66acb3f49e2c538d78e93871a5 ]]; then
+if [[ "${GITHUB_SHA:-}" != "" && "${GITHUB_RUN_ATTEMPT:-}" == 1 ]] && [[ "$(git -C "$project" rev-parse HEAD^ 2>/dev/null)" == 2dd0ba64fc3dcd76e60cb87e56c3689d29e69d68 ]]; then
   depot_proof="$dest/depot-console-pair"
   if bash "$(dirname "$script")/run-depot-console-pair.sh" "$project" "$depot_seed" "$depot_proof"; then
     echo 'DEPOT_CONSOLE_DIAGNOSTIC=captured'

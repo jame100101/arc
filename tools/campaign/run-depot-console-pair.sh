@@ -66,15 +66,19 @@ done
 python3 - "$dest" <<'PY'
 import hashlib, json, pathlib, struct, sys
 dest = pathlib.Path(sys.argv[1])
-details, out = {}, {}
+details, projections, out = {}, {}, {}
 for label in ("before","after"):
     root = dest/label; row = json.loads((root/"route.json").read_text())
     assert not row["failures"]
     details[label] = [r["detail"] for r in row["steps"] if r["step"].startswith("real lamp state confirms")]
-    assert len(details[label]) == 2
+    projections[label] = [r["detail"] for r in row["steps"] if r["step"] == "settled inspection camera projects actual lamp inside the native frame"]
+    assert len(details[label]) == len(projections[label]) == 2
+    assert all(r["error"] <= 1.5 for r in projections[label])
     a,b = details[label]
     assert a["camera"] == b["camera"] and a["camera_fov"] == b["camera_fov"]
     assert a["screen_pixel"] == b["screen_pixel"] and a["color"] != b["color"]
+    assert not a["emission_enabled"] and not a["overridden"] and b["emission_enabled"] and b["overridden"]
+    assert a["screen_pixel"] == projections[label][0]["screen_pixel"] == projections[label][1]["screen_pixel"]
     out[label] = {}
     for name in ("01-console-ready.png","02-console-sent.png"):
         data=(root/name).read_bytes()
@@ -82,8 +86,9 @@ for label in ("before","after"):
         assert struct.unpack(">II",data[16:24])==(1280,800)
         out[label][name]=hashlib.sha256(data).hexdigest()
     assert len(set(out[label].values()))==2
+assert projections["before"] == projections["after"], "matched lamp projections differed"
 assert details["before"] == details["after"], "same camera, lamp and player trace did not match"
 assert all(out["before"][name]!=out["after"][name] for name in out["before"]), "props changed but matching captures are identical"
-(dest/"comparison.json").write_text(json.dumps(dict(files=out,lamp=details,manual_visual_review_required=True),indent=2)+"\n")
+(dest/"comparison.json").write_text(json.dumps(dict(files=out,lamp=details,projection=projections,manual_visual_review_required=True),indent=2)+"\n")
 PY
 printf 'DEPOT_CONSOLE_PAIR=captured_await_visual_review\n' >"$dest/status.log"
