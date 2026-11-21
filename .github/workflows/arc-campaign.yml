@@ -133,6 +133,27 @@ jobs:
           work="$RUNNER_TEMP/arc-campaign"
           export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
           bash tools/campaign/run-pine-relay-visual.sh "$GITHUB_WORKSPACE" "$work/proof/pine-relay-visual"
+      - name: Optional bounded original stow stills
+        continue-on-error: true
+        timeout-minutes: 2
+        if: matrix.target == '1280x720' && github.event_name == 'push' && github.run_attempt == '1' && github.event.before == '853fb5514a23202b47078abf90b4b466e19718ca'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin=853fb5514a23202b47078abf90b4b466e19718ca
+          marker=tools/campaign/campaign-stow-stills.request
+          git diff --name-only "$pin" "$GITHUB_SHA" -- "$marker" | grep -Fxq "$marker" || exit 0
+          printf '%s\n' 'ARC original stow stills 853fb55' | cmp -s - "$marker" || exit 0
+          work="$RUNNER_TEMP/arc-campaign"
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          out="$work/proof/campaign-stow-stills"
+          if bash tools/campaign/run-campaign-stow-stills.sh "$GITHUB_WORKSPACE" "$out" pixels; then
+            printf '%s\n' 'CAMPAIGN_STOW_STILLS=verified_capture_pending_human_review' | tee "$out/step-result.log"
+          else
+            mkdir -p "$out"
+            printf '%s\n' 'CAMPAIGN_STOW_STILLS=not_verified' | tee "$out/step-result.log"
+            exit 1
+          fi
       - name: Save visual and verification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -143,6 +164,8 @@ jobs:
             ${{ runner.temp }}/arc-campaign/proof/**/*.log
             ${{ runner.temp }}/arc-campaign/proof/**/*.json
             ${{ runner.temp }}/arc-campaign/proof/identity.txt
+            ${{ runner.temp }}/arc-campaign/proof/campaign-stow-stills/identity.txt
+            ${{ runner.temp }}/arc-campaign/proof/campaign-stow-stills/SHA256SUMS.stills
             ${{ runner.temp }}/arc-campaign/proof/ridge-responsiveness/identity.txt
           if-no-files-found: warn
           retention-days: 30
@@ -174,9 +197,7 @@ jobs:
           export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
           export ARC_CAPTURE_SHA="$GITHUB_SHA" ARC_SEED_SHA="$GITHUB_SHA"
           seed="$work/proof/campaign-checks/ridge-ridge/data/godot/app_userdata/FIELD 07 - Whitebox Recovery/arc_campaign_v1.json"
-          test -s "$seed"
-          command -v ffmpeg >/dev/null
-          command -v ffprobe >/dev/null
+          ARC_ALLOW_UBUNTU_FFMPEG_INSTALL=1 bash tools/campaign/preflight-ridge-excerpt.sh "$seed" "$out/preflight"
           bash tools/campaign/run-ridge-excerpt.sh "$GITHUB_WORKSPACE" "$seed" "$out/run"
           grep -Fxq captured_await_manual_visual_review "$out/run/status.log"
           test -s "$out/run/excerpt.mp4"
