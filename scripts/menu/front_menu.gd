@@ -185,7 +185,7 @@ func select_map(index:int)->void:
  preview_caption.text="地图预览 · 场景实拍" if preview.texture else "地图预览"
  for i in map_buttons.size():
   _set_selection_style(map_buttons[i],(i if i < 2 else visible_mission_index)==selected)
- status_label.text="";last_error="";_update_selection_summary();_refresh_ridge_loadout()
+ status_label.text=ArcCampaign.campaign_conclusion();last_error="";_update_selection_summary();_refresh_ridge_loadout()
 func _refresh_ridge_loadout() -> void:
  var available := str(entries[selected].get("mission_id","")) == Missions.RIDGE_SIDE_ID and ArcCampaign.can_choose_ridge_pulse()
  if not available:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
@@ -227,7 +227,7 @@ func cancel_loading()->void:
  if not loading:return
  # The engine request may finish in cache; this menu no longer consumes it.
  loading=false;requested_path="";requested_mission="";_clear_ridge_loadout()
- _restore_buttons();status_label.text="";start_button.grab_focus()
+ _restore_buttons();status_label.text=ArcCampaign.campaign_conclusion();start_button.grab_focus()
 func _clear_ridge_loadout()->void:
  ridge_loadout_choice=Missions.RIDGE_LOADOUT_BASIC
  requested_ridge_loadout=Missions.RIDGE_LOADOUT_BASIC

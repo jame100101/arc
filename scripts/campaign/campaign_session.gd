@@ -56,10 +56,19 @@ func menu_summary() -> String:
 		return "已从备份恢复玩家档案。"
 	if recovered_open_sortie and receipt.get("outcome") == "abandoned":
 		return "已收尾上次未完成的行动，未发放收益。"
-	if receipt.is_empty():
-		return ""
 	var messages := {"extracted": "上次行动：成功撤离", "failed": "上次行动：失败", "abandoned": "上次行动：已放弃"}
-	return str(messages.get(receipt.get("outcome"), ""))
+	var last := str(messages.get(receipt.get("outcome", ""), ""))
+	var conclusion := campaign_conclusion()
+	if conclusion.is_empty(): return last
+	return conclusion if last.is_empty() else conclusion + "  ·  " + last
+
+func campaign_conclusion() -> String:
+	if not _opened: return ""
+	var completed: Array = _service.snapshot().get("completed_missions", [])
+	for id in Catalog.MAIN_MISSION_IDS:
+		if id not in completed: return ""
+	var total := Catalog.MAIN_MISSION_IDS.size()
+	return "主线 %d/%d 已完成" % [total, total]
 
 func can_choose_ridge_pulse() -> bool:
 	return _opened and _service.has_ridge_pulse_entitlement()

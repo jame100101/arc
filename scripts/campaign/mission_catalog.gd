@@ -33,6 +33,7 @@ const MAP_ID := "pine_forest"
 const RECOVERY_EVENTS := ["supply_a", "supply_b", "battery"]
 const RELAY_EVENT := "console"
 const REWARD_ITEM := "pine_recovery_token"
+const MAIN_MISSION_IDS := [MISSION_ID, RELAY_MISSION_ID, SURVEY_MISSION_ID, DEPOT_MISSION_ID, FLOOD_MISSION_ID, RIDGE_MISSION_ID]
 
 static func scene_for(id: String) -> String:
 	if id in [RIDGE_MISSION_ID, RIDGE_SIDE_ID]: return RIDGE_SCENE

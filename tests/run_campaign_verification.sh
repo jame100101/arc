@@ -281,3 +281,23 @@ for mode in basic mouse keyboard hidden cancel leave-context; do
     test -s "$dir/result.json"
   )
 done
+
+# Make the committed conclusion visible on ordinary re-entry and after a real
+# failed optional sortie, not only immediately after the sixth reward.
+for mode in empty read fail read_failed; do
+  (
+    dir="$out/conclusion-$mode"
+    mkdir -p "$dir"/{home,data,config,cache}
+    save='godot/app_userdata/FIELD 07 - Whitebox Recovery/arc_campaign_v1.json'
+    case "$mode" in
+      read|fail) install -D "$out/ridge-ridge/data/$save" "$dir/data/$save";;
+      read_failed) install -D "$out/conclusion-fail/data/$save" "$dir/data/$save";;
+    esac
+    export HOME="$dir/home" XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+    timeout 120 "$godot" --headless --path "$project" --fixed-fps 60 \
+      --script res://tests/test_campaign_conclusion_input.gd -- "--mode=$mode" "--evidence=$dir/result.json" 2>&1 | tee "$dir/result.log"
+    if grep -Eq 'SCRIPT ERROR:|^ERROR:|SORTIE\|FAIL\|' "$dir/result.log"; then exit 1; fi
+    grep -Eq '^RIDGE_SIGNAL_RESULT\|[1-9][0-9]* steps\|0 failures$' "$dir/result.log"
+    test -s "$dir/result.json"
+  )
+done
