@@ -237,3 +237,50 @@ jobs:
             ${{ runner.temp }}/arc-campaign/normalized-ridge-proof/**/*.jsonl
           if-no-files-found: error
           retention-days: 14
+
+      # One new explicitly chosen proof; never rearm the previous whole-route marker.
+      - name: Optional post-ready Ridge action excerpt
+        id: ridge_postready
+        continue-on-error: true
+        if: matrix.target == 'headless' && github.event_name == 'push' && github.run_attempt == '1' && github.ref == 'refs/heads/development/arc-campaign'
+        env:
+          ARC_PUSH_BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin=220f3112411f2754a0133d96874d309a1da42b8f
+          marker=tools/campaign/ridge-postready.request
+          [[ "$ARC_PUSH_BEFORE" == "$pin" ]] || exit 0
+          [[ "$(git rev-list --parents -n 1 "$GITHUB_SHA")" == "$GITHUB_SHA $pin" ]] || exit 0
+          diff="$(git diff --name-only "$pin" "$GITHUB_SHA")"
+          grep -Fxq "$marker" <<<"$diff" || exit 0
+          [[ "$(wc -l <<<"$diff")" == 5 && -z "$(grep -Ev '^(\.github/workflows/arc-campaign\.yml|tools/campaign/(capture_ridge_postready\.gd|run-ridge-postready\.sh|verify_ridge_postready\.py|ridge-postready\.request))$' <<<"$diff")" ]] || exit 1
+          work="$RUNNER_TEMP/arc-campaign"
+          out="$work/postready-ridge-proof"
+          echo 'requested=true' >>"$GITHUB_OUTPUT"
+          mkdir -p "$out"
+          step_failure() { printf '%s\n' 'RIDGE_POSTREADY_STEP=not_verified' >"$out/step-result.log"; }
+          set -E
+          trap step_failure ERR
+          test "$(wc -l < "$marker")" -eq 1
+          grep -Fxq 'ARC Ridge post-ready excerpt 01' "$marker"
+          export GODOT_BIN="$work/engine/Godot_v4.6.3-stable_linux.x86_64"
+          export ARC_CAPTURE_SHA="$GITHUB_SHA" ARC_SEED_SHA="$GITHUB_SHA"
+          seed="$work/proof/campaign-checks/ridge-ridge/data/godot/app_userdata/FIELD 07 - Whitebox Recovery/arc_campaign_v1.json"
+          ARC_ALLOW_UBUNTU_FFMPEG_INSTALL=1 bash tools/campaign/preflight-ridge-excerpt.sh "$seed" "$out/preflight"
+          bash tools/campaign/run-ridge-postready.sh "$GITHUB_WORKSPACE" "$seed" "$out/run"
+          grep -Fxq captured_await_manual_visual_review "$out/run/status.log"
+          test -s "$out/run/excerpt.mp4"
+          printf '%s\n' 'RIDGE_POSTREADY_STEP=captured_await_manual_visual_review' >"$out/step-result.log"
+      - name: Save post-ready Ridge evidence
+        if: always() && steps.ridge_postready.outputs.requested == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arc-postready-ridge-excerpt-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/arc-campaign/postready-ridge-proof/**/*.mp4
+            ${{ runner.temp }}/arc-campaign/postready-ridge-proof/**/*.log
+            ${{ runner.temp }}/arc-campaign/postready-ridge-proof/**/*.json
+            ${{ runner.temp }}/arc-campaign/postready-ridge-proof/**/*.jsonl
+          if-no-files-found: error
+          retention-days: 14
