@@ -2,6 +2,9 @@ extends CanvasLayer
 ## Lightweight field HUD with a separate translucent pause overlay.
 ## All interaction state comes from the existing real field mission.
 const FirearmItem = preload("res://scripts/game/firearm_item.gd")
+const CampaignCatalog = preload("res://scripts/campaign/mission_catalog.gd")
+const FieldMapCatalog = preload("res://scripts/menu/map_catalog.gd")
+const SAVED_SETTLEMENT_FOOTER := "进度已保存，可以返回菜单重新出击。"
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 @export var player_path := NodePath("../Player")
 @export var mission_path := NodePath("..")
@@ -36,6 +39,7 @@ var _toast := ""
 var _toast_remaining := 0.0
 var _timer := 0.0
 var _completion_seen := false
+var _settlement_footer := SAVED_SETTLEMENT_FOOTER
 var _inventory: Control
 var _pause_backdrop: ColorRect
 var _previous_progress := 0.0
@@ -283,6 +287,7 @@ func _rebuild_buttons() -> void:
 	if _menu.is_empty():
 		return
 	if _menu == "settlement":
+		_settlement_footer = _describe_settlement_successor(ArcCampaign.settlement_successor(_mission))
 		if ArcCampaign.last_error != OK:
 			_button("重试保存", Vector2(92, 412), func(): ArcCampaign.retry_settlement())
 			_buttons[-1].name = "CampaignRetrySave"
@@ -709,4 +714,14 @@ func _draw_campaign_settlement() -> void:
 		if int(rewards.get(FirearmItem.PULSE_ID, 0)) > 0:
 			detail = detail + " · " + FirearmItem.PULSE_NAME + " ×1" if signal_archives > 0 else "已存入仓库：" + FirearmItem.PULSE_NAME + " ×1"
 	_text(Vector2(94, 295), detail, 17, MUTED)
-	_text(Vector2(94, 332), "进度已保存，可以返回菜单重新出击。", 15, MUTED)
+	_text(Vector2(94, 332), _settlement_footer, 15, MUTED)
+
+func _describe_settlement_successor(mission_id: String) -> String:
+	if mission_id.is_empty(): return SAVED_SETTLEMENT_FOOTER
+	for entry in FieldMapCatalog.maps([mission_id]):
+		if entry.get("mission_id", "") == mission_id and bool(entry.get("enabled", false)):
+			var title := str(entry.get("title", ""))
+			if not title.is_empty():
+				return ("可选支线已解锁：" + title.trim_suffix("（支线）") if mission_id == CampaignCatalog.RIDGE_SIDE_ID
+					else "下一项已解锁：" + title)
+	return SAVED_SETTLEMENT_FOOTER

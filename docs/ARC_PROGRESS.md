@@ -155,3 +155,27 @@
 ### 限定补拍：瞄准收枪与调度台
 - 只补原镜头瞄准收枪缺失的「枪过肩至背后」「松手入挂」两张。正常松林入场，拾枪、装备、瞄准、触发原 F 动作；不再重新拍已交的六张，不延长原 75 秒。Godot 4.6.3 无窗口实际验证 21 项通过，真实图片待同提交结果。它不是上一轮连续八帧，更不是完整慢放或穿模验收。
 - 调度台旧取证实际先卡在错误的材质检查：未发送时是原造型自带的灰色非发光材质，不应要求运行时覆盖；真实发送后才出现绿色发光覆盖。旧相机还记录了未稳定的画幅外坐标。仅改取证脚本，等观察机位稳定后对照真实材质和画幅，基线与候选真实路线各 26 项通过，日志完全一致。等四张实图核灯、遮挡与外形，不改游戏或交互。
+
+### Settlement continuity: confirmed successor hint
+
+The existing debrief footer now identifies the newly unlocked route after a
+persisted main-mission first clear. M5 points to Ridge Defense; M6 labels
+Ridge Signal Recovery as optional. The hint is withheld when the save fails
+and appears only after a successful ordinary Retry Save. Failed sorties,
+rewardless replays and unknown or stale unlocks do not suggest a route.
+No layout, navigation, default selection, rewards, or save format changed.
+Godot 4.6.3 headless with normal scene/menu actions and synthetic inputs:
+M5 crossing and extraction (39), M6 defense/extraction with isolated actual
+final-write failure and recovery (52), actual optional defeat (35), and
+rewardless optional replay (40); 166 checks passed. Native presentation and
+separate M1–M4 hint routes were not visually or directly accepted here.
+
+The preceding exact `2305a32` evidence run passed all five standard jobs.
+Two 1280x720 ADS originals were received and visually reviewed: over the
+shoulder and released into the mount. This is a separate take from earlier
+stills; hands/strap are partially hidden and continuous motion is unverified.
+The Depot baseline and new console were compared at both interaction states
+in four original 1280x800 captures. Gray idle and green sent, plus updated
+extraction guidance, are visible in both. The added trim, bezel, keys and
+vents are visible in the updated model. Both are Godot/Mesa cloud renders,
+not target-system timing or video.

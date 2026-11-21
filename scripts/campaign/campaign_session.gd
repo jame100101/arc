@@ -70,6 +70,41 @@ func campaign_conclusion() -> String:
 	var total := Catalog.MAIN_MISSION_IDS.size()
 	return "主线 %d/%d 已完成" % [total, total]
 
+## Presentation only: never unlocks, selects, or deploys a map.
+func settlement_successor(world: Node) -> String:
+	if not owns(world) or last_error != OK or _outcome != "extracted" or _sortie_id.is_empty():
+		return ""
+	if receipt.get("id") != _sortie_id or receipt.get("mission_id") != _bound_mission:
+		return ""
+	return committed_successor(receipt, _service.snapshot())
+
+static func committed_successor(result: Dictionary, profile: Dictionary) -> String:
+	if result.get("outcome") != "extracted" or result.get("id", "") == "":
+		return ""
+	# The service profile is JSON-normalized at commit; compare like for like.
+	var durable: Variant = profile.get("receipts", {}).get(result.id)
+	if durable != JSON.parse_string(JSON.stringify(result)):
+		return ""
+	var id := str(result.get("mission_id", ""))
+	if id not in Catalog.MAIN_MISSION_IDS:
+		return ""
+	var source := Catalog.get_mission(id)
+	var unlocked: Array = source.get("unlocks", [])
+	var completed: Array = profile.get("completed_missions", [])
+	if unlocked.size() != 1 or id not in completed:
+		return ""
+	var next := str(unlocked[0])
+	if Catalog.scene_for(next).is_empty() or next not in profile.get("unlocked_missions", []) or next in completed:
+		return ""
+	var earned: Dictionary = result.get("rewards", {})
+	var first_clear: Dictionary = source.get("rewards", {})
+	if first_clear.is_empty():
+		return ""
+	for item in first_clear:
+		if int(first_clear[item]) <= 0 or int(earned.get(item, 0)) != int(first_clear[item]):
+			return ""
+	return next
+
 func can_choose_ridge_pulse() -> bool:
 	return _opened and _service.has_ridge_pulse_entitlement()
 
