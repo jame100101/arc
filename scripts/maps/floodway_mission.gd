@@ -286,13 +286,18 @@ func _at_gate(point: Vector3, center: Vector3) -> bool:
 func minimap_floor_bodies() -> Array[Node3D]:
 	return [$BankSouth, $BankNorth]
 
+func _prefers_east_crossing() -> bool:
+	# An ongoing east attempt may finish in amber. A new one can only start
+	# during the dry window, regardless of which bank the player is nearer.
+	return route_kind == "east" or (route_kind.is_empty() and phase == "dry" and player.global_position.x > 2.0)
+
 func minimap_markers() -> Array[Dictionary]:
 	if completed: return []
 	if crossed:
 		return [{"id": "extraction", "kind": "exit", "world": $ExitCenter.global_position, "active": true}]
 	var east: Array[Marker3D] = [$EastEntry, $EastMid, $EastFar]
 	var west: Array[Marker3D] = [$WestEntry, $WestMid, $WestFar]
-	var east_active := route_kind == "east" or (route_kind.is_empty() and player.global_position.x > 2.0)
+	var east_active := _prefers_east_crossing()
 	return [
 		{"id": "east_crossing", "kind": "console", "world": east[mini(route_stage, 2) if route_kind == "east" else 0].global_position, "active": east_active},
 		{"id": "west_crossing", "kind": "console", "world": west[mini(route_stage, 2) if route_kind == "west" else 0].global_position, "active": not east_active},
@@ -307,7 +312,7 @@ func _publish(target: Dictionary) -> void:
 	var detail := "撤离完成" if completed else "北岸出口内停留撤离" if crossed else phase_detail
 	var marker: Vector3 = EXIT_CENTER + Vector3.UP if crossed else ROUTES.west[0] + Vector3.UP
 	var label := "北岸出口" if crossed else "西侧高桥 · 常开"
-	if not crossed and (route_kind == "east" or (route_kind.is_empty() and player.global_position.x > 2.0)):
+	if not crossed and _prefers_east_crossing():
 		marker = ROUTES.east[mini(route_stage, 2)] + Vector3.UP
 		label = "东侧低桥"
 	elif not crossed and route_kind == "west":

@@ -239,3 +239,16 @@ not target-system timing or video.
   readback 4/4. These are headless synthetic-input checks; production
   logic, native platforms, physical controllers and visual evidence
   are unchanged.
+
+### Floodway route guidance follows the water phase
+- East-side players no longer get pointed to a closed east entry. During
+  rising or high water, both the world waypoint and minimap recommend the
+  west bridge if no crossing is in progress. An east crossing already
+  underway can still finish during the rising phase; the east waypoint
+  returns on dry ground. The bridge rules, positions, UI style and save
+  logic are unchanged.
+- In Godot 4.6.3 headless, ordinary menu and movement from an earned
+  four-clear profile reproduced the old east highlight after a wet
+  interruption. The regression checks both pointers, active east in the
+  rising phase, interrupted east without payout, and normal crossings on
+  both routes. Physical controls and native rendering were not tested.

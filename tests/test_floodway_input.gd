@@ -25,6 +25,13 @@ func _accept_crossing_map(east_z: float, west_z: float, chosen: String, label: S
 	return _accept_minimap(MinimapRouteProbe.FLOOD, {"east_crossing": Vector2(5.5, east_z),
 		"west_crossing": Vector2(-13.0, west_z)}, chosen, label)
 
+func _accept_route_target(x: float, z: float, expected_label: String, label: String) -> bool:
+	var state: Dictionary = mission.get_ui_state()
+	var point: Vector3 = state.get("target_world", Vector3.ZERO)
+	return check(state.get("target_visible", false) and state.get("interaction_id", "") == ""
+		and Vector2(point.x, point.z).is_equal_approx(Vector2(x,z)) and state.get("target_label", "") == expected_label,
+		label, {"position":str(point), "label":state.get("target_label"), "phase":_phase()})
+
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--visual-dir="):
@@ -98,7 +105,17 @@ func _walk_clean(kind: String) -> bool:
 	var x := WEST_X if kind == "west" else EAST_X
 	var near := 4.7 if kind == "west" else 5.3
 	if not await _grounded(x, SPAWN_Z, kind + " south staging"): return false
-	if kind == "east" and not await _wait_phase("dry", 4.55): return false
+	if kind == "east":
+		# The staging armor legitimately owns the world prompt. Walk past it,
+		# but stay south of the entry before observing the route locator.
+		if not await _grounded(EAST_X, 9.0, "east approach clear of gear"): return false
+		if not await _wait_phase("rising", 0.65): return false
+		if not check(_stage() == 0, "dry-start gate still closed to new east entrants once rising"): return false
+		if not _accept_crossing_map(5.3, 4.7, "west_crossing", "fresh rising phase highlights the accessible west entry"): return false
+		if not _accept_route_target(WEST_X, 4.7, "西侧高桥 · 常开", "fresh rising phase world marker agrees with minimap"): return false
+		if not await _wait_phase("dry", 4.55): return false
+		if not _accept_crossing_map(5.3, 4.7, "east_crossing", "dry phase restores preferred east entry near player"): return false
+		if not _accept_route_target(EAST_X, 5.3, "东侧低桥", "dry phase world marker preserves east entry"): return false
 	for p in [near, 0.0, -near, FAR_BANK]:
 		if not await _grounded(x, p, "%s crossing z=%0.1f" % [kind, p]): return false
 		if kind == "west" and is_zero_approx(p):
@@ -136,12 +153,14 @@ func _walk_wet_then_redeploy() -> bool:
 		{"stage": _stage(), "phase": _phase()}): return false
 	if not await _wait_phase("rising", 0.65): return false
 	if not _accept_crossing_map(-5.3, 4.7, "east_crossing", "east rising advances east marker only"): return false
+	if not _accept_route_target(EAST_X, -5.3, "东侧低桥", "existing east attempt keeps its valid far gate during amber warning"): return false
 	if not await _capture("01-floodway-rising.png"): return false
 	if not await _wait_phase("wet", 0.85): return false
 	await ticks(3)
 	if not check(_stage() == 0 and str(mission.get("route_kind")).is_empty() and not bool(mission.get("crossed")),
 		"physical flow clears the east route sequence", {"stage": _stage()}): return false
-	if not _accept_crossing_map(5.3, 4.7, "east_crossing", "wet interruption restores entries, no extraction marker"): return false
+	if not _accept_crossing_map(5.3, 4.7, "west_crossing", "wet interruption highlights usable west entry, no extraction marker"): return false
+	if not _accept_route_target(WEST_X, 4.7, "西侧高桥 · 常开", "world target also redirects to west when actual flow invalidates east"): return false
 	if not _pending([], 4, "wet midpoint resets uncompleted east attempt without paying"): return false
 	if not await _grounded(EAST_X, FAR_BANK, "north bank without a valid crossing"): return false
 	if not await _grounded(0.0, FAR_BANK, "north approach after invalid east attempt"): return false
