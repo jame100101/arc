@@ -182,7 +182,11 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("field_inventory") or event.is_action_pressed("field_menu"):
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.25):
+	# A trigger that already activates aim should select its own prompts,
+	# without lowering the general stick-drift threshold.
+	var aiming_trigger: bool = (event is InputEventJoypadMotion and event.axis == JOY_AXIS_TRIGGER_LEFT
+		and event.is_action_pressed(&"aim", false, true))
+	if event is InputEventJoypadButton or aiming_trigger or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.25):
 		_using_pad = true
 	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 1.0):
 		_using_pad = false
