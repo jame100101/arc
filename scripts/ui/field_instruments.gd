@@ -7,7 +7,6 @@ const COMBAT_SCALE := 0.55
 const COMBAT_ANCHOR := Vector2(1240,682)
 const STATUS_PANEL := Rect2(1053,611.6,187,71.0)
 const MAP_RANGE_METERS := 26.0
-const PLAYER_PORTRAIT := preload("res://assets/ui/wenrexa/field-reference/player-portrait-reference.png")
 const SUPPLY_ICON := preload("res://assets/ui/wenrexa/field-reference/supply-red.png")
 const CONSOLE_ICON := preload("res://assets/ui/wenrexa/field-reference/console-white.png")
 const EXIT_ICON := preload("res://assets/ui/wenrexa/field-reference/exit-white.png")

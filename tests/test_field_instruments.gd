@@ -91,12 +91,15 @@ func run() -> void:
 	hud = mission.get_node("HUD")
 	inventory = hud._inventory
 	var instruments: RefCounted = hud._instruments
-	check(hud._minimap_visible and hud._status_visible,"Reference map and portrait status start visible")
-	var portrait: Image = instruments.PLAYER_PORTRAIT.get_image()
-	check(portrait.get_size() == Vector2i(118,124) and portrait.get_pixel(117,120).a == 0,"Reference portrait retains its transparent outside silhouette")
+	check(hud._minimap_visible and hud._status_visible,"Map and live status start visible")
+	var live: Dictionary = instruments.combat_values(mission.get_ui_state())
+	var vitals: Dictionary = mission.get_player_stats()
+	check(live.connected and is_equal_approx(live.health_ratio, float(vitals.health) / float(vitals.max_health))
+		and is_equal_approx(live.energy_ratio, float(vitals.energy) / float(vitals.max_energy)),
+		"Current status uses live health and stamina without a portrait dependency")
 	check(instruments._map_image.texture == instruments._map_viewport.get_texture(),"Circular terrain comes from the actual scene viewport")
 	var art_source := FileAccess.get_file_as_string("res://scripts/ui/field_instruments.gd")
-	check(art_source.contains("实时场景 · 实时任务标记") and art_source.contains("state.get(\"player_stats\",{})") and not art_source.contains("TERRAIN_EXAMPLE"),"Scene texture and status bars use real game sources, not preview examples")
+	check(not art_source.contains("TERRAIN_EXAMPLE") and not art_source.contains("player-portrait-reference.png"),"Scene texture and status bars use real game sources, not preview examples")
 	check(not art_source.contains("func _panel(") and not art_source.contains("velocity.normalized()"),"Wrong rectangular cards, stick figure and teal velocity stroke are removed")
 	check(instruments.map_ready and instruments.world_bounds == Rect2(-15,-29,30,46),"Map bounds derive from the real foundation BoxMesh")
 	check(instruments.marker_inside_circle(mission._targets[0].point),"Nearby real supply marker is inside circular view")
@@ -107,7 +110,7 @@ func run() -> void:
 	check(instruments.world_to_map(mission.player.global_position+Vector3(13,0,13)).is_equal_approx(map_rect.get_center()+map_rect.size*0.25),"Southeast relative world offset preserves equal X/Z scale")
 	check(instruments.facing_direction().is_equal_approx(Vector2.UP),"Initial character body heading points north")
 	check(hud._safe_prompt_position(Vector2(1080,150)).x < 900,"Context prompt stays clear of minimap")
-	check(hud._safe_prompt_position(Vector2(70,110)).x > 284,"Context prompt stays clear of top-left reference portrait/status")
+	check(hud._safe_prompt_position(instruments.STATUS_PANEL.position + Vector2(12,16)).x < 900,"Context prompt stays clear of current lower-right status")
 	check(instruments.motion_caption(mission.player.get_debug_info()) == "站立","Person status uses actual stationary state")
 	check(inventory.field_item_count() == 0 and inventory.items.size() == 23,"Empty real task inventory is separate from 23 existing examples")
 	await capture("01-minimap-status")
