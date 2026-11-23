@@ -4,6 +4,7 @@ const Catalog = preload("res://scripts/menu/map_catalog.gd")
 const Missions = preload("res://scripts/campaign/mission_catalog.gd")
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
+const PROFILE_UNREADABLE := "玩家档案未能读取；仍可进入训练场。"
 var canvas: Control
 var map_buttons: Array[Button] = []
 var mission_previous: Button
@@ -33,14 +34,18 @@ var requested_path := ""
 var requested_mission := ""
 var last_error := ""
 var pending_paths: Dictionary = {}
+var _profile_open_failed := false
 func _ready() -> void:
  get_tree().paused = false
  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
  ArcCampaign.disarm_launch()
- var profile_error: Error = ArcCampaign.open_profile()
- if profile_error == OK:
+ _profile_open_failed = ArcCampaign.open_profile() != OK
+ if not _profile_open_failed:
   Appearance.choose(str(ArcCampaign.snapshot().get("character_id", Appearance.HUMAN)))
- entries = _available_entries(ArcCampaign.snapshot().get("unlocked_missions", []) if profile_error == OK else [])
+ entries = _available_entries(ArcCampaign.snapshot().get("unlocked_missions", []) if not _profile_open_failed else [])
+ if _profile_open_failed:
+  for entry in entries:
+   if not str(entry.get("mission_id", "")).is_empty(): entry["enabled"] = false
  var bg := ColorRect.new()
  bg.color = Color("101a20")
  var spectrum := Shader.new()
@@ -86,7 +91,7 @@ void fragment() {
   row.alignment=HORIZONTAL_ALIGNMENT_LEFT
   row.add_theme_constant_override("outline_size",0)
   row.disabled=not bool(entries[i].enabled)
-  row.tooltip_text="场景尚未接入" if row.disabled else ""
+  row.tooltip_text=(PROFILE_UNREADABLE if _profile_open_failed else "场景尚未接入") if row.disabled else ""
   map_buttons.append(row)
  if entries.size() > 3:
   mission_previous = _button("‹",Rect2(490,467,49,41),func():_cycle_mission(-1))
@@ -123,7 +128,7 @@ void fragment() {
  _text("方向键选择 · Enter 确认 · Tab 切换",Rect2(440,782,640,28),16,Color("b4b5af"))
  get_viewport().size_changed.connect(_resize)
  _wire_focus();_resize();select_map(0);_refresh_character_selection();start_button.grab_focus()
- status_label.text=ArcCampaign.menu_summary() if profile_error==OK else "玩家档案未能读取；仍可进入训练场。"
+ status_label.text=PROFILE_UNREADABLE if _profile_open_failed else ArcCampaign.menu_summary()
 func _text(text:String,rect:Rect2,font_size:int,color:Color)->Label:
  var label:=Label.new();label.text=text;label.position=rect.position;label.size=rect.size
  var font:Font=UI.FONT.duplicate();font.fallbacks=[load("res://assets/ui/NotoSansSC.otf")]
@@ -185,7 +190,9 @@ func select_map(index:int)->void:
  preview_caption.text="地图预览 · 场景实拍" if preview.texture else "地图预览"
  for i in map_buttons.size():
   _set_selection_style(map_buttons[i],(i if i < 2 else visible_mission_index)==selected)
- status_label.text=ArcCampaign.campaign_conclusion();last_error="";_update_selection_summary();_refresh_ridge_loadout()
+ status_label.text=_idle_status();last_error="";_update_selection_summary();_refresh_ridge_loadout()
+func _idle_status()->String:
+ return PROFILE_UNREADABLE if _profile_open_failed else ArcCampaign.campaign_conclusion()
 func _refresh_ridge_loadout() -> void:
  var available := str(entries[selected].get("mission_id","")) == Missions.RIDGE_SIDE_ID and ArcCampaign.can_choose_ridge_pulse()
  if not available:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
@@ -207,6 +214,9 @@ func start_selected()->void:
  _start_path(str(entries[selected].scene), str(entries[selected].get("mission_id", "")), ridge_loadout_choice)
 func _start_path(path:String,mission_id:String="",loadout:=Missions.RIDGE_LOADOUT_BASIC)->void:
  if loading:return
+ if _profile_open_failed and not mission_id.is_empty():
+  status_label.text=PROFILE_UNREADABLE
+  return
  last_error="";requested_path=path;requested_mission=mission_id;requested_ridge_loadout=loadout
  if not ResourceLoader.exists(path,"PackedScene"):
   _fail("无法读取地图，请重试。");return
@@ -227,7 +237,7 @@ func cancel_loading()->void:
  if not loading:return
  # The engine request may finish in cache; this menu no longer consumes it.
  loading=false;requested_path="";requested_mission="";_clear_ridge_loadout()
- _restore_buttons();status_label.text=ArcCampaign.campaign_conclusion();start_button.grab_focus()
+ _restore_buttons();status_label.text=_idle_status();start_button.grab_focus()
 func _clear_ridge_loadout()->void:
  ridge_loadout_choice=Missions.RIDGE_LOADOUT_BASIC
  requested_ridge_loadout=Missions.RIDGE_LOADOUT_BASIC
@@ -282,6 +292,9 @@ func _unhandled_input(event:InputEvent)->void:
 
 func select_character(id:String)->void:
  if loading:return
+ if _profile_open_failed:
+  status_label.text=PROFILE_UNREADABLE
+  return
  var error: Error = ArcCampaign.choose_character(id)
  if error!=OK:
   status_label.text="角色选择未保存，请重试。"
