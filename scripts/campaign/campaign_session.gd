@@ -248,6 +248,7 @@ func redeploy(world: Node) -> Error:
 	last_error = OK
 	receipt = {}
 	recovered_open_sortie = false
+	recovered_backup = false
 	return OK
 
 func leave_scene(world: Node) -> void:

@@ -128,7 +128,6 @@ void fragment() {
  _text("方向键选择 · Enter 确认 · Tab 切换",Rect2(440,782,640,28),16,Color("b4b5af"))
  get_viewport().size_changed.connect(_resize)
  _wire_focus();_resize();select_map(0);_refresh_character_selection();start_button.grab_focus()
- status_label.text=PROFILE_UNREADABLE if _profile_open_failed else ArcCampaign.menu_summary()
 func _text(text:String,rect:Rect2,font_size:int,color:Color)->Label:
  var label:=Label.new();label.text=text;label.position=rect.position;label.size=rect.size
  var font:Font=UI.FONT.duplicate();font.fallbacks=[load("res://assets/ui/NotoSansSC.otf")]
@@ -192,7 +191,7 @@ func select_map(index:int)->void:
   _set_selection_style(map_buttons[i],(i if i < 2 else visible_mission_index)==selected)
  status_label.text=_idle_status();last_error="";_update_selection_summary();_refresh_ridge_loadout()
 func _idle_status()->String:
- return PROFILE_UNREADABLE if _profile_open_failed else ArcCampaign.campaign_conclusion()
+ return PROFILE_UNREADABLE if _profile_open_failed else ArcCampaign.menu_summary()
 func _refresh_ridge_loadout() -> void:
  var available := str(entries[selected].get("mission_id","")) == Missions.RIDGE_SIDE_ID and ArcCampaign.can_choose_ridge_pulse()
  if not available:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
