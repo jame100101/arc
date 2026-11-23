@@ -94,7 +94,9 @@ func _ready() -> void:
 		if melee != null: melee.equip_weapon(kind); _refresh_inventory_state())
 	_inventory.weapon_stow_requested.connect(func(hand: String):
 		var melee := _melee_system()
-		if melee != null: melee.stow_weapon(hand); _refresh_inventory_state())
+		if melee != null and _menu == "inventory" and _inventory.is_visible_in_tree():
+			melee.stow_weapon(hand,true)
+			_refresh_inventory_state())
 	_inventory.weapon_move_requested.connect(func(id: String, grid: int, cell: Vector2i):
 		var melee := _melee_system()
 		if melee != null: melee.move_item(id,grid,cell); _refresh_inventory_state())
@@ -184,6 +186,18 @@ func _input(event: InputEvent) -> void:
 		_using_pad = true
 	elif event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.relative.length() > 1.0):
 		_using_pad = false
+	# A keyboard or pointer can open the backpack without any GUI focus.
+	# Seed on explicit controller navigation, not on A/B or unrelated input.
+	if (_menu == "inventory" and is_instance_valid(_inventory) and _inventory.is_visible_in_tree()
+		and event is InputEventJoypadButton and event.pressed and event.button_index in [
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]):
+		var owner := get_viewport().gui_get_focus_owner()
+		if owner == null or not _inventory.is_ancestor_of(owner):
+			_inventory.focus_for_controller()
+			var seeded := get_viewport().gui_get_focus_owner()
+			if seeded != null and _inventory.is_ancestor_of(seeded):
+				get_viewport().set_input_as_handled()
+				return
 	if _menu.is_empty() and event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
 		if event.button_index == JOY_BUTTON_DPAD_RIGHT: _minimap_visible = not _minimap_visible
 		else: _status_visible = not _status_visible

@@ -624,8 +624,8 @@ func equip_weapon(kind:String) -> bool:
 	_equipment_changed();feedback.emit(Catalog.DATA[kind].name+" · 已装备")
 	return true
 
-func stow_weapon(hand:="main") -> bool:
-	if hand=="main" and _firearm_active():return mission.firearm.unequip()
+func stow_weapon(hand:="main", from_inventory:=false) -> bool:
+	if hand=="main" and _firearm_active():return mission.firearm.unequip(false,from_inventory)
 	cancel_inspection()
 	if hand not in ["main","off"] or phase not in ["idle","block"]:return false
 	var kind:=off_hand if hand=="off" else main_hand
