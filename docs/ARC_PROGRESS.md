@@ -252,3 +252,15 @@ not target-system timing or video.
   interruption. The regression checks both pointers, active east in the
   rising phase, interrupted east without payout, and normal crossings on
   both routes. Physical controls and native rendering were not tested.
+
+### Character selection reports the result of a retry
+- A failed character save still leaves the existing selection and appearance
+  unchanged, with the existing retry message. After a successful save, or
+  reselecting the already saved character, that stale message now yields to
+  the proper campaign status. Other messages, layout and save format are unchanged.
+- Godot 4.6.3 headless, actual menu buttons with synthetic clicks and isolated
+  save-file obstruction: old source failed two checks (retry and reselect).
+  Fixed source passed both recovery fixtures (13/13 each), a separate new
+  process read back the character and unpaid receipt for each (3/3 each),
+  and original backup/interruption recovery suites passed (21/21 each).
+  Native rendering and physical input were not tested.

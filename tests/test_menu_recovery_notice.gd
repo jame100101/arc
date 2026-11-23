@@ -26,6 +26,10 @@ func put(path: String, content: PackedByteArray) -> bool:
 	file.close()
 	return FileAccess.get_file_as_bytes(path) == content
 func run() -> void:
+	if mode == "character-read":
+		await read_character_retry()
+		finish()
+		return
 	var backup := "--backup" in OS.get_cmdline_user_args()
 	var recovered: String = "已从备份恢复玩家档案。" if backup else "已收尾上次未完成的行动，未发放收益。"
 	if FileAccess.file_exists(PATH) or FileAccess.file_exists(PATH + ".bak"):
@@ -50,6 +54,10 @@ func run() -> void:
 	check(profile.get("active", {}).is_empty() and receipt.get("outcome") == "abandoned"
 		and receipt.get("rewards", {}).is_empty() and profile.get("stash", {}).is_empty(),
 		"valid opening settles or restores the exact unpaid disposition")
+	if mode == "character-retry":
+		await exercise_character_retry(menu, recovered)
+		finish()
+		return
 	var main := FileAccess.get_sha256(PATH)
 	var secondary := FileAccess.get_sha256(PATH + ".bak")
 	menu.map_buttons[1].grab_focus()
@@ -88,3 +96,46 @@ func check_fixture(service: RefCounted, backup: bool) -> bool:
 	if not backup: return true
 	if service.settle("sortie-1", "abandoned").error != OK: return false
 	return put(PATH + ".bak", FileAccess.get_file_as_bytes(PATH)) and put(PATH, "broken test primary".to_utf8_buffer())
+
+func exercise_character_retry(menu: Control, recovered: String) -> void:
+	var blocked := ProjectSettings.globalize_path(PATH + ".tmp")
+	var initial := snapshot()
+	var main := FileAccess.get_sha256(PATH)
+	if not check(DirAccess.make_dir_absolute(blocked) == OK, "isolated temp directory forces write failure"): return
+	var appearance = preload("res://scripts/player/appearance_catalog.gd")
+	var robot: Button = menu.character_buttons[0]
+	var human: Button = menu.character_buttons[1]
+	const SAVE_ERROR := "角色选择未保存，请重试。"
+	check(await click(robot) and menu.status_label.text == SAVE_ERROR, "menu reports the failed robot save")
+	check(snapshot() == initial and FileAccess.get_sha256(PATH) == main and appearance.active_id() == appearance.HUMAN
+		and menu.selection_summary.text.ends_with("人类"), "failed choice leaves durable profile, summary and appearance unchanged")
+	if not check(DirAccess.remove_absolute(blocked) == OK, "remove isolated write obstruction"): return
+	check(await click(robot) and snapshot().get("character_id") == appearance.ROBOT
+		and appearance.active_id() == appearance.ROBOT and menu.selection_summary.text.ends_with("机械骨骼"),
+		"retry via same button persists and applies the robot choice")
+	check(menu.status_label.text == recovered, "successful retry clears stale character error and restores actual recovery status",
+		{"status":menu.status_label.text})
+	var recovered_save := snapshot()
+	main = FileAccess.get_sha256(PATH)
+	check(recovered_save.get("receipts") == initial.get("receipts") and recovered_save.get("stash") == initial.get("stash")
+		and int(recovered_save.get("generation")) == int(initial.get("generation")) + 1,
+		"exactly one successful write preserves prior receipts and stash")
+	if not check(DirAccess.make_dir_absolute(blocked) == OK, "isolate second write failure"): return
+	check(await click(human) and menu.status_label.text == SAVE_ERROR and snapshot() == recovered_save,
+		"failed different choice does not replace the committed robot")
+	check(await click(robot) and menu.status_label.text == recovered and snapshot() == recovered_save
+		and FileAccess.get_sha256(PATH) == main, "reselecting the saved character clears canceled error with no write",
+		{"status":menu.status_label.text})
+	check(DirAccess.remove_absolute(blocked) == OK, "clean up isolated second write obstruction")
+
+func read_character_retry() -> void:
+	root.size = Vector2i(1280, 800)
+	if not check(change_scene_to_file(MENU) == OK and await wait_scene(MENU), "new process opens real front menu"): return
+	campaign = root.get_node("ArcCampaign")
+	var state := snapshot()
+	var appearance = preload("res://scripts/player/appearance_catalog.gd")
+	check(state.get("character_id") == appearance.ROBOT and appearance.active_id() == appearance.ROBOT
+		and current_scene.selection_summary.text.ends_with("机械骨骼"), "committed robot survives process restart")
+	check(state.get("receipts", {}).size() == 1 and state.get("receipts", {}).get("sortie-1", {}).get("outcome") == "abandoned"
+		and state.get("stash", {}).is_empty() and state.get("active", {}).is_empty(),
+		"restart preserves the exact unpaid result")

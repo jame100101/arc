@@ -5,6 +5,7 @@ const Missions = preload("res://scripts/campaign/mission_catalog.gd")
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
 const PROFILE_UNREADABLE := "玩家档案未能读取；仍可进入训练场。"
+const CHARACTER_SAVE_FAILED := "角色选择未保存，请重试。"
 var canvas: Control
 var map_buttons: Array[Button] = []
 var mission_previous: Button
@@ -304,9 +305,10 @@ func select_character(id:String)->void:
   return
  var error: Error = ArcCampaign.choose_character(id)
  if error!=OK:
-  status_label.text="角色选择未保存，请重试。"
+  status_label.text=CHARACTER_SAVE_FAILED
   return
  if Appearance.choose(id):
+  if status_label.text==CHARACTER_SAVE_FAILED: status_label.text=_idle_status()
   _refresh_character_selection()
 
 func _refresh_character_selection()->void:
