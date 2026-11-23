@@ -284,11 +284,19 @@ func _process(_delta:float)->void:
  elif state in [ResourceLoader.THREAD_LOAD_FAILED,ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
   _fail("加载失败，请重试。")
 func _unhandled_input(event:InputEvent)->void:
- # Loading-only local pad fallback. Do not mutate the shared InputMap or gameplay bindings.
- if not loading or event.is_echo():return
- var pad_cancel=event is InputEventJoypadButton and event.button_index==JOY_BUTTON_B and event.pressed
- if event.is_action_pressed("ui_cancel") or pad_cancel:
-  cancel_loading();get_viewport().set_input_as_handled()
+ # Menu-local pad fallback. Do not mutate the shared InputMap or gameplay bindings.
+ if event.is_echo():return
+ if loading:
+  var pad_cancel=event is InputEventJoypadButton and event.button_index==JOY_BUTTON_B and event.pressed
+  if event.is_action_pressed("ui_cancel") or pad_cancel:
+   cancel_loading();get_viewport().set_input_as_handled()
+  return
+ if not (event is InputEventJoypadButton and event.button_index==JOY_BUTTON_A and event.pressed):return
+ if event.is_action("ui_accept"):return
+ var button:=get_viewport().gui_get_focus_owner() as Button
+ if button==null or not canvas.is_ancestor_of(button) or not button.is_visible_in_tree() or button.disabled:return
+ get_viewport().set_input_as_handled()
+ button.pressed.emit()
 
 func select_character(id:String)->void:
  if loading:return
@@ -325,6 +333,11 @@ func _wire_focus()->void:
  if mission_previous != null:
   order.append(mission_previous)
   order.append(mission_next)
+  var row:=map_buttons[2]
+  row.focus_neighbor_right=row.get_path_to(mission_previous)
+  mission_previous.focus_neighbor_left=mission_previous.get_path_to(row)
+  mission_previous.focus_neighbor_right=mission_previous.get_path_to(mission_next)
+  mission_next.focus_neighbor_left=mission_next.get_path_to(mission_previous)
  order.append_array(character_buttons)
  if is_instance_valid(ridge_loadout_button) and ridge_loadout_button.visible:
   order.append(ridge_loadout_button)
