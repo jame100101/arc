@@ -139,11 +139,13 @@ func _physics_process(delta: float) -> void:
 	var target := _nearest_target()
 	var usable := enabled and not completed and _can_use(target)
 	var id := str(target.get("id", ""))
-	if not held or not usable or id != _active_id:
+	# A tap starts contact-timed loot; mission objectives keep their held input.
+	var is_pickup: bool = target.get("kind", "") == "weapon"
+	if not usable or id != _active_id or (not held and not is_pickup) or (is_pickup and _hold > HOLD_SECONDS + 0.9):
 		if not _active_id.is_empty() and is_instance_valid(melee): melee.cancel_pickup_motion()
 		_hold = 0.0
 		_active_id = ""
-	if pressed and usable and not _request_release:
+	if pressed and usable and not _request_release and _active_id.is_empty():
 		if target.kind in ["rifle", "armor"]:
 			_commit(target)
 			target = {}
@@ -262,7 +264,7 @@ func _publish(target: Dictionary) -> void:
 		"cargo":{"supplies":0, "battery":0}, "supplies":0, "battery":false,
 		"powered":powered, "extraction":extraction, "extraction_seconds":EXTRACT_SECONDS, "completed":completed,
 		"interaction_kind":kind, "interaction_id":str(target.get("id", "")), "interaction_name":action,
-		"interaction_requires_release":_request_release, "interaction_tap":kind in ["rifle","armor"],
+		"interaction_requires_release":_request_release, "interaction_tap":kind in ["rifle","armor","weapon"],
 		"interaction_finishing_pickup":kind == "weapon" and not _active_id.is_empty(),
 		"interaction_progress":clampf(_hold / HOLD_SECONDS, 0.0, 1.0), "interaction_ready":ready,
 		"target_world":marker, "target_label":label, "target_visible":not completed,
