@@ -210,6 +210,51 @@ func _enemy_failure() -> bool:
 		"actual return and fresh M6 deployment reset life, actors, waves and timer", _state()) \
 		and _pending([], 6, "retry earns nothing and keeps previous failed receipt")
 
+var dwell_edges: Array[Dictionary] = []
+var last_dwell := 0.0
+func _observe_dwell(state: Dictionary) -> void:
+	var p := float(state.get("extraction", 0))
+	var edge := ""
+	if p > 0.0 and last_dwell == 0.0: edge = "start"
+	elif p == 0.0 and last_dwell > 0.0: edge = "reset"
+	elif p >= 1.0 and last_dwell < 1.0: edge = "complete"
+	if not edge.is_empty():
+		var offset := player.global_position - EXIT
+		dwell_edges.append({"edge":edge, "physics":Engine.get_physics_frames(), "progress":p,
+			"from":last_dwell, "on_floor":player.is_on_floor(), "enabled":player.input_enabled,
+			"inside":absf(offset.x) <= 1.75 and absf(offset.z) <= 1.75 and absf(offset.y) < .55,
+			"position":str(player.global_position)})
+	last_dwell = p
+
+func _dwell_restart() -> bool:
+	if not await _grounded(Vector3(0,0,-9.9), "outside the north exit"): return false
+	if not check(float(mission.get("extraction")) == 0.0, "outside the boundary has zero accrual"): return false
+	mission.state_changed.connect(_observe_dwell)
+	if not await _grounded(EXIT, "first actual exit entry"): return false
+	if not check(dwell_edges.size() == 1 and dwell_edges[0].edge == "start"
+		and dwell_edges[0].inside and dwell_edges[0].on_floor and dwell_edges[0].enabled
+		and is_equal_approx(float(dwell_edges[0].progress), 1.0 / 180.0),
+		"observed first positive tick on grounded entry", {"edges":dwell_edges.duplicate(true)}): return false
+	if not await _grounded(Vector3(0,0,-9.9), "walked back across the boundary"): return false
+	if not check(dwell_edges.size() == 2 and dwell_edges[1].edge == "reset"
+		and not dwell_edges[1].inside and dwell_edges[1].on_floor and float(dwell_edges[1].progress) == 0.0
+		and float(dwell_edges[1].from) > 0.08 and float(dwell_edges[1].from) < 0.95,
+		"one physical exit resets a partial countdown, without waiting", {"edges":dwell_edges.duplicate(true)}): return false
+	if not _pending([EVENT], 5, "interrupted countdown never pays"): return false
+	if not await _grounded(EXIT, "second actual exit entry"): return false
+	if not check(dwell_edges.size() == 3 and dwell_edges[2].edge == "start"
+		and dwell_edges[2].inside and dwell_edges[2].on_floor
+		and is_equal_approx(float(dwell_edges[2].progress), 1.0 / 180.0),
+		"second entry starts from zero, not previously earned time", {"edges":dwell_edges.duplicate(true)}): return false
+	for i in 207:
+		if paused: break
+		await ticks()
+	var duration := int(dwell_edges[3].physics - dwell_edges[2].physics + 1) if dwell_edges.size() == 4 else -1
+	return check(paused and bool(mission.get("completed")) and dwell_edges.size() == 4
+		and dwell_edges[3].edge == "complete" and dwell_edges[3].inside and dwell_edges[3].on_floor
+		and duration in [180,181],
+		"full reaccrual takes 180 or 181 qualifying 60 Hz ticks", {"ticks":duration,"edges":dwell_edges.duplicate(true)})
+
 func _defend() -> bool:
 	if not await _arm() or not await _grounded(RELAY, "relay ring"): return false
 	if not await _wave(1, 2) or not await _wave(2, 3): return false
@@ -221,6 +266,7 @@ func _defend() -> bool:
 	if not _pending([EVENT], 5, "defense commit grants objective but no reward before exit"): return false
 	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"extraction": Vector2(0, -13)},
 		"extraction", "completed defense exposes north exit only"): return false
+	if mode == "dwell": return await _dwell_restart()
 	for point in [Vector3(0,0,-7), EXIT]:
 		if not await _grounded(point, "north exit approach"): return false
 	await ticks(48)
@@ -299,7 +345,7 @@ func run() -> void:
 			check(not ID in snapshot().get("unlocked_missions", [])
 				and not current_scene.entries.any(func(entry): return entry.get("mission_id", "") == ID),
 				"without M5 settlement M6 is not selectable")
-		"ridge":
+		"ridge", "dwell":
 			if await _deploy() and await _defend() and _settlement():
 				if not await _capture("02-ridge-settlement.png"): finish(); return
 				await return_after_settlement()

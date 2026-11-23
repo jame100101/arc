@@ -215,3 +215,15 @@ not target-system timing or video.
 - Isolated Linux pack contents and independent path/dimension read passed.
   This is not launch verification of the actual standalone executable.
   Normal-menu rendered composition and other platforms remain unverified.
+
+### Ridge extraction interruption and full dwell
+- Exact packaged game: `3f2473abb5839b0943f782c55782345aeacfd53d`, Godot 4.6.3 PCK SHA-256
+  `76d3e811c4d0f422ef7700c04c123de6cbe55f9221a311d9c6f6525fb0757860`.
+  Ordinary menu, rifle, waves and exit in the Linux cloud's headless mode with
+  synthetic input. The isolated seed contains five previously earned receipts.
+- After actual defense, the first grounded exit step started at one 60 Hz tick.
+  Walking out at 35% immediately reset the timer with no payout. Re-entry counted
+  a fresh 181 ticks (~3 seconds), paid one record and preserved all five prior
+  receipts. The no-source pack suite passed 50 checks. The retained source
+  runner's `--mode=dwell` watches the live state signal, with no mission logic
+  changes. This is not a video, human control session or native OS acceptance.
