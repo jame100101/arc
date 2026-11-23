@@ -237,7 +237,7 @@ func cancel_loading()->void:
  if not loading:return
  # The engine request may finish in cache; this menu no longer consumes it.
  loading=false;requested_path="";requested_mission="";_clear_ridge_loadout()
- _restore_buttons();status_label.text=_idle_status();start_button.grab_focus()
+ _restore_buttons();status_label.text=_idle_status();_update_selection_summary();start_button.grab_focus()
 func _clear_ridge_loadout()->void:
  ridge_loadout_choice=Missions.RIDGE_LOADOUT_BASIC
  requested_ridge_loadout=Missions.RIDGE_LOADOUT_BASIC
