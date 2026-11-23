@@ -255,6 +255,58 @@ func _dwell_restart() -> bool:
 		and duration in [180,181],
 		"full reaccrual takes 180 or 181 qualifying 60 Hz ticks", {"ticks":duration,"edges":dwell_edges.duplicate(true)})
 
+var pause_dwell_samples: Array[float] = []
+
+func _observe_pause_dwell(state: Dictionary) -> void:
+	var progress := float(state.get("extraction", 0.0))
+	if pause_dwell_samples.is_empty() or progress != pause_dwell_samples[-1]:
+		pause_dwell_samples.append(progress)
+
+func _dwell_pause() -> bool:
+	for point in [Vector3(0,0,-9.9), EXIT]:
+		if not await _grounded(point, "pause test north exit"): return false
+	var hud := mission.get_node("HUD")
+	for i in 90:
+		if float(mission.get("extraction")) >= 0.35: break
+		await ticks()
+	await tap_key(KEY_ESCAPE)
+	var frozen := float(mission.get("extraction"))
+	var profile_before := snapshot().duplicate(true)
+	if not check(paused and hud.get("_menu") == "pause" and frozen >= 0.20 and frozen <= 0.70,
+		"ordinary Escape pauses an active extraction countdown", {"fraction":frozen,"paused":paused,"menu":hud.get("_menu")}): return false
+	var at_pause := Engine.get_physics_frames()
+	await ticks(200)
+	var elapsed := Engine.get_physics_frames() - at_pause
+	if not check(paused and elapsed >= 200 and float(mission.get("extraction")) == frozen
+		and snapshot() == profile_before and not mission.get("completed"),
+		"paused engine ticks do not advance, reset or pay the extraction",
+		{"ticks":elapsed,"before":frozen,"after":mission.get("extraction")}): return false
+	var resume: Button
+	for node in hud.find_children("*", "Button", true, false):
+		if node.is_visible_in_tree() and node.text.contains("RESUME"):
+			resume = node
+			break
+	pause_dwell_samples = [frozen]
+	mission.state_changed.connect(_observe_pause_dwell)
+	if not check(await click(resume) and not paused and player.input_enabled
+		and snapshot() == profile_before, "visible Resume restores control to the same unpaid sortie"): return false
+	for i in 190:
+		if paused: break
+		await ticks()
+	mission.state_changed.disconnect(_observe_pause_dwell)
+	var cadence := true
+	for i in range(1, pause_dwell_samples.size()):
+		var expected := minf(1.0, pause_dwell_samples[i - 1] + 1.0 / 180.0)
+		if not is_equal_approx(pause_dwell_samples[i], expected): cadence = false
+	var remaining := ceili((1.0 - frozen) * 180.0)
+	var actual := pause_dwell_samples.size() - 1
+	return check(paused and bool(mission.get("completed")) and cadence
+		and actual in [remaining - 1, remaining, remaining + 1] and pause_dwell_samples[-1] == 1.0,
+		"only the remaining normal dwell increments earn settlement",
+		{"start":frozen,"first_active":pause_dwell_samples[1] if actual > 0 else -1.0,
+		 "expected_steps":remaining,"actual_steps":actual})
+
+
 func _defend() -> bool:
 	if not await _arm() or not await _grounded(RELAY, "relay ring"): return false
 	if not await _wave(1, 2) or not await _wave(2, 3): return false
@@ -266,6 +318,7 @@ func _defend() -> bool:
 	if not _pending([EVENT], 5, "defense commit grants objective but no reward before exit"): return false
 	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"extraction": Vector2(0, -13)},
 		"extraction", "completed defense exposes north exit only"): return false
+	if mode == "dwell-pause": return await _dwell_pause()
 	if mode == "dwell": return await _dwell_restart()
 	for point in [Vector3(0,0,-7), EXIT]:
 		if not await _grounded(point, "north exit approach"): return false
@@ -345,7 +398,7 @@ func run() -> void:
 			check(not ID in snapshot().get("unlocked_missions", [])
 				and not current_scene.entries.any(func(entry): return entry.get("mission_id", "") == ID),
 				"without M5 settlement M6 is not selectable")
-		"ridge", "dwell":
+		"ridge", "dwell", "dwell-pause":
 			if await _deploy() and await _defend() and _settlement():
 				if not await _capture("02-ridge-settlement.png"): finish(); return
 				await return_after_settlement()

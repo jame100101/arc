@@ -227,3 +227,15 @@ not target-system timing or video.
   receipts. The no-source pack suite passed 50 checks. The retained source
   runner's `--mode=dwell` watches the live state signal, with no mission logic
   changes. This is not a video, human control session or native OS acceptance.
+
+### Ridge extraction pause and resume
+- At 35.56% of the north exit countdown, Escape opened the actual pause
+  menu. Over 200 engine physics ticks, the progress and unpaid save
+  snapshot stayed unchanged. Clicking the visible Resume button restored
+  control in the same sortie. Only the remaining 117 normal dwell ticks
+  settled it, with one reward; a separate process read back the result.
+- Retained as `--mode=dwell-pause`. Source 43/43 at the `0ab116e` base,
+  pack-only 44/44 on the same `3f2473a` resource pack above, and pack
+  readback 4/4. These are headless synthetic-input checks; production
+  logic, native platforms, physical controllers and visual evidence
+  are unchanged.
