@@ -13,6 +13,7 @@ const NORTH_ANCHOR := Vector3(29, 0, 22)
 const SOUTH_ANCHOR := Vector3(29, 0, 25)
 const VISUAL_SIZE := Vector2i(1280, 800)
 var visual_dir := ""
+const PineSurveyRoute = preload("res://tests/pine_survey_route.gd")
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -48,157 +49,28 @@ func capture_if_requested(filename: String) -> bool:
 		"saved and reloaded PNG: " + filename, {"path":file, "save_error":saved, "load_error":reread})
 
 func deploy_survey() -> bool:
-	var profile := snapshot()
-	if not check("pine_recovery" in profile.get("completed_missions", [])
-		and "pine_relay" in profile.get("completed_missions", [])
-		and SURVEY in profile.get("unlocked_missions", [])
-		and int(profile.get("stash", {}).get(REPORT, 0)) == 0
-		and profile.get("receipts", {}).size() == 2,
-		"actual earlier settlements unlocked the survey without granting its reward",
-		{"receipts":profile.get("receipts",{}), "unlocked":profile.get("unlocked_missions",[])}): return false
-	var menu := current_scene
-	var row := menu.find_child("Map_campaign", true, false) as Button
-	var next := menu.find_child("MissionNext", true, false) as Button
-	if not check(await click(row) and str(menu.entries[menu.selected].id) == "pine_relay",
-		"compact mission row initially selects the second action"): return false
-	if not check(await click(next) and str(menu.entries[menu.selected].id) == SURVEY,
-		"actual next-mission button selects the third action"): return false
-	if not check(await click(menu.start_button) and await wait_scene(FOREST),
-		"actual Start loads the existing Pine scene in survey mode"): return false
-	mission = current_scene
-	player = mission.get_node("Player")
-	await ticks(12)
-	return check(player.input_enabled and not paused and bool(mission.get_ui_state().get("survey_run", false))
-		and snapshot().get("active", {}).get("mission_id") == SURVEY,
-		"live survey accepts player input and is bound to the correct durable sortie",
-		{"point":str(player.global_position), "active":snapshot().get("active",{})})
+	return await PineSurveyRoute.deploy_survey(self)
 
 func precise_move(goal: Vector3, label: String) -> bool:
-	for i in 520:
-		var delta := goal - player.global_position
-		delta.y = 0.0
-		if delta.length() < 0.25: break
-		var local := delta.rotated(Vector3.UP, -player.get_camera_yaw())
-		push_key(KEY_A, local.x < -0.10)
-		push_key(KEY_D, local.x > 0.10)
-		push_key(KEY_W, local.z < -0.10)
-		push_key(KEY_S, local.z > 0.10)
-		await ticks()
-	for key: Key in MOVE: push_key(key, false)
-	await ticks(8)
-	var here := player.global_position
-	var error := Vector2(here.x-goal.x, here.z-goal.z).length()
-	return check(player.is_on_floor() and error < 0.45, "WASD reached " + label,
-		{"point":str(here),"error_m":error})
+	return await PineSurveyRoute.precise_move(self, goal, label)
 
 func aim_at(point: Vector3, count: int) -> void:
-	# CameraRig is the project's supported test seam for relative look.
-	# Actual right-button input activates the same Focus path as ordinary play.
-	var rig: CameraRig = player.get_node("CameraRig")
-	var camera := rig.get_camera()
-	for i in count:
-		var d := (point-camera.global_position).normalized()
-		rig.add_look(clampf(wrapf(atan2(-d.x,-d.z)-rig.yaw,-PI,PI),-0.28,0.28),
-			clampf(asin(d.y)-rig.pitch,-0.22,0.22))
-		await ticks()
+	await PineSurveyRoute.aim_at(self, point, count)
 
 func progress() -> float:
-	return float(mission.get_ui_state().get("interaction_progress", 0.0))
+	return PineSurveyRoute.progress(self)
 
 func pending(required: Array, label: String) -> bool:
-	var profile := snapshot()
-	var active: Dictionary = profile.get("active", {})
-	var state: Dictionary = mission.get_ui_state()
-	return check(active.get("mission_id") == SURVEY and active.get("interactions", []) == required
-		and not active.get("extraction_confirmed", false) and not mission.completed
-		and int(state.get("survey_count", -1)) == required.size()
-		and float(state.get("extraction", 0.0)) <= 0.001
-		and int(profile.get("stash", {}).get(REPORT,0)) == 0
-		and profile.get("receipts", {}).size() == 2, label, {"active":active, "state":state})
+	return PineSurveyRoute.pending(self, required, label)
 
 func observe(anchor: Vector3, expected: Array, interruptions: bool) -> bool:
-	var ground: Dictionary = mission.stage.sample_ground(anchor)
-	if not check(not ground.is_empty(), "survey station exists over real terrain", {"anchor":str(anchor)}): return false
-	var point: Vector3 = ground.position + Vector3.UP * 1.10
-	var rig: CameraRig = player.get_node("CameraRig")
-	if not check(mission.get_ui_state().get("interaction_kind") == "survey",
-		"existing HUD slot prompts optical survey instead of ordinary E pickup", {"state":mission.get_ui_state()}): return false
-	if interruptions:
-		await aim_at(point, 38)
-		await tap_key(KEY_E)
-		await aim_at(point, 110)
-		if not check(not rig.is_focusing() and progress() <= 0.001,
-			"centering the lens or pressing E without Focus cannot accumulate progress",
-			{"progress":progress()}): return false
-		if not pending([], "unfocused view and E produce no durable objective"): return false
-		_mouse_edge(MOUSE_BUTTON_RIGHT, true)
-		await aim_at(point, 42)
-		if not check(rig.is_focusing() and progress() > 0.10 and progress() < 0.80,
-			"real right-button Focus accumulates but does not skip the dwell", {"progress":progress()}): return false
-		if not await capture_if_requested("01-survey-focus.png"): return false
-		_mouse_edge(MOUSE_BUTTON_RIGHT, false)
-		await aim_at(point, 3)
-		if not check(not rig.is_focusing() and progress() <= 0.001,
-			"releasing right button while centered clears the optical timer", {"progress":progress()}): return false
-		_mouse_edge(MOUSE_BUTTON_RIGHT, true)
-		await aim_at(point, 42)
-		if not check(rig.is_focusing() and progress() > 0.10 and progress() < 0.80,
-			"re-focus starts a fresh partial dwell", {"progress":progress()}): return false
-		await aim_at(point + Vector3(0,0,6), 18)
-		if not check(rig.is_focusing() and progress() <= 0.001,
-			"turning away clears progress even while right button is held", {"progress":progress()}): return false
-		if not pending([], "both interrupted holds leave no durable objective"): return false
-	_mouse_edge(MOUSE_BUTTON_RIGHT, true)
-	# Observe until the named station actually commits. A timeout is a test error;
-	# the only inputs here are camera look plus the physical RMB event.
-	for i in 9:
-		await aim_at(point, 16)
-		if snapshot().get("active", {}).get("interactions", []) == expected: break
-	_mouse_edge(MOUSE_BUTTON_RIGHT, false)
-	await ticks(4)
-	return pending(expected, "uninterrupted focus commits only " + str(expected.back()))
+	return await PineSurveyRoute.observe(self, anchor, expected, interruptions, capture_if_requested)
 
 func drive_survey() -> bool:
-	await check_live_backpack("观测点 0/2", "M3 initial")
-	for waypoint: Array in [
-		[Vector3(17.7,0,34),"trail above camp"], [Vector3(17.2,0,31),"cache trail"],
-		[Vector3(17.8,0,27.7),"creek trail"], [RELAY_JUNCTION,"old relay junction"],
-		[EXIT,"north exit before observations"]
-	]:
-		if not await precise_move(waypoint[0], waypoint[1]): return false
-	await ticks(265)
-	if not pending([], "unobserved north exit cannot start a settlement"): return false
-	if not await precise_move(RELAY_JUNCTION, "east survey junction"): return false
-	if not await precise_move(NORTH_STOP, "north approach without stopping to scan"): return false
-	if not await precise_move(SOUTH_STOP, "south station first"): return false
-	if not await observe(SOUTH_ANCHOR, [SOUTH], true): return false
-	await check_live_backpack("观测点 1/2", "M3 after first observation")
-	if not await precise_move(NORTH_STOP, "north station second"): return false
-	if not await observe(NORTH_ANCHOR, [SOUTH, NORTH], false): return false
-	await check_live_backpack("观测点 2/2", "M3 after both observations")
-	if not await precise_move(RELAY_JUNCTION, "west return junction"): return false
-	if not await precise_move(EXIT, "north exit after both observations"): return false
-	await ticks(265)
-	return check(mission.completed and mission.extraction >= 1.0,
-		"physical north exit dwell completes the two-observation sortie",
-		{"point":str(player.global_position),"state":mission.get_ui_state()})
+	return await PineSurveyRoute.drive_survey(self, observe)
 
 func survey_receipt(label: String) -> bool:
-	var profile := snapshot()
-	var receipts: Dictionary = profile.get("receipts", {})
-	var stash: Dictionary = profile.get("stash", {})
-	var receipt: Dictionary = campaign.get("receipt")
-	var prizes: Dictionary = receipt.get("rewards", {})
-	var surveys := 0
-	for value: Dictionary in receipts.values():
-		if value.get("mission_id") == SURVEY and value.get("outcome") == "extracted":
-			surveys += 1
-	return check(profile.get("active", {}).is_empty() and receipts.size() == 3 and surveys == 1
-		and SURVEY in profile.get("completed_missions", []) and receipt.get("mission_id") == SURVEY
-		and receipt.get("outcome") == "extracted" and prizes.size() == 1
-		and int(prizes.get(REPORT,0)) == 1 and int(stash.get(REPORT,0)) == 1
-		and int(stash.get("relay_record",0)) == 1 and int(stash.get("pine_recovery_token",0)) == 1,
-		label, {"receipt":receipt,"num_receipts":receipts.size(),"stash":stash})
+	return PineSurveyRoute.survey_receipt(self, label)
 
 func finish() -> void:
 	for key: Key in keys.keys(): push_key(key,false)
