@@ -104,10 +104,13 @@ func marker_inside_circle(world: Vector3) -> bool:
 func live_markers(state: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not is_instance_valid(mission) or not is_instance_valid(player) or not map_ready: return result
-	var survey_provider := bool(state.get("survey_run", false)) and mission.has_method("survey_minimap_markers")
-	if survey_provider or mission.has_method("minimap_markers"):
-		var markers: Array = mission.survey_minimap_markers() if survey_provider else mission.minimap_markers()
-		for marker: Dictionary in markers:
+	var provider := &"minimap_markers"
+	if state.get("survey_run", false) and mission.has_method(&"survey_minimap_markers"):
+		provider = &"survey_minimap_markers"
+	elif state.get("relay_run", false) and mission.has_method(&"relay_minimap_markers"):
+		provider = &"relay_minimap_markers"
+	if mission.has_method(provider):
+		for marker: Dictionary in mission.call(provider):
 			var world: Vector3 = marker.world
 			if world.is_finite() and marker_inside_circle(world):
 				result.append({"id": marker.id, "kind": marker.kind, "world": world,

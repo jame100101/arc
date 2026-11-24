@@ -227,6 +227,19 @@ func survey_minimap_markers() -> Array[Dictionary]:
 	if station.is_empty(): return []
 	return [{"id": station.id, "kind": "console", "world": station.point, "active": true}]
 
+# Relay has two ordered objectives and a gated camp exit. Optional scene
+# equipment is not in this marker source (it was not in the old fallback).
+func relay_minimap_markers() -> Array[Dictionary]:
+	if not _return_route or not ready_for_play or completed or not _character_can_act() or ArcCampaign.has_outcome(self):
+		return []
+	if _can_extract():
+		return [{"id": "extraction", "kind": "exit", "world": EXIT_CENTER, "active": true}]
+	var objective := CampaignCatalog.RELAY_CACHE if powered else CampaignCatalog.RELAY_EVENT
+	for target in _targets:
+		if target.id == objective and not target.taken:
+			return [{"id": objective, "kind": target.kind, "world": target.point, "active": true}]
+	return []
+
 func _survey_near(station: Dictionary) -> bool:
 	var offset: Vector3 = player.global_position - station.ground
 	return absf(offset.y) <= 0.65 and Vector2(offset.x, offset.z).length_squared() <= SURVEY_REACH * SURVEY_REACH
