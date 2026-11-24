@@ -362,3 +362,19 @@ not target-system timing or video.
   on an already active M1 recovers once as abandoned, unpaid (9 checks).
   Existing character-write retry and recovery regressions passed 13/21.
   No native controls, rendered pixels or exports were tested.
+
+### Pine interaction tells players when a held button needs a new press
+- Starting a hold outside the M2 relay's reach or returning after breaking
+  a hold correctly required a new press, but the existing prompt still
+  looked ready to continue the current hold. Pine now supplies the existing
+  release/repress cue when a held interaction has no claim on the current
+  target. An in-progress hold or contact-timed pickup retains its behavior;
+  M3 optical aim uses its own release state. Input rules, layout and saving
+  are unchanged.
+- On the live M2 route, both misleading states reproduced at zero progress
+  (old 38/40). Fixed synthetic keyboard E and controller X routes passed
+  40 each, including no remote activation, uninterrupted legitimate hold,
+  steps out of and back into reach, a normal new press and settlement.
+  Ordinary M1 and M3 passed 25/37. Final profiles match the corresponding
+  old runs byte-for-byte. Godot 4.6.3 Linux headless; no physical gamepad,
+  rendered HUD pixels or platform build claimed.

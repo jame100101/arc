@@ -580,10 +580,15 @@ func get_ui_state() -> Dictionary:
 			marker = EXIT_CENTER + Vector3.UP
 			marker_label = "北侧撤离区"
 	var surveying: bool = target.get("kind", "") == "survey"
+	var target_id := str(target.get("id", ""))
+	# A press started out of reach, or held through target loss, never
+	# acquires this target. Tell the player why no progress starts.
+	var held_without_target := (_press_down and Input.is_action_pressed("interact")
+		and not target_id.is_empty() and target_id != _active_id and target_id != _pickup_id)
 	return {"survey_run": _survey_run, "survey_count": _survey_done.size(), "relay_run": _return_route, "objective_zh": localized[step], "objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 1 if _return_route else 2, "supplies": cargo, "battery": battery,
 		"interaction_name": label, "interaction_progress": clampf(_survey_elapsed / SURVEY_SECONDS if surveying else _hold / HOLD_SECONDS, 0, 1),
-		"interaction_id": str(target.get("id", "")), "interaction_kind": str(target.get("kind", "")), "interaction_hold_seconds": SURVEY_SECONDS if surveying else HOLD_SECONDS,
-		"interaction_requires_release": _survey_requires_release if surveying else _require_interact_release, "interaction_tap": not surveying and not target.is_empty() and target.get("kind", "") != "console",
+		"interaction_id": target_id, "interaction_kind": str(target.get("kind", "")), "interaction_hold_seconds": SURVEY_SECONDS if surveying else HOLD_SECONDS,
+		"interaction_requires_release": _survey_requires_release if surveying else (_require_interact_release or held_without_target), "interaction_tap": not surveying and not target.is_empty() and target.get("kind", "") != "console",
 		"interaction_finishing_pickup": not _pickup_id.is_empty() and target.get("id","") == _pickup_id,
 		"interaction_ready": (_character_can_act() if surveying else _can_use(target)) and not completed, "target_world": marker,
 		"target_label": marker_label, "target_visible": not completed, "extraction": extraction, "completed": completed,

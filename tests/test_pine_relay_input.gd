@@ -43,10 +43,19 @@ func deploy_relay() -> bool:
 		and planar_delta < 0.75 and exit_error < 0.75, "Mission 2 opens at camp, with distinct durable sortie and extraction at camp",
 		{"active":active, "spawn":str(player.global_position), "exit":str(exit_point)})
 
+func press_interact(down: bool) -> void:
+	if mode != "relay-held-pad":
+		push_key(KEY_E, down)
+		return
+	var event := InputEventJoypadButton.new()
+	event.button_index = JOY_BUTTON_X
+	event.pressed = down
+	Input.parse_input_event(event)
+
 func hold_e(n: int) -> void:
-	push_key(KEY_E, true)
+	press_interact(true)
 	await ticks(n)
-	push_key(KEY_E, false)
+	press_interact(false)
 	await ticks(4)
 
 func expect_pending(required: Array, label: String) -> bool:
@@ -70,13 +79,44 @@ func drive_relay() -> bool:
 	await hold_e(2)
 	if not expect_pending([], "data cache does not commit before the relay is online"): return false
 	if not await move_to(Vector3(17.8, 0, 27.7), "creek trail"): return false
+	if mode in ["relay-held-entry", "relay-held-pad"]:
+		# A hold begun out of range never activates the relay on approach.
+		press_interact(true)
+		await ticks(3)
 	if not await move_to(RELAY_APPROACH, "relay face"): return false
+	if mode in ["relay-held-entry", "relay-held-pad"]:
+		await ticks(85)
+		var held_prompt: Dictionary = mission.get_ui_state()
+		check(held_prompt.get("interaction_id") == "console" and held_prompt.get("interaction_ready")
+			and held_prompt.get("interaction_requires_release") and held_prompt.get("interaction_progress") == 0.0,
+			"relay prompts release/repress for a hold that began out of range",
+			{"requires_release":held_prompt.get("interaction_requires_release"),"progress":held_prompt.get("interaction_progress")})
+		if not expect_pending([], "holding E while approaching never activates the relay"): return false
+		press_interact(false)
+		await ticks(3)
+		check(mission.get_ui_state().get("interaction_requires_release") == false,
+			"release restores the ordinary held-interaction prompt")
 	var prompt: Dictionary = mission.get_ui_state()
 	if not check(prompt.get("interaction_id") == "console" and bool(prompt.get("interaction_ready", false)),
 		"Mission 2 starts with an actionable relay even without Mission 1 supplies",
 		{"id":prompt.get("interaction_id"),"status":prompt.get("status")}): return false
 	await hold_e(2)
 	if not expect_pending([], "short E tap does not activate the relay"): return false
+	if mode in ["relay-held-entry", "relay-held-pad"]:
+		press_interact(true)
+		await ticks(24)
+		var moving: Dictionary = mission.get_ui_state()
+		check(moving.get("interaction_progress",0.0) > 0.0 and not moving.get("interaction_requires_release"),
+			"a legitimate console hold progresses without a false release prompt")
+		if not await move_to(Vector3(20.0, 0, 20.0), "step out of relay reach mid hold", 0.30): return false
+		if not await move_to(RELAY_APPROACH, "return to relay while keeping E held"): return false
+		var retry: Dictionary = mission.get_ui_state()
+		check(retry.get("interaction_id") == "console" and retry.get("interaction_ready")
+			and retry.get("interaction_requires_release") and retry.get("interaction_progress") == 0.0,
+			"interrupted hold asks for a new press on return",
+			{"requires_release":retry.get("interaction_requires_release"),"progress":retry.get("interaction_progress")})
+		press_interact(false)
+		await ticks(3)
 	await hold_e(88)
 	if not expect_pending(["console"], "held E activates relay first without settling or granting the cache"): return false
 	# Return along the same physical trail, skipping cache input on this pass.
@@ -139,7 +179,7 @@ func run() -> void:
 	if not check(campaign != null, "campaign singleton available"): finish(); return
 	match mode:
 		"locked": expect_locked()
-		"relay":
+		"relay", "relay-held-entry", "relay-held-pad":
 			if await deploy_relay() and await drive_relay():
 				check_relay_receipt("first successful relay record settled exactly once")
 				await return_after_settlement()
