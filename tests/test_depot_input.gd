@@ -181,6 +181,7 @@ func drive_depot(leave_during_dwell := false) -> bool:
 			"both committed objectives and partial dwell are still unpaid", {"dwell":countdown,"active":active}):
 			return false
 		return await abandon() and _saved_abandon()
+	if mode == "grounded" and not await interrupt_exit_dwell_with_jump(1.75, 0.55): return false
 	# Wait by process frame, not physics, so a success-induced pause cannot hang the test.
 	for i in 205:
 		if paused: break
@@ -258,7 +259,7 @@ func run() -> void:
 			check(not DEPOT_ID in snapshot().get("unlocked_missions", [])
 				and not current_scene.entries.any(func(entry): return entry.get("mission_id", "") == DEPOT_ID),
 				"without M3 settlement the switchyard is not selectable")
-		"depot":
+		"depot", "grounded":
 			if await deploy_depot() and await drive_depot() and _settlement("first depot success grants one dispatch reward"):
 				if not visual_dir.is_empty():
 					var button := find_settlement_return()

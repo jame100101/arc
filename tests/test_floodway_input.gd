@@ -139,6 +139,7 @@ func _finish_at_exit() -> bool:
 	var countdown := float(mission.get("extraction"))
 	if not check(countdown > 0.1 and countdown < 0.95 and not paused,
 		"physical exit starts a dwell, not instant settlement", {"fraction": countdown}): return false
+	if mode == "grounded" and not await interrupt_exit_dwell_with_jump(1.75, 0.55): return false
 	for i in 205:
 		if paused: break
 		await ticks()
@@ -238,8 +239,8 @@ func run() -> void:
 			check(not FLOODWAY_ID in snapshot().get("unlocked_missions", [])
 				and not current_scene.entries.any(func(entry): return entry.get("mission_id", "") == FLOODWAY_ID),
 				"without M4 settlement floodway is not selectable")
-		"east", "west":
-			if await _deploy() and await _walk_clean(mode) and _settlement("first crossing grants one floodway survey report"):
+		"east", "west", "grounded":
+			if await _deploy() and await _walk_clean("west" if mode == "grounded" else mode) and _settlement("first crossing grants one floodway survey report"):
 				if not visual_dir.is_empty():
 					var button := find_settlement_return()
 					if not check(button != null and button.name == "CampaignReturn" and button.is_visible_in_tree(),

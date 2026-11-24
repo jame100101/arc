@@ -1,4 +1,6 @@
 extends Node3D
+
+const ExitDwellTick = preload("res://scripts/game/post_movement_tick.gd")
 ## Floodway: a continuous grounded traversal, not an interaction prompt.
 signal map_ready
 signal state_changed(state: Dictionary)
@@ -31,6 +33,7 @@ var completed := false
 var extraction := 0.0
 var EXIT_CENTER := Vector3.ZERO
 var _spawn := Vector3.ZERO
+var _exit_publish_target: Dictionary = {}
 var _request_release := false
 var _pressed_last := false
 var _active_id := ""
@@ -72,6 +75,11 @@ func _ready() -> void:
 		dialog.popup_centered.call_deferred()
 		return
 	ready_for_play = true
+	var exit_dwell_tick := ExitDwellTick.new()
+	exit_dwell_tick.name = "ExitDwellTick"
+	exit_dwell_tick.process_physics_priority = player.process_physics_priority + 1
+	exit_dwell_tick.evaluate = _advance_extraction
+	add_child(exit_dwell_tick)
 	_publish({})
 	map_ready.emit()
 
@@ -167,6 +175,12 @@ func _physics_process(delta: float) -> void:
 			_commit(target)
 			target = {}
 			cancel_interaction()
+	_exit_publish_target = target
+
+func _advance_extraction(delta: float) -> void:
+	if not ready_for_play: return
+	var dt := clampf(delta, 0.0, 0.05)
+	var enabled: bool = player.input_enabled and _character_can_act() and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
 	if not completed:
 		if enabled and crossed and _in_exit():
 			extraction = minf(1.0, extraction + dt / EXTRACT_SECONDS)
@@ -175,7 +189,7 @@ func _physics_process(delta: float) -> void:
 				mission_completed.emit()
 		else:
 			extraction = 0.0
-	_publish(target)
+	_publish(_exit_publish_target)
 
 func _in_exit() -> bool:
 	var offset := player.global_position - EXIT_CENTER

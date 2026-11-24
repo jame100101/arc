@@ -330,3 +330,17 @@ not target-system timing or video.
   single normal reward after landing. Run `test_normal_sortie.gd --mode=grounded`.
   Ordinary M1/M2/M3 routes and a new-process M1 readback also passed. No rendered
   pixels, physical controls, native devices or exports were tested.
+
+### Later exits use current-tick ground contact too
+- Depot, Floodway and Ridge already required ground contact, but sampled it
+  before player movement. Genuine last-tick jumps in normal M4, M5 west, and M6
+  main routes all reached the air and erroneously got paid on the old source.
+- These three maps now leave their objective/input updates in place and check
+  the exit after the player's physics update. The existing bounds, uninterrupted
+  three-second timer, input and mission requirements, payout, and UI stay.
+  The Ridge optional route shares this exit code. Pine and training are untouched.
+- Reproduce through the ordinary menu and inputs via `--mode=grounded` with
+  `test_depot_input.gd`, `test_floodway_input.gd` (west), and
+  `test_ridge_input.gd`, using isolated profiles with the preceding missions
+  cleared. Godot 4.6.3 headless synthetic input is not a native/pixel acceptance
+  or a packaged build.

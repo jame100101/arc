@@ -326,6 +326,7 @@ func _defend() -> bool:
 	var fraction := float(mission.get("extraction"))
 	if not check(not paused and fraction > 0.08 and fraction < 0.95,
 		"real extraction starts a dwell and not instantaneous settlement", {"dwell": fraction}): return false
+	if mode == "grounded" and not await interrupt_exit_dwell_with_jump(1.75, 0.55): return false
 	for i in 207:
 		if paused: break
 		await ticks()
@@ -398,7 +399,7 @@ func run() -> void:
 			check(not ID in snapshot().get("unlocked_missions", [])
 				and not current_scene.entries.any(func(entry): return entry.get("mission_id", "") == ID),
 				"without M5 settlement M6 is not selectable")
-		"ridge", "dwell", "dwell-pause":
+		"ridge", "dwell", "dwell-pause", "grounded":
 			if await _deploy() and await _defend() and _settlement():
 				if not await _capture("02-ridge-settlement.png"): finish(); return
 				await return_after_settlement()

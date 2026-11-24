@@ -140,22 +140,24 @@ func live_route() -> bool:
 	return check(mission.completed and mission.extraction >= 1.0, "physical presence completed extraction without forced state",
 		{"cargo": mission.cargo, "powered": mission.powered, "countdown": mission.extraction, "status": mission.get_ui_state().get("status")})
 
-func interrupt_exit_dwell_with_jump() -> bool:
+func interrupt_exit_dwell_with_jump(half_width := 2.4, height := 0.6) -> bool:
 	# Commit no state: ordinary keyboard input at the last grounded tick, at
 	# the center of the real exit, where a low rising player is still in bounds.
-	for i in 250:
-		if mission.extraction >= 0.996: break
+	var dwell_frames := int(round(60.0 * mission.EXTRACT_SECONDS))
+	var near_end := 1.0 - 1.0 / (2.0 * dwell_frames)
+	for i in dwell_frames:
+		if mission.extraction >= near_end or paused: break
 		await ticks()
 	var p := player.global_position
 	var progress: float = mission.extraction
-	if not check(player.is_on_floor() and progress >= 0.996 and progress < 1.0,
+	if not check(player.is_on_floor() and progress >= near_end and progress < 1.0,
 		"normal exit dwell one tick short of completion", {"progress":progress,"p":str(p)}): return false
 	push_key(KEY_SPACE, true)
 	await ticks()
 	push_key(KEY_SPACE, false)
 	var jumped := not player.is_on_floor()
 	var delta: Vector3 = player.global_position - mission.EXIT_CENTER
-	if not check(jumped and absf(delta.x) <= 2.4 and absf(delta.z) <= 2.4 and absf(delta.y) < 0.6,
+	if not check(jumped and absf(delta.x) <= half_width and absf(delta.z) <= half_width and absf(delta.y) < height,
 		"actual Space jump is airborne while still within exit bounds",
 		{"point":str(player.global_position),"delta":str(delta)}): return false
 	if not check(not mission.completed and mission.extraction == 0.0 and campaign.get("receipt").is_empty()
@@ -170,7 +172,7 @@ func interrupt_exit_dwell_with_jump() -> bool:
 		await ticks()
 	if not check(frames_airborne > 3 and player.is_on_floor() and mission.extraction < 0.02,
 		"continued flight gives no dwell and landing starts from zero", {"airborne":frames_airborne}): return false
-	await ticks(220)
+	await ticks(dwell_frames - 20)
 	return check(mission.extraction > 0.85 and not mission.completed and campaign.get("receipt").is_empty(),
 		"landing requires a new full dwell before settlement", {"progress":mission.extraction})
 
