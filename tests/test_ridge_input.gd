@@ -98,31 +98,7 @@ func _arm() -> bool:
 	return check(bool(firearm.get_state().equipped), "ordinary 5 equipped rifle")
 
 func _fire_at(guard: Node3D) -> bool:
-	var firearm: Node3D = mission.firearm
-	var rig: CameraRig = player.get_node("CameraRig")
-	var camera := rig.get_camera()
-	var old_hits: int = int(firearm.get_state().hits)
-	_mouse_edge(MOUSE_BUTTON_RIGHT, true)
-	for shot in 8:
-		for i in 15:
-			var aim := (guard.global_position + Vector3.UP * 0.88 - camera.global_position).normalized()
-			var target_yaw := atan2(-aim.x, -aim.z)
-			# Engine camera seam only; raw LMB triggers the production camera+muzzle ray.
-			rig.add_look(clampf(wrapf(target_yaw - rig.yaw, -PI, PI), -0.28, 0.28),
-				clampf(asin(aim.y) - rig.pitch, -0.22, 0.22))
-			await ticks()
-		_mouse_edge(MOUSE_BUTTON_LEFT, true)
-		await ticks(5)
-		_mouse_edge(MOUSE_BUTTON_LEFT, false)
-		await ticks(11)
-		if guard.current_state() == guard.Brain.State.DEAD or paused: break
-	_mouse_edge(MOUSE_BUTTON_RIGHT, false)
-	if paused: return check(false, "relay actor stopped fire via actual outcome", _state())
-	return check(guard.current_state() == guard.Brain.State.DEAD and guard.accepted_hits >= 2
-		and int(firearm.get_state().hits) > old_hits and firearm.last_hit.get("collider") == guard,
-		"ordinary LMB makes real rifle hits and defeats one generated scout",
-		{"hits_before": old_hits, "hits_after": firearm.get_state().hits, "scout_hits": guard.accepted_hits,
-		 "scout_pos": str(guard.global_position), "player": _state()})
+	return await preload("res://tests/ridge_combat_route.gd").fire_at(self, guard, _state)
 
 func _wave(index: int, count: int) -> bool:
 	for i in 380:
