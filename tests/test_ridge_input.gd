@@ -172,12 +172,40 @@ func _pause_leave_probe() -> bool:
 		and mission.get("_actors").is_empty(), "redeploy clears actual actors, waves and timer", _state()) \
 		and _pending([], 6, "new sortie is empty and did not pay predecessor")
 
+class BlockFailureReceiptOnce extends RefCounted:
+	var inner: RefCounted
+	var sortie_id := ""
+	var attempts := 0
+	var result := OK
+	func write_profile(doc: Dictionary) -> Error:
+		var pending: Dictionary = doc.get("receipts", {}).get(sortie_id, {})
+		if attempts > 0 or pending.get("outcome") != "failed":
+			return inner.write_profile(doc)
+		var obstruction := ProjectSettings.globalize_path("user://arc_campaign_v1.json.tmp")
+		if DirAccess.make_dir_absolute(obstruction) != OK: return ERR_CANT_CREATE
+		attempts += 1
+		result = inner.write_profile(doc)
+		DirAccess.remove_absolute(obstruction)
+		return result
+
+var retry_failure_receipt: Dictionary = {}
+
 func _enemy_failure() -> bool:
 	var active_id := str(snapshot().get("active", {}).get("id", ""))
 	if not await _grounded(RELAY, "relay ring facing live scouts"): return false
 	var engaged: Array = mission.get("_actors").duplicate()
 	var hp := int(_state().hp)
 	var weakest := hp
+	var fault: BlockFailureReceiptOnce
+	var at_risk := snapshot()
+	var save_hash := FileAccess.get_sha256("user://arc_campaign_v1.json")
+	var backup_hash := FileAccess.get_sha256("user://arc_campaign_v1.json.bak")
+	var service: RefCounted = campaign.get("_service")
+	if mode == "failure-save-clear":
+		fault = BlockFailureReceiptOnce.new()
+		fault.inner = service.get("_store")
+		fault.sortie_id = active_id
+		service.set("_store", fault)
 	push_key(KEY_SHIFT, true)
 	for i in 4800:
 		if paused: break
@@ -191,6 +219,22 @@ func _enemy_failure() -> bool:
 		weakest = mini(weakest, int(_state().hp))
 	for key: Key in MOVE: push_key(key, false)
 	push_key(KEY_SHIFT, false)
+	if fault != null:
+		service.set("_store", fault.inner)
+		var retry := get_button_named("CampaignRetrySave")
+		if not check(paused and weakest == 0 and not player.input_enabled and fault.attempts == 1
+			and fault.result == ERR_CANT_CREATE and campaign.last_error == ERR_CANT_CREATE
+			and campaign.current_outcome() == "failed" and retry != null
+			and get_button_named("CampaignReturn") == null and snapshot() == at_risk
+			and FileAccess.get_sha256("user://arc_campaign_v1.json") == save_hash
+			and FileAccess.get_sha256("user://arc_campaign_v1.json.bak") == backup_hash,
+			"natural defeat plus a blocked failure receipt keeps the last durable files and exposes Retry Save",
+			{"hp":weakest,"attempts":fault.attempts,"error":fault.result}): return false
+		if not check(await click(retry),"ordinary Retry Save clicked only after the known obstruction is gone"): return false
+		await frames(6)
+		if not check(paused and not player.input_enabled and get_button_named("CampaignRetrySave") == null
+			and get_button_named("CampaignReturn") != null and int(snapshot().get("generation")) == int(at_risk.generation) + 1,
+			"failure retry writes one generation and returns to the terminal debrief, not the live world"): return false
 	var before: Dictionary = snapshot()
 	var prior: Dictionary = before.get("receipts", {}).get(active_id, {})
 	var landed := 0
@@ -204,6 +248,8 @@ func _enemy_failure() -> bool:
 		"live scouts defeated player, producing durable failed receipt without payout",
 		{"hp": hp, "lowest": weakest, "landed_pulses": landed, "receipt": prior, "last_state": _state()}):
 		return false
+	if mode == "failure-save-clear":
+		retry_failure_receipt = prior.duplicate(true)
 	if not await _capture("03-ridge-failure.png") or not await return_after_settlement() or not await _deploy(6): return false
 	return check(int(_state().hp) == hp and int(_state().wave) == 0 and float(_state().seconds) <= 0.001
 		and str(snapshot().get("active", {}).get("id", "")) != active_id and mission.get("_actors").is_empty(),
@@ -315,7 +361,8 @@ func _defend() -> bool:
 		await ticks()
 	if not check(not paused and bool(mission.get("defended")) and float(_state().seconds) >= 17.99,
 		"five game rifle defeats plus grounded relay interval actually finish defense", _state()): return false
-	if not _pending([EVENT], 5, "defense commit grants objective but no reward before exit"): return false
+	var expected_prior := 6 if mode == "failure-save-clear" else 5
+	if not _pending([EVENT], expected_prior, "defense commit grants objective but no reward before exit"): return false
 	if not _accept_minimap(MinimapRouteProbe.RIDGE, {"extraction": Vector2(0, -13)},
 		"extraction", "completed defense exposes north exit only"): return false
 	if mode == "dwell-pause": return await _dwell_pause()
@@ -340,9 +387,17 @@ func _settlement() -> bool:
 		if row.get("mission_id") == ID and row.get("outcome") == "extracted" \
 			and row.get("rewards", {}).size() == 1 and int(row.get("rewards", {}).get(REWARD, 0)) == 1:
 			count += 1
-	return check(_earlier(p) and p.get("active", {}).is_empty() and receipts.size() == 6 and count == 1
+	var after_failure := mode in ["failure-save-clear", "failure-save-read"]
+	var expected := 7 if after_failure else 6
+	if after_failure:
+		var failure: Dictionary = receipts.get("sortie-6", {})
+		if not check(failure.get("mission_id") == ID and failure.get("outcome") == "failed" and failure.get("rewards", {}).is_empty()
+			and (retry_failure_receipt.is_empty() or failure == retry_failure_receipt)
+			and receipts.get("sortie-7", {}).get("outcome") == "extracted",
+			"retained prior failed receipt is unpaid, and only the later distinct sortie extracted"): return false
+	return check(_earlier(p) and p.get("active", {}).is_empty() and receipts.size() == expected and count == 1
 		and ID in p.get("completed_missions", []) and int(p.get("stash", {}).get(REWARD, 0)) == 1,
-		"one real M6 clear/receipt preserves five predecessors and stores exactly one reward",
+		"one real M6 clear preserves prior receipts and stores exactly one reward",
 		{"count": count, "stash": p.get("stash"), "receipts": receipts.size()})
 
 func _capture(file: String) -> bool:
@@ -407,7 +462,10 @@ func run() -> void:
 			if await _deploy(): await _pause_leave_probe()
 		"failure":
 			if await _deploy(): await _enemy_failure()
-		"read":
+		"failure-save-clear":
+			if await _deploy() and await _enemy_failure() and await _defend() and _settlement():
+				await return_after_settlement()
+		"read", "failure-save-read":
 			_settlement()
 		_:
 			check(false, "unknown ridge mode " + mode)

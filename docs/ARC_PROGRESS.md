@@ -397,3 +397,21 @@ not target-system timing or video.
   Original M1 success, Depot/Floodway/Ridge redeploy, both Ridge loadouts,
   and existing service recovery were also exercised. No GPU/pixel, physical
   controls or native exports. This is not a multi-process profile lock.
+
+### Ridge defeat, blocked receipt, retry, and a successful second sortie
+- From the five input-earned prerequisite clears, real Ridge scouts landed
+  15 attacks and reduced the player to zero health. The test blocked only
+  the failure receipt at the real save-file boundary. The game stayed in
+  the terminal debrief, offered Retry Save and did not change either file
+  checksum or grant a reward before that click.
+- The ordinary Retry Save click produced one unpaid failure receipt; the
+  ordinary Return and Start buttons entered a distinct sortie with health,
+  actors and timer reset. The player used the existing rifle pickup and
+  inputs to clear five actual scouts, hold the relay and then the north
+  exit. The first reward belonged to the new extracted sortie, not to the
+  failed one. A fresh process read both unchanged and did not rewrite them.
+- Retained in `test_ridge_input.gd` as `--mode=failure-save-clear` and
+  `--mode=failure-save-read`. Godot 4.6.3 Linux headless: 62 and 4 checks
+  passed, with the ordinary readback mode 3/3. Synthetic controls use the
+  established camera test seam; only the isolated write failure was injected.
+  No production code, UI, native execution, videos, or exports changed.
