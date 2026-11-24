@@ -273,12 +273,15 @@ func _publish(target: Dictionary) -> void:
 		label = _target_label(str(target.id))
 	var kind := str(target.get("kind", ""))
 	var action := str(target.get("action", target.get("label", "")))
+	# The gate only starts on a fresh press. A hold acquired elsewhere
+	# or interrupted by leaving the control cannot resume automatically.
+	var inactive_control_hold := kind == "depot_control" and ready and _pressed_last and _active_id != str(target.get("id", ""))
 	_cached_state = {
 		"step":step, "objective_zh":objectives[step], "objective_detail":detail[step],
 		"cargo":{"supplies":0, "battery":0}, "supplies":0, "battery":false,
 		"powered":powered, "extraction":extraction, "extraction_seconds":EXTRACT_SECONDS, "completed":completed,
 		"interaction_kind":kind, "interaction_id":str(target.get("id", "")), "interaction_name":action,
-		"interaction_requires_release":_request_release, "interaction_tap":kind in ["rifle","armor","weapon"],
+		"interaction_requires_release":_request_release or inactive_control_hold, "interaction_tap":kind in ["rifle","armor","weapon"],
 		"interaction_finishing_pickup":kind == "weapon" and not _active_id.is_empty(),
 		"interaction_progress":clampf(_hold / HOLD_SECONDS, 0.0, 1.0), "interaction_ready":ready,
 		"target_world":marker, "target_label":label, "target_visible":not completed,
