@@ -4,7 +4,7 @@ const Catalog = preload("res://scripts/menu/map_catalog.gd")
 const Missions = preload("res://scripts/campaign/mission_catalog.gd")
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
-const PROFILE_UNREADABLE := "玩家档案未能读取；仍可进入训练场。"
+const PROFILE_UNREADABLE := "无法读取玩家档案。可以重试，或进入训练场。"
 const CHARACTER_SAVE_FAILED := "角色选择未保存，请重试。"
 var canvas: Control
 var map_buttons: Array[Button] = []
@@ -36,6 +36,7 @@ var requested_mission := ""
 var last_error := ""
 var pending_paths: Dictionary = {}
 var _profile_open_failed := false
+var _profile_reload_pending := false
 func _ready() -> void:
  get_tree().paused = false
  Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -213,7 +214,7 @@ func start_selected()->void:
  if loading or not bool(entries[selected].enabled):return
  _start_path(str(entries[selected].scene), str(entries[selected].get("mission_id", "")), ridge_loadout_choice)
 func _start_path(path:String,mission_id:String="",loadout:=Missions.RIDGE_LOADOUT_BASIC)->void:
- if loading:return
+ if loading or _profile_reload_pending:return
  if _profile_open_failed and not mission_id.is_empty():
   status_label.text=PROFILE_UNREADABLE
   return
@@ -249,7 +250,10 @@ func _restore_buttons()->void:
  if mission_previous != null:
   mission_previous.disabled = false
   mission_next.disabled = false
- for button in character_buttons:button.disabled=_appearance_override()
+ if _profile_open_failed:
+  _refresh_character_selection()
+ else:
+  for button in character_buttons:button.disabled=_appearance_override()
 func _fail(message:String)->void:
  loading=false;last_error=message;status_label.text=message;requested_path="";requested_mission=""
  _clear_ridge_loadout()
@@ -263,6 +267,11 @@ func _process(_delta:float)->void:
    pending_paths.erase(path)
   elif idle_state in [ResourceLoader.THREAD_LOAD_FAILED,ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
    pending_paths.erase(path)
+ if _profile_reload_pending and pending_paths.is_empty():
+  _profile_reload_pending = false
+  if get_tree().reload_current_scene() != OK:
+   status_label.text="已读到档案，但未能刷新菜单。请重试。"
+  return
  if not loading:return
  var progress:Array=[]
  var state:=ResourceLoader.load_threaded_get_status(requested_path,progress)
@@ -301,7 +310,7 @@ func _unhandled_input(event:InputEvent)->void:
 func select_character(id:String)->void:
  if loading:return
  if _profile_open_failed:
-  status_label.text=PROFILE_UNREADABLE
+  if id == Appearance.ROBOT: _retry_open_profile()
   return
  var error: Error = ArcCampaign.choose_character(id)
  if error!=OK:
@@ -311,7 +320,26 @@ func select_character(id:String)->void:
   if status_label.text==CHARACTER_SAVE_FAILED: status_label.text=_idle_status()
   _refresh_character_selection()
 
+func _retry_open_profile()->void:
+ # This is a read/recovery retry, never a character choice. Rebuild from
+ # the reopened durable profile so every real unlocked mission is available.
+ if _profile_reload_pending:return
+ if ArcCampaign.open_profile() != OK:
+  status_label.text=PROFILE_UNREADABLE
+  return
+ # The existing menu owns canceled background loads until it drains them.
+ # Let its normal polling finish before replacing the menu scene.
+ _profile_reload_pending = true
+ status_label.text="已读取档案，正在刷新菜单…"
+
 func _refresh_character_selection()->void:
+ if _profile_open_failed:
+  character_buttons[0].text = "重试读取档案"
+  character_buttons[0].tooltip_text = "重新读取已保存的战役进度"
+  character_buttons[0].disabled = false
+  character_buttons[1].disabled = true
+  _update_selection_summary()
+  return
  for i in character_buttons.size():
   var active=(Appearance.active_id()==Appearance.ROBOT if i==0 else Appearance.active_id()==Appearance.HUMAN)
   character_buttons[i].disabled=_appearance_override()

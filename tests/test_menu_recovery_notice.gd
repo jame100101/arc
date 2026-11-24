@@ -26,6 +26,11 @@ func put(path: String, content: PackedByteArray) -> bool:
 	file.close()
 	return FileAccess.get_file_as_bytes(path) == content
 func run() -> void:
+	if mode in ["startup-retry", "startup-pending-retry"]:
+		if mode == "startup-retry": await exercise_startup_retry()
+		else: await exercise_pending_recovery_retry()
+		finish()
+		return
 	if mode == "character-read":
 		await read_character_retry()
 		finish()
@@ -139,3 +144,92 @@ func read_character_retry() -> void:
 	check(state.get("receipts", {}).size() == 1 and state.get("receipts", {}).get("sortie-1", {}).get("outcome") == "abandoned"
 		and state.get("stash", {}).is_empty() and state.get("active", {}).is_empty(),
 		"restart preserves the exact unpaid result")
+
+## Use an input-earned cleared M1 seed. Damage only disposable QA copies, then
+## simulate a user restoring the exact primary while the real menu stays open.
+func exercise_startup_retry() -> void:
+	var backup_path := PATH + ".bak"
+	if not check(FileAccess.file_exists(PATH) and not FileAccess.file_exists(backup_path),
+		"isolated test has a genuine M1-cleared primary and no second copy"): return
+	var primary := FileAccess.get_file_as_bytes(PATH)
+	var disk: Variant = JSON.parse_string(primary.get_string_from_utf8())
+	if not check(disk is Dictionary and disk.get("stash", {}).get("pine_recovery_token") == 1.0
+		and disk.get("receipts", {}).size() == 1 and disk.get("active", {}).is_empty(),
+		"the earned M1 profile contains one receipt/reward"): return
+	var malformed := "temporary malformed fixture".to_utf8_buffer()
+	if not check(put(PATH, malformed),"startup fixture affects isolated primary only"): return
+	root.size = Vector2i(1280,800)
+	if not check(change_scene_to_file(MENU) == OK and await wait_scene(MENU),"actual menu startup reached"): return
+	campaign = root.get_node("ArcCampaign")
+	var menu := current_scene
+	var robot: Button = menu.character_buttons[0]
+	if not check(menu.get("_profile_open_failed") and menu.map_buttons[1].disabled and not menu.start_button.disabled
+		and campaign.snapshot().is_empty(), "unreadable profile blocks campaign but retains training"): return
+	# Cancel a real training request while the profile is unreadable; this
+	# must not accidentally restore unavailable character buttons.
+	menu.start_button.grab_focus()
+	joy(JOY_BUTTON_A)
+	if not check(menu.loading and menu.requested_mission.is_empty(), "normal training remains launchable while campaign is blocked"): return
+	escape()
+	check(not menu.loading and robot.text == "重试读取档案" and not robot.disabled and menu.character_buttons[1].disabled,
+		"training cancellation preserves the dedicated retry control")
+	check(await click(robot) and current_scene == menu and FileAccess.get_file_as_bytes(PATH) == malformed,
+		"real retry while unreadable does not overwrite malformed bytes")
+	if not check(put(PATH, primary), "restore exact earned primary without restarting game"): return
+	var same_menu := menu.get_instance_id()
+	var called := await click(robot)
+	var deadline := Time.get_ticks_msec() + 15000
+	while is_instance_valid(current_scene) and current_scene.get_instance_id() == same_menu 			and Time.get_ticks_msec() < deadline:
+		await create_timer(0.01).timeout
+	await frames(5)
+	menu = current_scene
+	if not check(called and not menu.get("_profile_open_failed") and not menu.map_buttons[1].disabled
+		and menu.find_child("Map_pine_relay", true, false) != null,
+		"real retry refreshes the menu with restored progression",
+		{"status":menu.status_label.text,"missions":menu.entries}): return
+	if not check(campaign.snapshot() == disk and FileAccess.get_file_as_bytes(PATH) == primary
+		and not FileAccess.file_exists(backup_path) and menu.selection_summary.text.ends_with("人类"),
+		"retry does not write, change the saved character, or start a sortie"): return
+	var relay := menu.find_child("Map_pine_relay", true, false) as Button
+	if not check(await click(relay) and menu.entries[menu.selected].get("mission_id") == "pine_relay",
+		"normal click selects the recovered M2 unlock"): return
+	if not check(await click(menu.start_button) and await wait_scene(FOREST)
+		and snapshot().get("active", {}).get("mission_id") == "pine_relay",
+		"ordinary Start deploys recovered M2, not training or M1"): return
+	mission = current_scene
+	player = mission.get_node("Player")
+	if await abandon():
+		check(snapshot().get("receipts", {}).size() == 2 and snapshot().get("stash", {}) == disk.stash
+			and snapshot().get("receipts", {}).get("sortie-1") == disk.receipts.get("sortie-1")
+			and snapshot().get("receipts", {}).get("sortie-2", {}).get("mission_id") == "pine_relay",
+			"real M2 entry and abandon preserve original earned progress")
+
+func exercise_pending_recovery_retry() -> void:
+	var disk: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if not check(disk is Dictionary and disk.get("active", {}).get("id") == "sortie-1"
+		and disk.get("receipts", {}).is_empty(), "isolated seed is a genuinely entered unfinished M1"): return
+	var main := FileAccess.get_sha256(PATH)
+	var obstruction := ProjectSettings.globalize_path(PATH + ".tmp")
+	if not check(DirAccess.make_dir_absolute(obstruction) == OK, "isolated startup recovery write is obstructed"): return
+	root.size = Vector2i(1280,800)
+	if not check(change_scene_to_file(MENU) == OK and await wait_scene(MENU), "actual menu startup reached"): return
+	campaign = root.get_node("ArcCampaign")
+	var menu := current_scene
+	var retry: Button = menu.character_buttons[0]
+	if not check(menu.get("_profile_open_failed") and menu.map_buttons[1].disabled and not menu.start_button.disabled,
+		"failed recovery cannot make campaign playable but leaves training available"): return
+	check(await click(retry) and menu.get("_profile_open_failed") and FileAccess.get_sha256(PATH) == main,
+		"another failed retry preserves the unconfirmed active sortie exactly")
+	if not check(DirAccess.remove_absolute(obstruction) == OK, "isolated write obstruction removed"): return
+	if not check(await click(retry), "clicked visible retry after recovery write becomes possible"): return
+	await frames(8)
+	menu = current_scene
+	var p := snapshot()
+	var row: Dictionary = p.get("receipts", {}).get("sortie-1", {})
+	check(not menu.get("_profile_open_failed") and not menu.map_buttons[1].disabled
+		and menu.status_label.text == "已收尾上次未完成的行动，未发放收益。",
+		"opens normal campaign and shows actual abandoned recovery")
+	check(p.get("active", {}).is_empty() and p.get("receipts", {}).size() == 1 and row.get("outcome") == "abandoned"
+		and row.get("rewards", {}).is_empty() and p.get("stash", {}).is_empty()
+		and int(p.get("generation", -1)) == int(disk.get("generation")) + 1 and p.get("character_id") == disk.character_id,
+		"retry writes exactly one legitimate unpaid receipt, with no character swap or new sortie")

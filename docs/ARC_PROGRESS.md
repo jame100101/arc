@@ -344,3 +344,21 @@ not target-system timing or video.
   `test_ridge_input.gd`, using isolated profiles with the preceding missions
   cleared. Godot 4.6.3 headless synthetic input is not a native/pixel acceptance
   or a packaged build.
+
+### Retry a temporarily unavailable campaign profile from the menu
+- A profile repaired while the menu was open previously left the campaign
+  unavailable until the player reopened the menu or restarted the game.
+  In that failure state only, the first existing character button becomes
+  “重试读取档案”. It reruns the existing validated profile startup and restores
+  the full menu from the actual profile. It never changes character or starts a
+  mission itself. While an already-canceled training load drains, the old menu
+  remains responsible for it; it is not replaced until that background request
+  finishes. No new controls, UI layout, save format or lock behavior.
+- Godot 4.6.3 Linux headless and real menu controls with synthetic input: the
+  old menu stayed locked after restoring a genuine cleared-M1 file (one failed
+  check). After the change, a failed retry leaves corrupt bytes alone; restoring
+  the exact profile reopens M2, and a normal click can deploy M2 (17 checks,
+  including training launch and cancel). A distinct transient write obstruction
+  on an already active M1 recovers once as abandoned, unpaid (9 checks).
+  Existing character-write retry and recovery regressions passed 13/21.
+  No native controls, rendered pixels or exports were tested.
