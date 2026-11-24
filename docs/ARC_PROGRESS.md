@@ -415,3 +415,7 @@ not target-system timing or video.
   passed, with the ordinary readback mode 3/3. Synthetic controls use the
   established camera test seam; only the isolated write failure was injected.
   No production code, UI, native execution, videos, or exports changed.
+
+### Same-process handoff from Floodway to Ridge
+- The existing earned-save chain covers all six main missions across processes; this narrower source test starts from the actual M1–M4 clear profile and covers the missing live M5→M6 handoff. In one Godot process, ordinary inputs clear the Floodway west crossing, return through the actual settlement button, select the unlocked Ridge defense through the campaign carousel and launch from the same menu. Browsing preserves exact settlement bytes; the new active `sortie-6` advances generation 26→27 without a duplicate reward or lost receipt. The real grounded Ridge player is controllable.
+- Cloud Linux Godot 4.6.3, headless synthetic controls: `tests/test_floodway_debrief_successor.gd -- --mode=ridge-handoff` 48/48. With the same isolated profile in a fresh process, `--mode=ridge-handoff-read` 3/3 confirms M5 remains paid once and the interrupted M6 alone recovers as unpaid abandonment. The original settlement-only route also remains green (39/39). No game code, UI or release changes. This does not complete M6 in the same run, the unbroken six-mission chain, or physical-input/visual acceptance.
