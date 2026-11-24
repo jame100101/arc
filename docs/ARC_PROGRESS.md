@@ -296,3 +296,20 @@ not target-system timing or video.
   and native controls were not tested.
 - Only the footer text changes. The existing text width, layout,
   health/stamina, weapon feedback, grid contents and controls are kept.
+
+### Picked-up mission items keep their identity in the backpack
+- On the second mission, the record collected after bringing the relay online
+  had the correct name in its details, but its grid card called it “物资 B.”
+  The record and both ordinary supply crates also inherited the battery's
+  consumption instruction. The card and its drag preview now use the picked-up
+  record's name; only the actual battery explains that the power console uses
+  it up. The existing crate abbreviations, geometry, colors and controls stay.
+- Godot 4.6.3 headless, normal menu, WASD/E pickups, Tab and real grid controls
+  with synthetic clicks: previous source showed four misleading card/details
+  states and one outdated battery wording check. Fixed M1/M2 routes passed
+  34/40, a fresh M2 process read back both rewards (3), and the existing backpack
+  footer matrix passed 21. Run the item checks with `--check-field-items` in
+  `test_normal_sortie.gd --mode=success` and
+  `test_pine_relay_input.gd --mode=relay` (M2 needs a cleared M1 profile).
+  Both final profiles match old-source runs byte for byte. No pixels, physical
+  input, new model or reward/save changes were tested or claimed.

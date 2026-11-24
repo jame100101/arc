@@ -662,7 +662,11 @@ func select_item(id: int) -> void:
 		return
 	selection_mark.position = grids[int(item.grid)].origin + Vector2(item.cell) * CELL
 	selection_mark.size = Vector2(item.span) * CELL
-	var source := "任务物品 · 本次实际拾取。\n接入电池时会从背包消耗电池。" if item.has("field_id") else "示例物品，不计入关卡任务。"
+	var source := "示例物品，不计入关卡任务。"
+	if item.has("field_id"):
+		source = "任务物品 · 本次实际拾取。"
+		if item.get("kind") == "battery":
+			source += "\n接入供电控制台后消耗。"
 	selected_info.text = "%s\n\n%d × %d  ·  Quantity %d\n\n拖动：移动物品\n右键 / Shift + 点击：快速转移\n%s" % [item.name,item.span.x,item.span.y,item.amount,source]
 
 func _refresh_art() -> void:
@@ -878,7 +882,7 @@ func field_item_art(item: Dictionary, rect: Rect2, parent: Control = null) -> Co
 			art.draw_rect(Rect2(14,12,32,26),Color("c4cbbf"),false,2)
 			art.draw_line(Vector2(14,20),Vector2(46,20),Color("c4cbbf"),2,true)
 			art.draw_line(Vector2(27,18),Vector2(33,18),Color("d5c495"),3,true))
-	var short := "电池" if battery else ("物资 A" if item.field_id == "supply_a" else "物资 B")
+	var short := str({"supply_a": "物资 A", "supply_b": "物资 B"}.get(item.field_id, item.name))
 	var title := label(short,Rect2(3,41,54,16),12,PAPER,true,art)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if parent != null: parent.add_child(art)

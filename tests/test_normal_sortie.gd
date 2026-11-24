@@ -127,6 +127,12 @@ func live_route() -> bool:
 		[Vector3(17.8,0,27.7), "supply_b"], [Vector3(21.4,0,19.5), "console", 88]]:
 		if not await move_to(step[0],step[1]) or not await interact(step[1], int(step[2]) if step.size() == 3 else 2):
 			return false
+		if "--check-field-items" in OS.get_cmdline_user_args():
+			if step[1] == "supply_a":
+				await check_field_item("supply_a", "物资 A", "物资箱 A", "")
+			elif step[1] == "supply_b":
+				await check_field_item("supply_b", "物资 B", "物资箱 B", "")
+				await check_field_item("battery", "电池", "电池", "接入供电控制台后消耗。")
 	if not await move_to(mission.EXIT_CENTER, "extraction", 0.65): return false
 	await ticks(260)
 	return check(mission.completed and mission.extraction >= 1.0, "physical presence completed extraction without forced state",
@@ -348,3 +354,35 @@ func check_live_backpack(expected: String, label: String) -> void:
 	await tap_key(KEY_TAB)
 	check(not inv.visible and not paused and player.input_enabled and before == snapshot(),
 		label + " backpack roundtrip resumes the same unpaid sortie")
+
+## Actual Tab and clicked grid cell, then read production card and details controls.
+func check_field_item(id: String, short_title: String, long_title: String, instruction: String) -> void:
+	if not "--check-field-items" in OS.get_cmdline_user_args(): return
+	var hud := mission.get_node("HUD")
+	var inv: Control = hud.get("_inventory")
+	var before := snapshot()
+	await tap_key(KEY_TAB)
+	var index: int = inv.field_item_index(id)
+	var cell: Button
+	var title: Label
+	if index >= 0:
+		var item: Dictionary = inv.items[index]
+		var pos: Vector2 = inv.grids[item.grid].origin + Vector2(item.cell) * inv.CELL
+		for art: Control in inv.art_nodes:
+			if not art.is_queued_for_deletion() and art.position == pos:
+				for child in art.get_children():
+					if child is Label: title = child
+		cell = inv.find_child("Cell_%d_%d_%d" % [item.grid,item.cell.x,item.cell.y], true, false)
+	var card := title.text if title != null else ""
+	var width := title.get_theme_font("font").get_string_size(card, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		title.get_theme_font_size("font_size")).x if title != null else 0.0
+	check(paused and inv.visible and card == short_title and width <= title.size.x,
+		id + " live slot uses the actual item label within existing width", {"card":card,"width":width})
+	var clicked := await click(cell)
+	var details: String = inv.selected_info.text
+	check(clicked and index >= 0 and int(inv.selected) == index and details.begins_with(long_title + "\n\n")
+		and details.contains("任务物品 · 本次实际拾取。")
+		and (details.contains(instruction) if not instruction.is_empty() else not details.contains("电池")),
+		id + " actual click gives that item's own instructions", {"details":details})
+	await tap_key(KEY_TAB)
+	check(not inv.visible and not paused and before == snapshot(), id + " inspection preserves active sortie")

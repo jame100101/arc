@@ -94,6 +94,7 @@ func drive_relay() -> bool:
 	await hold_e(2)
 	if not expect_pending(["console", CACHE], "one E press records ordered relay data without early rewards"): return false
 	await check_live_backpack("中继记录 1/1", "M2 after real record pickup")
+	await check_field_item(CACHE, "中继记录", "中继记录", "")
 	if not await move_to(Vector3(17.7, 0, 34), "camp last approach"): return false
 	if not await move_to(CAMP, "camp extraction", 0.65): return false
 	await ticks(265)
