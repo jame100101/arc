@@ -790,17 +790,32 @@ func set_field_state(state: Dictionary) -> void:
 	_sync_weapon_items(state.get("melee",{}))
 	if state.has("inventory_manifest"):
 		_sync_field_items(state.inventory_manifest)
-	var cargo := int(state.get("supplies",0))
-	var battery := "已接入" if bool(state.get("powered",false)) else ("1/1" if bool(state.get("battery",false)) else "0/1")
+	var progress := _field_footer_progress(state)
+	var mission_copy := "          FIELD 07  " + progress if not progress.is_empty() else ""
 	var stats: Dictionary = state.get("player_stats",{})
 	var live_stats := "    生命 %d/%d    体力 %d/%d" % [int(stats.get("health",0)),int(stats.get("max_health",0)),ceili(float(stats.get("energy",0))),int(stats.get("max_energy",0))] if not stats.is_empty() else ""
-	var text := "Tab / Esc 返回行动     ·     拖放移动物品     ·     右键快速转移          FIELD 07  实际物资 %d/2    电池 %s%s          9 个实际护甲槽 · 4 类实际武器 · 戒指/属性/货币为示例" % [cargo,battery,live_stats]
+	var text := "Tab / Esc 返回行动     ·     拖放移动物品     ·     右键快速转移%s%s          9 个实际护甲槽 · 4 类实际武器 · 戒指/属性/货币为示例" % [mission_copy,live_stats]
 	var has_feedback := not _weapon_feedback.is_empty() and Time.get_ticks_msec() < _weapon_feedback_until
 	if has_feedback: text = _weapon_feedback + "     ·     双击装备 / 右键收起         ·     Tab / Esc 返回行动"
 	if text != _last_field_text:
 		_last_field_text = text
 		status_line.text = text
 		status_line.add_theme_color_override("font_color",Color("c3d7ca") if has_feedback else Color("858a88"))
+
+func _field_footer_progress(state: Dictionary) -> String:
+	if bool(state.get("survey_run", false)):
+		return "观测点 %d/2" % int(state.get("survey_count", 0))
+	if bool(state.get("relay_run", false)):
+		return "中继记录 %d/1" % int(state.get("supplies", 0))
+	# Depot, Floodway and both Ridge contracts already publish their own
+	# live objective detail; their generic `powered` does not mean a battery.
+	if state.has("objective_detail"):
+		return str(state.get("objective_detail", ""))
+	if not (state.has("supplies") and state.has("battery")):
+		return ""
+	# Training and the first recovery sortie both really use two crates and a cell.
+	var battery := "已接入" if bool(state.get("powered", false)) else ("1/1" if bool(state.get("battery", false)) else "0/1")
+	return "实际物资 %d/2    电池 %s" % [int(state.get("supplies", 0)), battery]
 
 func field_item_count() -> int:
 	var count := 0

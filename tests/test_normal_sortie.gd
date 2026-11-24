@@ -328,3 +328,23 @@ func run() -> void:
 		_:
 			check(false, "unknown mode " + mode)
 	finish()
+
+## Optional live footer check used by route regressions without changing inputs
+## in the original modes. Actual Tab opens/closes the live Backpack.
+func check_live_backpack(expected: String, label: String) -> void:
+	if not "--check-backpack-footer" in OS.get_cmdline_user_args(): return
+	var hud := mission.get_node("HUD")
+	var inv: Control = hud.get("_inventory")
+	var before := snapshot()
+	await tap_key(KEY_TAB)
+	var footer: Label = inv.get("status_line")
+	var copy := footer.text
+	var measured := footer.get_theme_font("font").get_string_size(copy, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		footer.get_theme_font_size("font_size")).x
+	check(paused and hud.get("_menu")=="inventory" and inv.visible and copy.contains(expected)
+		and not copy.contains("实际物资") and not copy.contains("电池") and measured <= footer.size.x,
+		label + " actual backpack footer follows mission, without invented cargo or overflow",
+		{"text":copy,"expected":expected,"measured":measured,"width":footer.size.x})
+	await tap_key(KEY_TAB)
+	check(not inv.visible and not paused and player.input_enabled and before == snapshot(),
+		label + " backpack roundtrip resumes the same unpaid sortie")

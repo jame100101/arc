@@ -279,3 +279,20 @@ not target-system timing or video.
   and `dwell-read`: 35, 38 and 4 checks passed in Godot 4.6.3 headless with
   synthetic input. Original Depot and pause-redeploy modes passed 35 and 20.
   No gameplay or layout changes. Native rendering and physical controls were not tested.
+
+### Backpack footer follows the live mission
+- Relay recovery shows the actual record count, and the optical survey
+  shows the recorded station count. Depot, Floodway and both Ridge roles
+  use their existing objective detail instead of interpreting mission
+  progress as battery power. The first recovery mission and training
+  still show their actual supplies and battery, while a standalone
+  or not-yet-bound backpack does not invent a mission.
+- On the previous source, actual Tab/synthetic-input route regressions reproduced
+  six misleading footer states (M2 before/after a real pickup, M3 at
+  zero/one/two observations and M5 after a real crossing). On this
+  source, the M2/M3/M5 suites passed 37/43/38; the footer copy matrix
+  and inventory regressions passed 21/25. Both open/close transitions
+  and exact resulting save bytes match the old runs. Rendered pixels
+  and native controls were not tested.
+- Only the footer text changes. The existing text width, layout,
+  health/stamina, weapon feedback, grid contents and controls are kept.

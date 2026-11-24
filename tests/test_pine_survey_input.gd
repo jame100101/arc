@@ -159,6 +159,7 @@ func observe(anchor: Vector3, expected: Array, interruptions: bool) -> bool:
 	return pending(expected, "uninterrupted focus commits only " + str(expected.back()))
 
 func drive_survey() -> bool:
+	await check_live_backpack("观测点 0/2", "M3 initial")
 	for waypoint: Array in [
 		[Vector3(17.7,0,34),"trail above camp"], [Vector3(17.2,0,31),"cache trail"],
 		[Vector3(17.8,0,27.7),"creek trail"], [RELAY_JUNCTION,"old relay junction"],
@@ -171,8 +172,10 @@ func drive_survey() -> bool:
 	if not await precise_move(NORTH_STOP, "north approach without stopping to scan"): return false
 	if not await precise_move(SOUTH_STOP, "south station first"): return false
 	if not await observe(SOUTH_ANCHOR, [SOUTH], true): return false
+	await check_live_backpack("观测点 1/2", "M3 after first observation")
 	if not await precise_move(NORTH_STOP, "north station second"): return false
 	if not await observe(NORTH_ANCHOR, [SOUTH, NORTH], false): return false
+	await check_live_backpack("观测点 2/2", "M3 after both observations")
 	if not await precise_move(RELAY_JUNCTION, "west return junction"): return false
 	if not await precise_move(EXIT, "north exit after both observations"): return false
 	await ticks(265)

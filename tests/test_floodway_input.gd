@@ -127,6 +127,7 @@ func _walk_clean(kind: String) -> bool:
 		"observed legitimate ordered crossing on " + kind,
 		{"route": mission.get("route_kind"), "stage": _stage(), "phase": _phase()}): return false
 	if not _pending([EVENT], 4, "crossing records exactly one event but not the reward"): return false
+	await check_live_backpack("北岸出口内停留撤离", "M5 after real crossing")
 	if not _accept_minimap(MinimapRouteProbe.FLOOD, {"extraction": Vector2(0, -13)},
 		"extraction", "valid crossing exposes north exit only"): return false
 	return await _finish_at_exit()
