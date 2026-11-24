@@ -51,6 +51,11 @@ var _pickup_id := ""
 var _pickup_elapsed := 0.0
 @onready var player: CharacterBody3D = $Player
 
+class ExitDwellTick extends Node:
+	var evaluate: Callable
+	func _physics_process(delta: float) -> void:
+		evaluate.call(delta)
+
 func _ready() -> void:
 	add_to_group("mission")
 	_ensure_action("interact", KEY_E)
@@ -93,6 +98,13 @@ func _ready() -> void:
 	_bind_forest_map.call_deferred()
 	ready_for_play = placement_errors.is_empty()
 	player.set_physics_process(ready_for_play)
+	# The mission root runs before the player. Evaluate the exit after the
+	# player's movement, so a jump on the decisive tick cannot settle a sortie.
+	var exit_dwell_tick := ExitDwellTick.new()
+	exit_dwell_tick.name = "ExitDwellTick"
+	exit_dwell_tick.process_physics_priority = player.process_physics_priority + 1
+	exit_dwell_tick.evaluate = _advance_extraction
+	add_child(exit_dwell_tick)
 	state_changed.emit(get_ui_state())
 	map_ready.emit()
 
@@ -399,6 +411,9 @@ func advance_mission(delta: float, held: bool) -> void:
 			_commit(target)
 			_hold = 0.0
 			_active_id = ""
+
+func _advance_extraction(delta: float) -> void:
+	if not ready_for_play: return
 	if not completed:
 		if _can_extract() and _character_can_act() and _in_exit():
 			extraction = minf(1.0, extraction + delta / EXTRACT_SECONDS)
@@ -417,7 +432,7 @@ func _can_extract() -> bool:
 
 func _in_exit() -> bool:
 	var p := player.global_position
-	return absf(p.x - EXIT_CENTER.x) <= 2.4 and absf(p.z - EXIT_CENTER.z) <= 2.4 and absf(p.y - EXIT_CENTER.y) < 0.6
+	return player.is_on_floor() and absf(p.x - EXIT_CENTER.x) <= 2.4 and absf(p.z - EXIT_CENTER.z) <= 2.4 and absf(p.y - EXIT_CENTER.y) < 0.6
 
 func _character_can_act() -> bool:
 	var vitals := get_node_or_null("FieldVitals")

@@ -134,9 +134,46 @@ func live_route() -> bool:
 				await check_field_item("supply_b", "物资 B", "物资箱 B", "")
 				await check_field_item("battery", "电池", "电池", "接入供电控制台后消耗。")
 	if not await move_to(mission.EXIT_CENTER, "extraction", 0.65): return false
+	if mode == "grounded":
+		if not await interrupt_exit_dwell_with_jump(): return false
 	await ticks(260)
 	return check(mission.completed and mission.extraction >= 1.0, "physical presence completed extraction without forced state",
 		{"cargo": mission.cargo, "powered": mission.powered, "countdown": mission.extraction, "status": mission.get_ui_state().get("status")})
+
+func interrupt_exit_dwell_with_jump() -> bool:
+	# Commit no state: ordinary keyboard input at the last grounded tick, at
+	# the center of the real exit, where a low rising player is still in bounds.
+	for i in 250:
+		if mission.extraction >= 0.996: break
+		await ticks()
+	var p := player.global_position
+	var progress: float = mission.extraction
+	if not check(player.is_on_floor() and progress >= 0.996 and progress < 1.0,
+		"normal exit dwell one tick short of completion", {"progress":progress,"p":str(p)}): return false
+	push_key(KEY_SPACE, true)
+	await ticks()
+	push_key(KEY_SPACE, false)
+	var jumped := not player.is_on_floor()
+	var delta: Vector3 = player.global_position - mission.EXIT_CENTER
+	if not check(jumped and absf(delta.x) <= 2.4 and absf(delta.z) <= 2.4 and absf(delta.y) < 0.6,
+		"actual Space jump is airborne while still within exit bounds",
+		{"point":str(player.global_position),"delta":str(delta)}): return false
+	if not check(not mission.completed and mission.extraction == 0.0 and campaign.get("receipt").is_empty()
+		and not snapshot().get("active", {}).get("extraction_confirmed", false),
+		"airborne interruption resets dwell before confirming or rewarding",
+		{"progress":mission.extraction,"receipt":campaign.get("receipt"),"outcome":campaign.current_outcome()}): return false
+	var frames_airborne := 0
+	while not player.is_on_floor() and frames_airborne < 100:
+		if mission.extraction != 0.0 or mission.completed:
+			return check(false, "remaining airborne frames cannot count toward dwell")
+		frames_airborne += 1
+		await ticks()
+	if not check(frames_airborne > 3 and player.is_on_floor() and mission.extraction < 0.02,
+		"continued flight gives no dwell and landing starts from zero", {"airborne":frames_airborne}): return false
+	await ticks(220)
+	return check(mission.extraction > 0.85 and not mission.completed and campaign.get("receipt").is_empty(),
+		"landing requires a new full dwell before settlement", {"progress":mission.extraction})
+
 
 func get_button_named(n: String) -> Button:
 	for node in current_scene.find_children(n, "Button", true, false):
@@ -301,7 +338,7 @@ func run() -> void:
 	match mode:
 		"baseline":
 			if await deploy(): await live_route()
-		"success":
+		"success", "grounded":
 			if await deploy() and await live_route():
 				check_profile("extracted", 1)
 				await return_after_settlement()

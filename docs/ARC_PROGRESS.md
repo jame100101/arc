@@ -313,3 +313,20 @@ not target-system timing or video.
   `test_pine_relay_input.gd --mode=relay` (M2 needs a cleared M1 profile).
   Both final profiles match old-source runs byte for byte. No pixels, physical
   input, new model or reward/save changes were tested or claimed.
+
+### Pine extraction does not count a jump on the final tick
+- Before the fix, starting a genuine jump on the last extraction tick could
+  grant a reward while the player was already airborne. At the low part of the
+  jump the capsule still fit inside the old exit bounds. Checking floor contact
+  from the mission root alone was insufficient: its physics callback ran before
+  the player's movement and still read the previous tick.
+- The Pine maps now evaluate extraction after player movement, require floor
+  contact as well as the original bounds, and restart the same four-second dwell
+  after landing. No change to the three mission routes, input, physics settings,
+  payouts, save format or UI layout; training and the other maps are untouched.
+- Godot 4.6.3 headless: the normal M1 route plus synthetic Space input at the
+  final tick reproduced the premature settlement on the old build. The fixed
+  route verifies no airborne progress, no reward before a fresh dwell, and a
+  single normal reward after landing. Run `test_normal_sortie.gd --mode=grounded`.
+  Ordinary M1/M2/M3 routes and a new-process M1 readback also passed. No rendered
+  pixels, physical controls, native devices or exports were tested.
