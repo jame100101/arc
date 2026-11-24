@@ -204,6 +204,29 @@ func _build_survey_stations(props: Node3D) -> void:
 		_survey_stations.append({"id": CampaignCatalog.SURVEY_EVENTS[index], "ground": ground,
 			"point": ground + Vector3.UP * 1.1, "model": model})
 
+func _next_survey_station() -> Dictionary:
+	var next_station: Dictionary = {}
+	var nearest := INF
+	for station in _survey_stations:
+		if _survey_done.has(station.id): continue
+		var distance := player.global_position.distance_squared_to(station.point)
+		if station.id == _survey_active or distance < nearest:
+			next_station = station
+			nearest = distance
+			if station.id == _survey_active: break
+	return next_station
+
+# Survey points are not inventory pickups. Offer the outstanding objective
+# rather than the generic supplies/extraction fallback used by M1 and M2.
+func survey_minimap_markers() -> Array[Dictionary]:
+	if not _survey_run or not ready_for_play or completed or not _character_can_act() or ArcCampaign.has_outcome(self):
+		return []
+	if _can_extract():
+		return [{"id": "extraction", "kind": "exit", "world": EXIT_CENTER, "active": true}]
+	var station := _next_survey_station()
+	if station.is_empty(): return []
+	return [{"id": station.id, "kind": "console", "world": station.point, "active": true}]
+
 func _survey_near(station: Dictionary) -> bool:
 	var offset: Vector3 = player.global_position - station.ground
 	return absf(offset.y) <= 0.65 and Vector2(offset.x, offset.z).length_squared() <= SURVEY_REACH * SURVEY_REACH
@@ -559,16 +582,7 @@ func get_ui_state() -> Dictionary:
 		step = 3 if completed else (2 if _can_extract() else count)
 		objectives = ["Survey either station", "Survey the remaining station", "Reach the north extraction", "Extraction successful"]
 		localized = ["靠近东坡观测点，持续对准记录", "记录另一处东坡观测点", "前往北侧撤离区并停留", "观测记录已撤离"]
-		var next_station: Dictionary = {}
-		if step < 2:
-			var nearest := INF
-			for station in _survey_stations:
-				if _survey_done.has(station.id): continue
-				var distance: float = player.global_position.distance_squared_to(station.point)
-				if station.id == _survey_active or distance < nearest:
-					next_station = station
-					nearest = distance
-					if station.id == _survey_active: break
+		var next_station: Dictionary = _next_survey_station() if step < 2 else {}
 		if not next_station.is_empty() and (target.is_empty() or _survey_near(next_station)):
 			marker = next_station.point
 			marker_label = "北观测点" if next_station.id == "survey_north" else "南观测点"
