@@ -13,6 +13,7 @@ const POWER_APPROACH := Vector3(-4, 0, 6.25)
 const SEND_APPROACH := Vector3(4, 0, -3.75)
 const EXIT := Vector3(0, 0, -11)
 var visual_dir := ""
+var prior_receipts := 3
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -34,7 +35,7 @@ func deploy_depot() -> bool:
 	if not check(_same_earlier_rewards(profile)
 		and DEPOT_ID in profile.get("unlocked_missions", [])
 		and int(profile.get("stash", {}).get(REWARD, 0)) == 0
-		and profile.get("receipts", {}).size() == 3 and profile.get("active", {}).is_empty(),
+		and profile.get("receipts", {}).size() == prior_receipts and profile.get("active", {}).is_empty(),
 		"genuine earlier sorties unlocked Depot without granting its reward"): return false
 	var menu := current_scene
 	var row := get_button_named("Map_campaign")
@@ -61,7 +62,7 @@ func _pending(events: Array, label: String) -> bool:
 	return check(active.get("mission_id") == DEPOT_ID and active.get("interactions", []) == events
 		and not active.get("extraction_confirmed", false) and not state.get("completed", false)
 		and float(state.get("extraction", 0.0)) <= 0.001
-		and profile.get("receipts", {}).size() == 3 and int(profile.get("stash", {}).get(REWARD, 0)) == 0,
+		and profile.get("receipts", {}).size() == prior_receipts and int(profile.get("stash", {}).get(REWARD, 0)) == 0,
 		label, {"active": active, "extraction": state.get("extraction", -1.0)})
 
 func _check_gate_blocked(gate: Node3D) -> bool:
@@ -104,7 +105,7 @@ func _settlement(label: String) -> bool:
 		if entry.get("mission_id") == DEPOT_ID and entry.get("outcome") == "extracted":
 			found += 1
 	var rewards: Dictionary = receipt.get("rewards", {})
-	return check(_same_earlier_rewards(profile) and receipts.size() == 4 and found == 1
+	return check(_same_earlier_rewards(profile) and receipts.size() == prior_receipts + 1 and found == 1
 		and profile.get("active", {}).is_empty() and DEPOT_ID in profile.get("completed_missions", [])
 		and receipt.get("mission_id") == DEPOT_ID and receipt.get("outcome") == "extracted"
 		and rewards.size() == 1 and int(rewards.get(REWARD, 0)) == 1
@@ -135,7 +136,7 @@ func _capture(file: String) -> bool:
 	return check(high - low >= 0.04 and saved == OK and read_back.load(path) == OK and read_back.get_size() == VIEW,
 		"verified rendered evidence: " + file, {"luminance": high-low, "error": saved})
 
-func drive_depot() -> bool:
+func drive_depot(leave_during_dwell := false) -> bool:
 	var gate := mission.get_node_or_null("Gate") as Node3D
 	if not check(gate != null, "scene owns named physical gate"): return false
 	var gate_height := gate.global_position.y
@@ -172,6 +173,14 @@ func drive_depot() -> bool:
 	var countdown := float(mission.get_ui_state().get("extraction", 0.0))
 	if not check(countdown > 0.1 and countdown < 0.95,
 		"entering the activated physical zone starts a dwell, not instant settlement", {"countdown": countdown}): return false
+	if leave_during_dwell:
+		var profile := snapshot()
+		var active: Dictionary = profile.get("active", {})
+		if not check(active.get("interactions", []) == [POWER, SEND] and not active.get("extraction_confirmed", false)
+			and int(profile.get("stash", {}).get(REWARD, 0)) == 0 and not "floodway_transit" in profile.get("unlocked_missions", []),
+			"both committed objectives and partial dwell are still unpaid", {"dwell":countdown,"active":active}):
+			return false
+		return await abandon() and _saved_abandon()
 	# Wait by process frame, not physics, so a success-induced pause cannot hang the test.
 	for i in 205:
 		if paused: break
@@ -203,6 +212,23 @@ func drive_redeploy() -> bool:
 		{"height": gate.global_position.y, "active": active, "position": str(player.global_position)}):
 		return false
 	return await _check_gate_blocked(gate)
+
+func _saved_abandon() -> bool:
+	var p := snapshot()
+	var records: Dictionary = p.get("receipts", {})
+	var row: Dictionary = records.get("sortie-4", {})
+	return check(_same_earlier_rewards(p) and records.size() == 4 and p.get("active", {}).is_empty()
+		and row.get("mission_id") == DEPOT_ID and row.get("outcome") == "abandoned" and row.get("rewards", {}).is_empty()
+		and not DEPOT_ID in p.get("completed_missions", []) and not "floodway_transit" in p.get("unlocked_missions", [])
+		and int(p.get("stash", {}).get(REWARD, 0)) == 0
+		and current_scene.status_label.text.contains("已放弃"),
+		"front menu and profile reflect the exact unpaid abandoned Depot", {"receipt":row})
+
+func _retained_abandon() -> bool:
+	var r: Dictionary = snapshot().get("receipts", {}).get("sortie-4", {})
+	return check(r.get("mission_id") == DEPOT_ID and r.get("outcome") == "abandoned" and r.get("rewards", {}).is_empty()
+		and snapshot().get("active", {}).is_empty() and "floodway_transit" in snapshot().get("unlocked_missions", []),
+		"the first attempt remains unpaid and only later completion unlocks Floodway", {"old_receipt":r})
 
 func finish() -> void:
 	for key: Key in keys.keys(): push_key(key, false)
@@ -239,6 +265,19 @@ func run() -> void:
 					if not check(button != null and button.name == "CampaignReturn" and button.is_visible_in_tree(),
 						"actual settlement visible before screenshot") or not await _capture("02-depot-settlement.png"): finish(); return
 				await return_after_settlement()
+		"dwell-return":
+			if await deploy_depot(): await drive_depot(true)
+		"dwell-fresh-retry":
+			prior_receipts = 4
+			if _saved_abandon() and await deploy_depot() \
+				and _pending([], "fresh deployment inherits no prior objective or exit progress") \
+				and await drive_depot() and _settlement("one fresh clear pays exactly one manifest") \
+				and _retained_abandon():
+				await return_after_settlement()
+		"dwell-read":
+			prior_receipts = 4
+			_settlement("new process reads exact one fresh Depot reward")
+			_retained_abandon()
 		"restart":
 			if await deploy_depot(): await drive_redeploy()
 		"read":

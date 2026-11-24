@@ -264,3 +264,18 @@ not target-system timing or video.
   process read back the character and unpaid receipt for each (3/3 each),
   and original backup/interruption recovery suites passed (21/21 each).
   Native rendering and physical input were not tested.
+
+### Depot extraction interrupted by leaving to the menu
+- Started with a profile earned through the first three missions. Normal
+  Depot controls opened the physical gate and sent the dispatch. At 49.4%
+  of exit dwell, Escape and Return to Main Menu recorded an unpaid abandon,
+  with Floodway still locked.
+- A fresh process read the same abandoned attempt and deployed a new Depot
+  sortie, with the physical gate locked and no carryover of either objective
+  or exit progress. Normal completion awarded one manifest and unlocked
+  Floodway. Another process read the five receipts without changing the save;
+  all first three receipts and the abandoned Depot receipt were preserved.
+- Retained in `test_depot_input.gd` as `dwell-return`, `dwell-fresh-retry`
+  and `dwell-read`: 35, 38 and 4 checks passed in Godot 4.6.3 headless with
+  synthetic input. Original Depot and pause-redeploy modes passed 35 and 20.
+  No gameplay or layout changes. Native rendering and physical controls were not tested.
