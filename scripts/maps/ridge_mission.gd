@@ -442,13 +442,16 @@ func _publish(target: Dictionary) -> void:
 		marker = target.point
 		label = _target_label(str(target.id))
 	var kind := str(target.get("kind", ""))
+	# Reaching the scanner with a held but unowned press cannot start it.
+	# Publish the existing release cue without changing the input gate.
+	var inactive_scanner_hold := kind == "ridge_signal" and ready and _pressed_last and _active_id != str(target.get("id", ""))
 	var action := str(target.get("action", target.get("label", "")))
 	_cached_state = {
 		"step":step, "objective_zh":objectives[step], "objective_detail":details[step],
 		"cargo":{"supplies":0, "battery":0}, "supplies":0, "battery":false,
 		"powered":defended, "defense_wave":defense.wave, "defense_remaining":defense.remaining_enemies(), "defense_seconds":defense.relay_seconds, "side_contract":side_contract, "side_disabled":side_disabled, "side_sampled":side_sampled, "extraction":extraction, "extraction_seconds":EXTRACT_SECONDS, "completed":completed,
 		"interaction_kind":kind, "interaction_id":str(target.get("id", "")), "interaction_name":action,
-		"interaction_requires_release":_request_release, "interaction_tap":kind in [FirearmItem.ID, FirearmItem.PULSE_ID, FirearmItem.PRISM_ID, "armor", "weapon"],
+		"interaction_requires_release":_request_release or inactive_scanner_hold, "interaction_tap":kind in [FirearmItem.ID, FirearmItem.PULSE_ID, FirearmItem.PRISM_ID, "armor", "weapon"],
 		"interaction_finishing_pickup":kind == "weapon" and not _active_id.is_empty(),
 		"interaction_progress":clampf(_hold / (SIDE_HOLD_SECONDS if kind == "ridge_signal" else HOLD_SECONDS), 0.0, 1.0), "interaction_ready":ready,
 		"target_world":marker, "target_label":label, "target_visible":not completed,
