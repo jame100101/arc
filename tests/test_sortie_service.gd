@@ -43,6 +43,10 @@ func _write_phase() -> void:
 	_expect(s.settle(id,Service.EXTRACTED).error == ERR_UNAUTHORIZED, "relay completion alone is not extraction")
 	_expect(s.confirm_extraction(id) == OK and s.settle(id,Service.FAILED).error == ERR_UNAUTHORIZED, "confirmed extraction latches; late failure cannot replace")
 	var before := s.snapshot()
+	_expect(s.replace_active(id,Mission.MISSION_ID).error == ERR_UNAUTHORIZED and s.snapshot() == before,
+		"atomic redeploy cannot replace confirmed settlement")
+	_expect(s.replace_active("sortie-999",Mission.MISSION_ID).error == ERR_DOES_NOT_EXIST and s.snapshot() == before,
+		"atomic redeploy ignores a stale sortie ID")
 	var tmp := ProjectSettings.globalize_path(PATH + ".tmp")
 	_expect(DirAccess.make_dir_absolute(tmp) == OK, "inject temp path failure")
 	_expect(s.settle(id,Service.EXTRACTED).error != OK and s.snapshot() == before, "failed settlement retains retryable active and zero reward")

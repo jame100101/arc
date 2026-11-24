@@ -231,13 +231,15 @@ func leave(world: Node, notify: bool = true) -> Error:
 func redeploy(world: Node) -> Error:
 	if not owns(world):
 		return ERR_UNAUTHORIZED
-	if not _sortie_id.is_empty():
-		# Restart is one UI transaction. Do not open result UI for the
-		# intermediate abandoned receipt before a successful new run.
-		var error := leave(world, false)
-		if error != OK:
-			return error
-	var result: Dictionary = _service.deploy(_bound_mission, _bound_ridge_choice)
+	var result: Dictionary
+	if not _sortie_id.is_empty() and _outcome.is_empty():
+		result = _service.replace_active(_sortie_id, _bound_mission, _bound_ridge_choice)
+	else:
+		if not _sortie_id.is_empty():
+			var terminal_error := leave(world, false)
+			if terminal_error != OK:
+				return terminal_error
+		result = _service.deploy(_bound_mission, _bound_ridge_choice)
 	var error := int(result.get("error", ERR_BUG)) as Error
 	if error != OK:
 		return error

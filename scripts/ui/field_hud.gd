@@ -240,7 +240,10 @@ func _input(event: InputEvent) -> void:
 			return
 	get_viewport().set_input_as_handled()
 
+var _redeploy_error := false
+
 func _open_menu(kind: String) -> void:
+	if kind != "pause": _redeploy_error = false
 	# Re-latch on close too: pressing E/X for the first time inside a menu
 	# must not start gameplay interaction on the first resumed frame.
 	if _mission != null and _mission.has_method("cancel_interaction"):
@@ -255,6 +258,14 @@ func _open_menu(kind: String) -> void:
 	_rebuild_buttons()
 
 func _restart() -> void:
+	var campaign_restart := ArcCampaign.owns(_mission)
+	if campaign_restart:
+		# Keep the real pause and the old world until the replacement save
+		# commits. The map must not reset on a failed commit.
+		_mission.restart_run()
+		if ArcCampaign.last_error != OK:
+			_redeploy_error = not ArcCampaign.has_outcome(_mission)
+			return
 	_open_menu("")
 	_completion_seen = false
 	_toast = ""
@@ -262,6 +273,7 @@ func _restart() -> void:
 	_previous_progress = 0.0
 	_committed_this_frame = false
 	_guide = false
+	if campaign_restart: return
 	if _mission != null and _mission.has_method("restart_run"):
 		_mission.restart_run()
 	else:
@@ -687,7 +699,7 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 	var supplies := "中继记录 %d/1" % cargo if bool(_state.get("relay_run", false)) else "物资 %d/2     电池 %s" % [cargo,cell]
 	if bool(_state.get("survey_run", false)): supplies = "观测点 %d/2" % int(_state.get("survey_count", 0))
 	_text(Vector2(94,319),str(_state.get("objective_detail", supplies)),15,MUTED)
-	_text(Vector2(94,366),"重新部署将清空本次任务进度。",13,MUTED)
+	_text(Vector2(94,366),("未能重新部署；当前行动保留，可以重试。" if _redeploy_error else "重新部署将清空本次任务进度。"),13,MUTED)
 	_text(Vector2(802,448),"SETTINGS / 视角设置",19,PAPER,true)
 	if _controls != null and _controls.has_method("get_settings"):
 		_text(Vector2(802,483),"鼠标灵敏度     %.1f" % (float(_controls.get_settings().get("mouse_sensitivity",0.0022))*1000),13,MUTED)

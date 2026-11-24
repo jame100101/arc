@@ -366,6 +366,8 @@ func run() -> void:
 					if await abandon(): check_profile("abandoned", 5)
 		"verify_recon":
 			if await deploy(): await recon_encounter()
+		"atomic-redeploy":
+			if await deploy(): await probe_atomic_redeploy()
 		"verify_restart":
 			check_profile("abandoned", 5)
 			if await deploy() and await pause_redeploy() and await abandon():
@@ -425,3 +427,72 @@ func check_field_item(id: String, short_title: String, long_title: String, instr
 		id + " actual click gives that item's own instructions", {"details":details})
 	await tap_key(KEY_TAB)
 	check(not inv.visible and not paused and before == snapshot(), id + " inspection preserves active sortie")
+
+class BlockReplacementOnce extends RefCounted:
+	var inner: RefCounted
+	var original_id := ""
+	var attempts := 0
+	var result := OK
+	func write_profile(doc: Dictionary) -> Error:
+		var active: Dictionary = doc.get("active", {})
+		if attempts > 0 or active.is_empty() or active.get("id") == original_id:
+			return inner.write_profile(doc)
+		var blocked := ProjectSettings.globalize_path("user://arc_campaign_v1.json.tmp")
+		if DirAccess.make_dir_absolute(blocked) != OK: return ERR_CANT_CREATE
+		attempts += 1
+		result = inner.write_profile(doc)
+		DirAccess.remove_absolute(blocked)
+		return result
+
+func probe_atomic_redeploy() -> void:
+	if not await move_to(Vector3(17.7,0,34), "supply before redeploy") or not await interact("supply_a"): return
+	var prior := snapshot()
+	var originals := [FileAccess.get_sha256("user://arc_campaign_v1.json"), FileAccess.get_sha256("user://arc_campaign_v1.json.bak")]
+	var old_id: String = prior.active.id
+	var pos := player.global_position
+	var proxy := BlockReplacementOnce.new()
+	var service: RefCounted = campaign.get("_service")
+	proxy.inner = service.get("_store")
+	proxy.original_id = old_id
+	service.set("_store", proxy)
+	await tap_key(KEY_ESCAPE)
+	var restart: Button
+	for b in mission.find_children("*","Button",true,false):
+		if b.is_visible_in_tree() and b.text.contains("重新部署"): restart = b; break
+	if not check(paused and await click(restart), "real pause Redeploy clicked"): return
+	if not check(proxy.attempts == 1 and proxy.result == ERR_CANT_CREATE, "only the attempted replacement write failed"):
+		return
+	var after := snapshot()
+	var hashes := [FileAccess.get_sha256("user://arc_campaign_v1.json"), FileAccess.get_sha256("user://arc_campaign_v1.json.bak")]
+	var hud: Node = mission.get_node("HUD")
+	if not check(after == prior and originals == hashes and paused and hud.get("_menu") == "pause"
+		and player.global_position == pos and mission.cargo == 1 and hud.get("_redeploy_error") == true,
+		"failed replacement leaves old sortie, backed-up bytes and live progress on the pause screen",
+		{"active":after.get("active"),"receipts":after.get("receipts"),"menu":hud.get("_menu")}): return
+	var resume: Button
+	for b in mission.find_children("*","Button",true,false):
+		if b.is_visible_in_tree() and b.text.contains("返回行动"): resume = b; break
+	if not check(await click(resume) and not paused and player.input_enabled and snapshot() == prior and mission.cargo == 1,
+		"ordinary Resume keeps the original live sortie after a blocked redeploy"): return
+	await tap_key(KEY_ESCAPE)
+	restart = null
+	for b in mission.find_children("*","Button",true,false):
+		if b.is_visible_in_tree() and b.text.contains("重新部署"): restart = b; break
+	if not check(await click(restart), "retry through the same real Redeploy control"): return
+	await ticks(12)
+	var replaced := snapshot()
+	var receipt: Dictionary = replaced.get("receipts", {}).get(old_id, {})
+	var fresh: Dictionary = replaced.get("active", {})
+	if not check(not paused and player.input_enabled and mission.cargo == 0 and mission.battery == false
+		and fresh.get("id") == "sortie-2" and fresh.get("interactions",[]).is_empty()
+		and replaced.receipts.size() == 1 and receipt.get("outcome") == "abandoned" and receipt.get("rewards",{}).is_empty()
+		and int(replaced.generation) == int(prior.generation)+1,
+		"retry commits old unpaid abandon and fresh physical restart in one write",
+		{"active":fresh,"receipts":replaced.get("receipts"),"generation":replaced.get("generation")}): return
+	if not await abandon(): return
+	var final := snapshot()
+	var second: Dictionary = final.get("receipts", {}).get("sortie-2", {})
+	check(final.get("active", {}).is_empty() and final.get("stash", {}).is_empty()
+		and final.get("receipts", {}).size() == 2 and final.receipts.get(old_id) == receipt
+		and second.get("outcome") == "abandoned" and second.get("rewards", {}).is_empty(),
+		"normal return preserves two unpaid receipts without duplication")

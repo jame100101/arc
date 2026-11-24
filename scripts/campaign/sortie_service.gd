@@ -74,7 +74,23 @@ func deploy(mission_id: String, ridge_choice := Catalog.RIDGE_LOADOUT_BASIC) -> 
 		return {"error": ERR_BUSY}
 	if not mission_id in _profile.unlocked_missions or Catalog.get_mission(mission_id).is_empty():
 		return {"error": ERR_DOES_NOT_EXIST}
+	return _commit_deployment(snapshot(), mission_id, ridge_choice)
+
+## Replace only an unconfirmed live sortie. An unpaid abandon and a new
+## deployment become visible in the same durable generation, or neither does.
+func replace_active(sortie_id: String, mission_id: String, ridge_choice := Catalog.RIDGE_LOADOUT_BASIC) -> Dictionary:
+	if not _is_active(sortie_id):
+		return {"error": ERR_DOES_NOT_EXIST}
+	var active: Dictionary = _profile.active
+	if bool(active.extraction_confirmed) or active.mission_id != mission_id:
+		return {"error": ERR_UNAUTHORIZED}
+	if not mission_id in _profile.unlocked_missions or Catalog.get_mission(mission_id).is_empty():
+		return {"error": ERR_DOES_NOT_EXIST}
 	var next := snapshot()
+	next.receipts[sortie_id] = {"id": sortie_id, "mission_id": mission_id, "outcome": ABANDONED, "rewards": {}}
+	return _commit_deployment(next, mission_id, ridge_choice)
+
+func _commit_deployment(next: Dictionary, mission_id: String, ridge_choice: String) -> Dictionary:
 	var serial := int(next.next_sortie)
 	next.next_sortie = serial + 1
 	next.active = {"id": "sortie-%d" % serial, "mission_id": mission_id, "character_id": next.character_id, "interactions": [], "extraction_confirmed": false}

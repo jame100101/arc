@@ -378,3 +378,22 @@ not target-system timing or video.
   Ordinary M1 and M3 passed 25/37. Final profiles match the corresponding
   old runs byte-for-byte. Godot 4.6.3 Linux headless; no physical gamepad,
   rendered HUD pixels or platform build claimed.
+
+### A blocked redeploy leaves the original sortie playable
+- Previously the pause menu wrote the old sortie's abandoned receipt first.
+  If the separate replacement write failed, the player lost the original
+  run and was left at its settlement screen without a new sortie.
+- Replacing a live, unconfirmed sortie now saves its unpaid abandon and the
+  new clean active sortie together in one generation, then resets the map.
+  On a failed write, the existing pause menu explains the failure in its
+  existing line; the player can resume the old run or retry from the same
+  button. Confirmed settlements and stale IDs are rejected by this new path;
+  normal return, failure, payout, loadout entitlement and save format stay.
+- Godot 4.6.3 Linux headless: after an actual M1 pickup, a fixture blocked
+  only the attempted replacement write at the real filesystem boundary.
+  The previous source lost the active sortie (12/13). The repaired route
+  retains both file hashes and cargo, resumes via the ordinary button, then
+  restarts with one unpaid receipt and a new active ID (20 checks).
+  Original M1 success, Depot/Floodway/Ridge redeploy, both Ridge loadouts,
+  and existing service recovery were also exercised. No GPU/pixel, physical
+  controls or native exports. This is not a multi-process profile lock.
