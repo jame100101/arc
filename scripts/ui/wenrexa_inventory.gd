@@ -606,6 +606,7 @@ func can_place(id: int, grid_id: int, pos: Vector2i) -> bool:
 	# Grid 3 is the canonical weapon container; the five sample/cargo grids
 	# retain their original drag behavior and never mutate combat inventory.
 	if items[id].has("weapon_id") != (grid_id == WEAPON_GRID): return false
+	if grid_id == WEAPON_GRID and bool(field_state.get("melee",{}).get("inventory_move_locked",false)): return false
 	var span: Vector2i = items[id].span
 	var dim: Vector2i = grids[grid_id].dim
 	if pos.x < 0 or pos.y < 0 or pos.x + span.x > dim.x or pos.y + span.y > dim.y: return false

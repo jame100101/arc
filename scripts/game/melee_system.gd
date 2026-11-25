@@ -568,8 +568,11 @@ func _equipment_changed() -> void:
 	if is_instance_valid(pose):pose.blocked_pose=false
 	_update_pose()
 
+func inventory_move_locked() -> bool:
+	return is_instance_valid(mission) and is_instance_valid(mission.get("firearm")) and mission.firearm.holstering
+
 func move_item(id:String,grid:int,cell:Vector2i) -> bool:
-	if is_instance_valid(mission.firearm) and mission.firearm.holstering:return false
+	if inventory_move_locked():return false
 	if _firearm_active() and id==mission.firearm.equipped_item_id():
 		if not can_place(id,grid,cell):return false
 		mission.firearm.unequip(false,true)
@@ -644,7 +647,7 @@ func toggle_grip() -> bool:
 	return false
 
 func get_state() -> Dictionary:
-	return {"items":items.duplicate(true),"main_hand":mission.firearm.equipped_item_id() if _firearm_active() else main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · I 查看武器 · O 查看盾 · F 收起 · T 训练"}
+	return {"items":items.duplicate(true),"inventory_move_locked":inventory_move_locked(),"main_hand":mission.firearm.equipped_item_id() if _firearm_active() else main_hand,"off_hand":off_hand,"two_handed":false,"dual_wield":dual_wield,"phase":phase,"progress":progress,"obstructed":obstructed,"attack_id":attack_id,"combo_index":combo_index,"combo_from_index":combo_from_index,"attack_hand":attack_hand,"combo_chained":combo_chained,"attack_buffered":_attack_buffer_remaining>0.0 or _draw_attack_pending,"draw_attack_buffered":_draw_attack_pending,"hit_count":hit_count,"blocked_count":blocked_count,"guard_break_count":guard_break_count,"last_damage":last_damage,"last_absorbed":last_absorbed,"last_event":last_event,"grid":Catalog.GRID,"grid_size":Catalog.GRID_SIZE,"controls":"LMB 连击 · RMB 格挡 · 1/2/3 主手 · 4 盾 · I 查看武器 · O 查看盾 · F 收起 · T 训练"}
 func reset_for_run() -> void:
 	_pickup_motion().reset()
 	items.clear();main_hand="";off_hand="";two_handed=false;obstructed=false;pose.blocked_pose=false;attack_id=0;hit_count=0;blocked_count=0;guard_break_count=0

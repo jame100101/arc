@@ -114,7 +114,18 @@ func _melee_system() -> Node:
 func _refresh_inventory_state() -> void:
 	if is_instance_valid(_mission) and _mission.has_method("get_ui_state"):
 		_state = _mission.get_ui_state()
-		_inventory.set_field_state(_state)
+		_sync_inventory_field_state()
+
+
+func _sync_inventory_field_state() -> void:
+	var state := _state
+	# Map physics is paused in the backpack; gear buttons can still update its authority.
+	if _inventory.visible and get_tree().paused:
+		var melee := _melee_system()
+		if melee != null:
+			state = state.duplicate()
+			state["melee"] = melee.get_state()
+	_inventory.set_field_state(state)
 
 func _bind() -> void:
 	if not is_inside_tree():return
@@ -311,7 +322,7 @@ func _rebuild_buttons() -> void:
 	_pause_backdrop.visible = _menu == "pause" or _menu == "settlement"
 	_inventory.visible = _menu == "inventory"
 	if _menu == "inventory":
-		_inventory.set_field_state(_state)
+		_sync_inventory_field_state()
 		if _using_pad: _inventory.focus_for_controller()
 		return
 	if _menu.is_empty():
@@ -400,7 +411,7 @@ func _process(delta: float) -> void:
 	if _mission != null and _mission.has_method("get_ui_state"):
 		_state = _mission.get_ui_state()
 	if is_instance_valid(_inventory):
-		_inventory.set_field_state(_state)
+		_sync_inventory_field_state()
 	_completion_seen = bool(_state.get("completed", false))
 	var progress := float(_state.get("interaction_progress",0.0))
 	if _previous_progress > 0.0 and progress == 0.0 and not _committed_this_frame and _menu.is_empty():
@@ -474,7 +485,6 @@ func _diamond(pos: Vector2, radius := 7.0, color: Color = AMBER) -> void:
 
 func _paint() -> void:
 	if _menu == "inventory":
-		_inventory.set_field_state(_state)
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
 	var scale_factor := minf(viewport_size.x / 1280.0, viewport_size.y / 720.0)
