@@ -7,6 +7,7 @@ const FRAME_SIZE := Vector2i(1280,720)
 var marks: Array[Dictionary] = []
 var frame_zero: int
 var rendered := false
+var forest_probe := false
 
 func mark(id: String) -> void:
 	var frame := Engine.get_process_frames()
@@ -25,9 +26,10 @@ func finish() -> void:
 		"method":"normal scene and synthetic InputEvent keyboard/mouse; not OS/device input or a full sortie; open-ground crouch only, no roof"}, "  "))
 	file.close()
 	print("ARC_MOVIE_RESULT|%d marks|%d failures" % [marks.size(),failures.size()])
-	quit(0 if failures.is_empty() and marks.size()==10 else 1)
+	quit(0 if failures.is_empty() and marks.size()==(5 if forest_probe else 10) else 1)
 
 func run() -> void:
+	forest_probe="--forest-probe" in OS.get_cmdline_user_args()
 	frame_zero=Engine.get_process_frames()
 	rendered=DisplayServer.get_name()!="headless"
 	if output.is_empty() or (not rendered and not "--headless-check" in OS.get_cmdline_user_args()):
@@ -74,6 +76,9 @@ func run() -> void:
 	mark("rifle_aim")
 	await frames(18)
 	_mouse_edge(MOUSE_BUTTON_RIGHT, false)
+	if forest_probe:
+		await frames(42)
+		finish(); return
 	await tap_key(KEY_C)
 	await frames(15)
 	if not check(player.is_on_floor() and player.is_crouched, "C lowered the live character on open ground"): finish(); return
