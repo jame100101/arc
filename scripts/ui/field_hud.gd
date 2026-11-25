@@ -122,9 +122,11 @@ func _sync_inventory_field_state() -> void:
 	# Map physics is paused in the backpack; gear buttons can still update its authority.
 	if _inventory.visible and get_tree().paused:
 		var melee := _melee_system()
-		if melee != null:
+		var armor := _armor_system()
+		if melee != null or armor != null:
 			state = state.duplicate()
-			state["melee"] = melee.get_state()
+			if melee != null: state["melee"] = melee.get_state()
+			if armor != null: state["armor"] = armor.get_state()
 	_inventory.set_field_state(state)
 
 func _bind() -> void:
