@@ -576,3 +576,8 @@ not target-system timing or video.
 - 基于 `936f504a53f3a75cfa93603978868f2418ee1914`，独立 Linux/X11 硬件录制入口，不动旧软件录制路径或生产场景。仅录制脚本与本记录变化。
 - 在有权限的硬件 X11 会话和干净的精确源码 checkout 上，用 `ARC_MOVIE_SHA=<40位提交> ARC_MOVIE_GPU_REGEX='<实际GPU名称>' GODOT_BIN=<4.6.3官方二进制> bash tools/campaign/run-m1-mechanical-movie.sh <checkout> <新输出目录>`。使用隔离配置和新档，拒绝无 DISPLAY、主动强制软件以及 Godot 报告的已知软件或错误适配器。先实际选角色、进入森林、站立与瞄准并限时解码，再决定是否跑完整菜单—背包路线。完整档验证720p/30、事件、音轨缺席和完整解码后才输出 MP4；画面仍需人工逐段看。
 - 精确比对261项生产输入，Godot 4.6.3 Linux 无窗口合成输入：预检416帧/5标记/14项、完整796帧/10标记/26项均通过；Bash语法与两种拒绝条件实测。记录清单SHA-256 `019bdc56c8b6fd62660065eb2342e0ecdaadc00beac56c2bd16f65430a8587b4`。当前云环境无 DISPLAY、无可见硬件设备；**没有新视频，也未验证硬件渲染或逐帧人物、无脚、低顶画面**。未触及用户电脑、发布包或 CI。
+
+### 机械骨骼：低顶通道单独诊断（2026-11-25）
+- 在正常主菜单实际选择机械骨骼，再由诊断脚本切换到含 1.35 m 低顶的原有 QA 场景 `scenes/main.tscn`。该场景不是 M1 森林，也不是菜单可选的训练场 `scenes/field_run.tscn`。从原出生点用 WASD 走到通道，不设坐标或修改摄像机；C 蹲下进入，再按 C 确认顶下无法起身，越过出口后用同一活动镜头自然站直。
+- 在独立空档、官方 Godot 4.6.3 Linux、`--headless --fixed-fps 30 --script res://tools/campaign/capture_mechanical_qa_tunnel.gd -- --headless-check --evidence=ABSOLUTE_PATH` 合成键鼠复验：261 个引用文件身份一致，15/15 检查、6 个时间标记、100 个低顶内采样没有镜头碰撞球重叠。证据清单 SHA-256 `24268b0c3b4d90787dfb8909a3716e6adef011ad8913ab2232a1cbbff90dc75d`。
+- 这里只新增诊断脚本和记录；M1 录制路线与生产相机未改。没有视频，未验证画面中身体/脚、过渡观感、真实设备或安装包。低顶镜头应作为单独的 QA 视频段标注，不能剪成 M1 内的事件。
