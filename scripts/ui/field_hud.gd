@@ -667,13 +667,13 @@ func _field_progress(progress: float, y: float) -> void:
 
 func _draw_guide() -> void:
 	_scene_text(Vector2(992,454),"操作 / CONTROLS",13)
-	var rows := [["WASD","移动"],["SHIFT","疾跑"],["SPACE","跳跃 / 翻越"],["C","蹲下 / 疾跑滑铲"],["V","翻滚"],["RMB","空手聚焦 · Q 换肩"],["E","交互 · H 收起"]]
+	var rows := [["WASD","移动"],["SHIFT","疾跑"],["SPACE","跳跃 / 翻越"],["C","蹲下 / 疾跑滑铲"],["V","翻滚"],["RMB","空手聚焦 · Q 换肩"],["E","交互 · H 指南"]]
 	if _using_pad:
-		rows = [["LS","移动 / RS 观察"],["L3","疾跑"],["A","跳跃 / 翻越"],["Y","蹲下 / 滑铲"],["B","翻滚"],["LT","空手聚焦 / R3 换肩"],["X","交互 / UP 收起"]]
+		rows = [["LS","移动 / RS 观察"],["L3","疾跑"],["A","跳跃 / 翻越"],["Y","蹲下 / 滑铲"],["B","翻滚"],["LT","空手聚焦 / R3 换肩"],["X","交互 / UP 指南"]]
 	_scene_text(Vector2(710,454),"武器",13)
 	var melee_rows := [["LMB","攻击 / 开火"],["RMB","近战格挡 / 步枪瞄准"],["1–5","切换武器"],["R","步枪换弹"],["F","收起"],["T","对练开关"],["M / K","地图 / 状态"]]
 	if _using_pad:
-		melee_rows = [["RT","攻击"],["LT","持武器时格挡"],["VIEW","背包装备"],["键鼠","数字键选武器"]]
+		melee_rows = [["RT","攻击"],["LT","持武器时格挡"],["VIEW","背包装备 / 收起"],["键鼠","数字键选武器"]]
 	for i in melee_rows.size():
 		var y := 468.0+i*26
 		_field_key(Vector2(710,y),melee_rows[i][0],true)
