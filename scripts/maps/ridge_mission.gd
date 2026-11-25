@@ -182,12 +182,11 @@ func _physics_process(delta: float) -> void:
 			target = {}
 		else:
 			_active_id = id
-	if not _active_id.is_empty():
+	if not _active_id.is_empty() and target.kind != "ridge_signal":
 		_hold += dt
 		if target.kind == "weapon":
 			melee.preview_pickup(target, clampf(_hold / HOLD_SECONDS, 0.0, 1.0))
-		var required_hold := SIDE_HOLD_SECONDS if target.kind == "ridge_signal" else HOLD_SECONDS
-		if _hold >= required_hold and (target.kind != "weapon" or melee.pickup_contact_ready()):
+		if _hold >= HOLD_SECONDS and (target.kind != "weapon" or melee.pickup_contact_ready()):
 			_commit(target)
 			target = {}
 			cancel_interaction()
@@ -200,6 +199,8 @@ func _advance_extraction(delta: float) -> void:
 	# The player has resolved movement for this tick, including takeoff.
 	if not _character_can_act(): defense.cancel_sortie()
 	if not side_contract: defense.advance(dt, _at_relay(), enabled and not _setup_failed and not completed)
+	elif _active_id == Catalog.RIDGE_SIGNAL_SAMPLED:
+		_advance_scanner_after_movement(dt, enabled)
 	if not completed:
 		if enabled and (side_sampled if side_contract else defended) and _in_exit():
 			extraction = minf(1.0, extraction + dt / EXTRACT_SECONDS)
@@ -209,6 +210,23 @@ func _advance_extraction(delta: float) -> void:
 		else:
 			extraction = 0.0
 	_publish(_exit_publish_target)
+
+
+func _advance_scanner_after_movement(dt: float, enabled: bool) -> void:
+	# Check current reach, line of sight and floor contact before accruing or committing.
+	var target := _nearest_target()
+	var held := Input.is_action_pressed("interact")
+	_exit_publish_target = target
+	if not enabled or completed or not held or target.get("id") != _active_id or not _can_use(target):
+		_active_id = ""
+		_hold = 0.0
+		_request_release = held
+		return
+	_hold += dt
+	if _hold >= SIDE_HOLD_SECONDS:
+		_commit(target)
+		_exit_publish_target = {}
+		cancel_interaction()
 
 func _in_exit() -> bool:
 	var offset := player.global_position - EXIT_CENTER
