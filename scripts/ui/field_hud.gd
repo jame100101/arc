@@ -673,7 +673,7 @@ func _draw_guide() -> void:
 	_scene_text(Vector2(710,454),"武器",13)
 	var melee_rows := [["LMB","攻击 / 开火"],["RMB","近战格挡 / 步枪瞄准"],["1–5","切换武器"],["R","步枪换弹"],["F","收起"],["T","对练开关"],["M / K","地图 / 状态"]]
 	if _using_pad:
-		melee_rows = [["RT","攻击"],["LT","持武器时格挡"],["VIEW","背包装备 / 收起"],["键鼠","数字键选武器"]]
+		melee_rows = [["RT","攻击"],["LT","近战格挡 / 枪械瞄准"],["VIEW","背包装备 / 收起"],["键鼠","数字键选武器"]]
 	for i in melee_rows.size():
 		var y := 468.0+i*26
 		_field_key(Vector2(710,y),melee_rows[i][0],true)
