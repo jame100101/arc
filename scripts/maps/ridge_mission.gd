@@ -167,8 +167,6 @@ func _physics_process(delta: float) -> void:
 	_pressed_last = held
 	if not held: _request_release = false
 	var enabled: bool = player.input_enabled and _character_can_act() and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
-	if not _character_can_act(): defense.cancel_sortie()
-	if not side_contract: defense.advance(dt, _at_relay(), enabled and not _setup_failed and not completed)
 	var target := _nearest_target()
 	var usable := enabled and not completed and _can_use(target)
 	var id := str(target.get("id", ""))
@@ -199,6 +197,9 @@ func _advance_extraction(delta: float) -> void:
 	if not ready_for_play: return
 	var dt := clampf(delta, 0.0, 0.05)
 	var enabled: bool = player.input_enabled and _character_can_act() and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
+	# The player has resolved movement for this tick, including takeoff.
+	if not _character_can_act(): defense.cancel_sortie()
+	if not side_contract: defense.advance(dt, _at_relay(), enabled and not _setup_failed and not completed)
 	if not completed:
 		if enabled and (side_sampled if side_contract else defended) and _in_exit():
 			extraction = minf(1.0, extraction + dt / EXTRACT_SECONDS)
