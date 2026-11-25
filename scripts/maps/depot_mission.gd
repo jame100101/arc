@@ -159,7 +159,7 @@ func _physics_process(delta: float) -> void:
 			target = {}
 		else:
 			_active_id = id
-	if not _active_id.is_empty():
+	if not _active_id.is_empty() and target.kind != "depot_control":
 		_hold += dt
 		if target.kind == "weapon":
 			melee.preview_pickup(target, clampf(_hold / HOLD_SECONDS, 0.0, 1.0))
@@ -173,6 +173,8 @@ func _advance_extraction(delta: float) -> void:
 	if not ready_for_play: return
 	var dt := clampf(delta, 0.0, 0.05)
 	var enabled: bool = player.input_enabled and _character_can_act() and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
+	if _active_id in [Catalog.DEPOT_POWER, Catalog.DEPOT_SENT]:
+		_advance_control_after_movement(dt, enabled)
 	if not completed:
 		if enabled and transmitted and _in_exit():
 			extraction = minf(1.0, extraction + dt / EXTRACT_SECONDS)
@@ -182,6 +184,23 @@ func _advance_extraction(delta: float) -> void:
 		else:
 			extraction = 0.0
 	_publish(_exit_publish_target)
+
+
+func _advance_control_after_movement(dt: float, enabled: bool) -> void:
+	# Accrue only while the current player pose is grounded and in reach.
+	var target := _nearest_target()
+	var held := Input.is_action_pressed("interact")
+	_exit_publish_target = target
+	if not enabled or completed or not held or target.get("id") != _active_id or not _can_use(target):
+		_active_id = ""
+		_hold = 0.0
+		_request_release = held
+		return
+	_hold += dt
+	if _hold >= HOLD_SECONDS:
+		_commit(target)
+		_exit_publish_target = {}
+		cancel_interaction()
 
 func _in_exit() -> bool:
 	var offset := player.global_position - EXIT_CENTER
