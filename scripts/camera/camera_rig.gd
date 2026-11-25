@@ -230,9 +230,8 @@ func update_rig(dt: float) -> void:
 	_advance_landing_dip(dt)
 
 	_zoom = lerpf(_zoom, _zoom_target, 1.0 - exp(-zoom_smooth * dt))
-	var pivot := Vector3(tp.x, minf(_fy + _height + _dip, pivot_max_y), tp.z)
+	var pivot := Vector3(tp.x, _fy + _height + _dip, tp.z)
 	var basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
-	global_transform = Transform3D(Basis(Vector3.UP, yaw), pivot)
 
 	var space := get_world_3d().direct_space_state
 	var exclude: Array[RID] = []
@@ -248,6 +247,16 @@ func update_rig(dt: float) -> void:
 	q.margin = 0.01
 	q.collision_mask = collision_mask
 	q.exclude = exclude
+	# In open air keep the normal height spring. Apply the old low-stance
+	# cap only if the sphere cannot safely rise from the capsule headroom.
+	if pivot.y > pivot_max_y:
+		var safe_start := Vector3(pivot.x, pivot_max_y, pivot.z)
+		# A raised boom may place the lens above the pivot. Keep its
+		# upward envelope within the same overhead clearance check.
+		var boom_rise := maxf(0.0, basis.z.y * maxf(_zoom, _cur_dist))
+		if not _can_raise_pivot(space, q, safe_start, pivot.y - pivot_max_y + boom_rise):
+			pivot.y = pivot_max_y
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), pivot)
 	q.transform = Transform3D(Basis.IDENTITY, pivot)
 	q.motion = right * shoulder
 	var r := space.cast_motion(q)
@@ -275,6 +284,17 @@ func update_rig(dt: float) -> void:
 	var model := _target.get_node_or_null("Model") as Node3D
 	if model:
 		model.visible = _cur_dist >= min_distance
+
+
+func _can_raise_pivot(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, low: Vector3, rise: float) -> bool:
+	q.transform = Transform3D(Basis.IDENTITY, low)
+	q.motion = Vector3.ZERO
+	# cast_motion does not detect an overlap at the starting transform.
+	if not space.intersect_shape(q, 1).is_empty():
+		return false
+	q.motion = Vector3.UP * rise
+	var clearance := space.cast_motion(q)
+	return clearance.size() == 2 and clearance[0] >= 1.0
 
 
 func _advance_landing_dip(dt: float) -> void:
