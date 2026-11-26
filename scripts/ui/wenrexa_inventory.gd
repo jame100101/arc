@@ -17,6 +17,8 @@ const WEAPON_NAMES := {FirearmItem.ID:FirearmItem.NAME,FirearmItem.PULSE_ID:Fire
 const INK := Color("#111d23a8")
 const PAPER := Color("f4f4f4")
 const MUTED := Color("c7d3d6")
+const FOOTER_TEXT := Color("e8eeec")
+const FOOTER_FEEDBACK := Color("d4e7dc")
 const LINE := Color("#86a9b04a")
 const ACCENT := Color("#a2d5d0b8")
 const GLASS_EDGE := Color("#9fc1ca73")
@@ -153,7 +155,9 @@ func _ready() -> void:
 	selection_mark.hide()
 	selected_info = label("", Rect2(2072, 1000, 393, 234), 19, MUTED, false, overlay_layer)
 	selected_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_line = label("", Rect2(202, 1360, 2264, 34), 17, Color("858a88"), false, overlay_layer)
+	status_line = label("", Rect2(202, 1360, 2264, 34), 22, FOOTER_TEXT, false, overlay_layer)
+	status_line.add_theme_color_override("font_outline_color", Color("253139"))
+	status_line.add_theme_constant_override("outline_size", 2)
 	close_button = button("×", Rect2(2420, 134, 44, 42), func(): close_requested.emit(), canvas, 30)
 	close_button.tooltip_text = "返回行动 / Tab / Esc"
 	_seed_items()
@@ -849,16 +853,16 @@ func set_field_state(state: Dictionary) -> void:
 	if state.has("inventory_manifest"):
 		_sync_field_items(state.inventory_manifest)
 	var progress := _field_footer_progress(state)
-	var mission_copy := "          FIELD 07  " + progress if not progress.is_empty() else ""
+	var mission_copy := "  ·  FIELD 07 " + progress if not progress.is_empty() else ""
 	var stats: Dictionary = state.get("player_stats",{})
-	var live_stats := "    生命 %d/%d    体力 %d/%d" % [int(stats.get("health",0)),int(stats.get("max_health",0)),ceili(float(stats.get("energy",0))),int(stats.get("max_energy",0))] if not stats.is_empty() else ""
-	var text := "Tab / Esc 返回行动     ·     拖放移动物品     ·     右键快速转移%s%s          9 个实际护甲槽 · 4 类实际武器 · 戒指/属性/货币为示例" % [mission_copy,live_stats]
+	var live_stats := "  ·  生命 %d/%d  体力 %d/%d" % [int(stats.get("health",0)),int(stats.get("max_health",0)),ceili(float(stats.get("energy",0))),int(stats.get("max_energy",0))] if not stats.is_empty() else ""
+	var text := "Tab / Esc 返回行动  ·  拖放移动  ·  右键：转移物品 / 装备武器%s%s  ·  戒指/属性/货币为示例" % [mission_copy,live_stats]
 	var has_feedback := not _weapon_feedback.is_empty() and Time.get_ticks_msec() < _weapon_feedback_until
-	if has_feedback: text = _weapon_feedback + "     ·     双击装备 / 右键收起         ·     Tab / Esc 返回行动"
+	if has_feedback: text = _weapon_feedback + "  ·  武器格双击装备 / 装备槽右键收起  ·  Tab / Esc 返回行动"
 	if text != _last_field_text:
 		_last_field_text = text
 		status_line.text = text
-		status_line.add_theme_color_override("font_color",Color("c3d7ca") if has_feedback else Color("858a88"))
+		status_line.add_theme_color_override("font_color",FOOTER_FEEDBACK if has_feedback else FOOTER_TEXT)
 
 func _field_footer_progress(state: Dictionary) -> String:
 	if bool(state.get("survey_run", false)):
