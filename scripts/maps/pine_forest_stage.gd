@@ -9,6 +9,10 @@ const FAR_LIMIT := 105.0
 # lane and preserve its vertical offset above the same authored terrain.
 const ENTRY_SAPLING_SOURCE := Vector3(22.230301, 0.318787, 41.907093)
 const ENTRY_SAPLING_CLEARANCE := Vector3(1.129699, -0.227825, 0.0)
+# On the M1 supply turn, this one tilted fir's lowest facing branch crosses the lens.
+# Keep the original placement, trunk, collisions, materials and far silhouette.
+const SUPPLY_FIR_ORIGIN := Vector3(16.156351, -0.175902, 35.406116)
+const SUPPLY_FIR_BRANCH_LIFT := 1.35
 var camera: Camera3D
 var placements: Array[Transform3D] = []
 var source_kinds: Array[String] = []
@@ -44,13 +48,23 @@ func _add_tree_species(species:String)->void:
     m.alpha_antialiasing_mode=BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
  var shapes=_trunk_shapes(tree_mesh)
  var rows=JSON.parse_string(FileAccess.get_file_as_string(BASE+species+"_placements.json"))
- var batch={"near":_batch(tree_mesh,species+"Near",rows.size()),"far":_batch(_far_mesh(species),species+"Far",rows.size()),"transforms":[],"flags":[]}
+ var batch={"near":_batch(tree_mesh,species+"Near",rows.size()),"far":_batch(_far_mesh(species),species+"Far",rows.size()),"transforms":[],"flags":[],"branch_row":-1,"branch_draw":null}
  for row in rows:
   var t=_source_transform(row.matrix,float(row.height_factor))
   if species=="pine" and row.object=="pine_sapling_small_b" and t.origin.is_equal_approx(ENTRY_SAPLING_SOURCE):
    t.origin+=ENTRY_SAPLING_CLEARANCE
   batch.transforms.append(t);batch.flags.append(false)
   if species=="pine":placements.append(t);source_kinds.append(row.object)
+  if species=="fir" and row.object=="fir_sapling_medium_a" and t.origin.is_equal_approx(SUPPLY_FIR_ORIGIN) and tree_mesh.get_surface_count()==9:
+   var local_draw:=MeshInstance3D.new()
+   local_draw.name="SupplyFirNear"
+   local_draw.mesh=_supply_fir_mesh(tree_mesh)
+   local_draw.transform=t
+   local_draw.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+   local_draw.hide()
+   add_child(local_draw)
+   batch.branch_row=batch.transforms.size()-1
+   batch.branch_draw=local_draw
   if not "small" in row.object:
    var body=StaticBody3D.new();body.name="SourceTrunk"+species+str(batch.transforms.size());body.collision_layer=1;body.collision_mask=0;body.transform=t;add_child(body)
    for shape in shapes:
@@ -76,17 +90,38 @@ func _batch(mesh:Mesh,label:String,count:int)->MultiMeshInstance3D:
 func update_lods(eye:Vector3)->void:
  near_count=0;far_count=0
  for batch in tree_batches:
-  var near_n:=0;var far_n:=0
+  var near_n:=0;var far_n:=0;var local_n:=0
   for i in batch.transforms.size():
    var t:Transform3D=batch.transforms[i];var distance=Vector2(t.origin.x-eye.x,t.origin.z-eye.z).length()
    var use_near=distance<(NEAR_EXIT if batch.flags[i] else NEAR_ENTER)
    batch.flags[i]=use_near
+   if i==batch.branch_row:
+    batch.branch_draw.visible=use_near
+    if use_near:
+     local_n=1
+     continue
    if use_near:
     batch.near.multimesh.set_instance_transform(near_n,t);near_n+=1
    elif distance<FAR_LIMIT and _in_view(t):
     batch.far.multimesh.set_instance_transform(far_n,t);far_n+=1
   batch.near.multimesh.visible_instance_count=near_n;batch.far.multimesh.visible_instance_count=far_n
-  near_count+=near_n;far_count+=far_n
+  near_count+=near_n+local_n;far_count+=far_n
+func _supply_fir_mesh(original:Mesh)->ArrayMesh:
+ var result:=ArrayMesh.new()
+ for i in original.get_surface_count():
+  var arrays:=original.surface_get_arrays(i)
+  if i!=1 and i!=8: # Leave trunk and dead branches unchanged.
+   var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+   for j in vertices.size():
+    var v:=vertices[j]
+    var upper:=1.0-smoothstep(7.2,10.0,v.y)
+    var sector:=smoothstep(0.45,1.64,v.z)*(1.0-smoothstep(0.85,2.1,absf(v.x+0.52)))
+    v.y+=SUPPLY_FIR_BRANCH_LIFT*upper*sector
+    vertices[j]=v
+   arrays[Mesh.ARRAY_VERTEX]=vertices
+  result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+  result.surface_set_material(i,original.surface_get_material(i))
+ return result
 func _source_transform(m:Array,factor:float)->Transform3D:
  var x=Vector3(m[0][0],m[2][0],-m[1][0]);var y=Vector3(m[0][2],m[2][2],-m[1][2]);var z=-Vector3(m[0][1],m[2][1],-m[1][1]);return Transform3D(Basis(x,y,z).scaled(Vector3.ONE*factor),Vector3(m[0][3],m[2][3],-m[1][3]))
 func _trunk_shapes(mesh:Mesh)->Array[ConvexPolygonShape3D]:
