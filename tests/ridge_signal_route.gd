@@ -66,6 +66,8 @@ static func _fire_at_jammer(t: Variant, jammer: Node3D) -> bool:
 	var rig: CameraRig = t.player.get_node("CameraRig")
 	var camera := rig.get_camera()
 	var old_hits: int = int(firearm.get_state().hits)
+	var old_jammer_hits: int = jammer.accepted_hits
+	var was_live: bool = not jammer.is_disabled()
 	t._mouse_edge(MOUSE_BUTTON_RIGHT, true)
 	for shot in 12:
 		for i in 15:
@@ -79,11 +81,15 @@ static func _fire_at_jammer(t: Variant, jammer: Node3D) -> bool:
 		await t.ticks(11)
 		if jammer.is_disabled() or t.paused: break
 	t._mouse_edge(MOUSE_BUTTON_RIGHT, false)
-	return t.check(not t.paused and jammer.is_disabled() and jammer.accepted_hits > 0
-		and int(firearm.get_state().hits) > old_hits and firearm.last_hit.get("collider") == jammer,
+	# The last ray can miss after the actual disabling hit in the same burst.
+	# Require the live target's own accepted hits to account for every game hit.
+	var registered_hits := int(firearm.get_state().hits) - old_hits
+	var target_hits := int(jammer.accepted_hits) - old_jammer_hits
+	return t.check(was_live and not t.paused and jammer.is_disabled() and target_hits > 0
+		and registered_hits == target_hits,
 		"ordinary LMB hit the live distinct jammer through the production firearm rays",
 		{"player": str(t.player.global_position), "jammer": str(jammer.global_position), "hits_before": old_hits,
-		"hits_after": firearm.get_state().hits, "jammer_hits": jammer.accepted_hits, "hp": t.mission.get_player_stats().get("health")})
+		"hits_after": firearm.get_state().hits, "jammer_hits": jammer.accepted_hits, "target_hit_delta":target_hits, "final_ray_still_on_target":firearm.last_hit.get("collider")==jammer, "hp": t.mission.get_player_stats().get("health")})
 
 
 static func _run_sample(t: Variant, test_negative: bool) -> bool:
