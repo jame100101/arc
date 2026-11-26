@@ -614,3 +614,8 @@ not target-system timing or video.
 - 运行基线 `26a0a100857b19e4e8866d2a790365b542b7fcda`，按 Git blob 复核 260 个生产输入；官方 Godot 4.6.3 Linux 云桌面 X11、OpenGL Compatibility / Mesa llvmpipe，隔离空档、正常菜单入场、合成键鼠。新增独立录制脚本不改生产场景/相机/背包。可在可用 X11 上以空 `XDG_DATA_HOME`、`--resolution 1280x720 --audio-driver Dummy --rendering-method gl_compatibility --fixed-fps 30 --script res://tools/campaign/capture_cloud_motion_segments.gd -- --evidence=绝对路径` 重放；仅连续采关键短段，不是全程录制或帧率指标。
 - 实际解码并逐格检查：退瞄叠加按 C 下蹲 17 帧，横移可见，不能归因于蹲伏；箱边原地起身 19 帧，已见顺向抬升、相机横向两轴位置不变，未重现横摆；背包 35 帧，Tab 打开，合成鼠标选中刚捡的任务物资格，Tab 返回同一个视角，之后仍可移动。背包这段镜头位置不变。不外推其他构图、真实设备或 Windows/macOS 安装包通过。
 - 三段均 1280×720、30 帧/秒的回放时间、全解码通过；源运行动线 10 标记/无断言失败。动线 JSON SHA-256 `ceaabf5d38a24ac6ee31ab200f199954e4461b4729de9de4f717f382af3728df`。MP4 摘要（下蹲／起身／背包）：`40c01620ffbabcc19ec29f9aeba2b8ee99bfb0af752cff760386b83fc76c74d3`、`11269d3b382862d4792d80baf4cbec27f57f82cac77fb4d425245c8aebc56275`、`8f35111d2bb8e36057de83253cada7170a5513ac5d1a064610b0f1e659f59b33`。独立 QA 低顶与不含退瞄的站→蹲仍需单独核实，不动主分支和旧发行。
+
+### 独立 QA 低顶：实画复现出洞丢失角色（2026-11-26）
+- 运行基线 `26a0a100857b19e4e8866d2a790365b542b7fcda`，同 260 个游戏输入、独立空档、真实 Godot 4.6.3 云桌面 X11 / llvmpipe、合成键鼠。使用同上启动参数，脚本改为 `capture_cloud_lowroof.gd`；正式菜单选机械骨骼后进入独立 `scenes/main.tscn`，不是松林任务或可选训练场。
+- 16 帧低顶内按 C 仍蹲，镜头位置不变；出口 30 连续帧逐格看见第 16–23 帧角色不可见，第 24 帧重新出现（0 起算）。第 15→16 帧，角色前进约 6.7 cm，镜头却沿通道突进约 1.00 m，且当时程序仍报告蹲伏。后续同镜头正常站直；97 个顶下相机球样本无重叠，不能覆盖出洞构图失败。低顶整体未通过；下一步只修这个最小复现，先验证几何安全再看同机位前后连续帧。不能强显角色、透墙或禁用碰撞来假修。
+- 1280×720/30 回放，两段全部解码。退出段 MP4 SHA-256 `25d02766a393447cd8379a880e674af0b50067dfe640515201592c225d4eaff5`，顶下按键段 `25ad4b73160286397662cc9902db5788ae2d899992b786dcd8cafea99b26ef3f`，路线 `d9e096b099f7092982a7be2ba3e38d93f7faad3790544052ba1938b3c97722f2`。只添证据工具/记录，未改镜头或发行包。
