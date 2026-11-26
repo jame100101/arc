@@ -1688,14 +1688,18 @@ func _core_traverse_post() -> void:
 	# reach/plant. Angle its palm away from the chin while preserving
 	# the planted wrist anchor, capsule and footholds.
 	if human_mantle:
-		var palm := smoothstep(0.07, 0.17, _core_u) * (1.0 - smoothstep(0.35, 0.43, _core_u))
+		var reach_palm := smoothstep(0.07, 0.17, _core_u) * (1.0 - smoothstep(0.35, 0.43, _core_u))
+		# Once the wrist has left its plant, keep the fingertips above the lip.
+		# Do not move the wrist or reuse this blend while it supports the climb.
+		var release_palm := smoothstep(0.525, 0.57, _core_u) * (1.0 - smoothstep(0.65, 0.73, _core_u))
+		var palm := maxf(reach_palm, release_palm)
 		if palm > 0.0:
 			var inv_basis := xf.basis.inverse()
 			push_hand_pose.hand_side = "l"
 			push_hand_pose.hand_weight = palm
 			var pointing := (_tr_fwd * 0.92 - right * 0.39).normalized()
 			var tilt_axis := pointing.cross(Vector3.UP)
-			var tilt := deg_to_rad(24.0)
+			var tilt := deg_to_rad(32.0 if release_palm > reach_palm else 24.0)
 			push_hand_pose.hand_surface_normal = inv_basis * Vector3.UP.rotated(tilt_axis, tilt)
 			push_hand_pose.hand_forward = inv_basis * pointing.rotated(tilt_axis, tilt)
 	_core_ik_out(true)
