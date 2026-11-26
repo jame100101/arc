@@ -313,7 +313,7 @@ func update_rig(dt: float) -> void:
 	last_obstructed = allowed < boom - 0.01 or absf(sh - shoulder) > 0.01
 	var predicted := allowed
 	if field_camera_enabled and input_enabled and on_floor and not roof_capped \
-		and not is_finite(_roof_recovery_height) and _focus_blend < 0.01 and absf(orbit_delta) > 0.012:
+		and not is_finite(_roof_recovery_height) and _focus_blend < 0.01 and absf(orbit_delta) > 0.36 * dt:
 		for i in 5:
 			var a := float(i+1)/5.0
 			var heading := Basis.from_euler(Vector3(pitch,yaw+signf(orbit_delta)*0.50*a,0.0))
