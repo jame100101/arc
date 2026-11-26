@@ -81,6 +81,7 @@ var _fy_velocity := 0.0
 var _dip := 0.0
 var _dip_v := 0.0
 var _initialized := false
+var _roof_recovery_height := INF
 var _sphere := SphereShape3D.new()
 var last_obstructed := false
 
@@ -112,6 +113,7 @@ func get_camera() -> Camera3D:
 func snap_to_target(new_yaw: float) -> void:
 	yaw = new_yaw
 	_initialized = false
+	_roof_recovery_height = INF
 	_fy_velocity = 0.0
 	_dip = 0.0
 	_dip_v = 0.0
@@ -249,6 +251,7 @@ func update_rig(dt: float) -> void:
 	q.exclude = exclude
 	# In open air keep the normal height spring. Apply the old low-stance
 	# cap only if the sphere cannot safely rise from the capsule headroom.
+	var roof_capped := false
 	if pivot.y > pivot_max_y:
 		var safe_start := Vector3(pivot.x, pivot_max_y, pivot.z)
 		# A raised boom may place the lens above the pivot. Keep its
@@ -256,7 +259,7 @@ func update_rig(dt: float) -> void:
 		var boom_rise := maxf(0.0, basis.z.y * maxf(_zoom, _cur_dist))
 		if not _can_raise_pivot(space, q, safe_start, pivot.y - pivot_max_y + boom_rise):
 			pivot.y = pivot_max_y
-	global_transform = Transform3D(Basis(Vector3.UP, yaw), pivot)
+			roof_capped = true
 	q.transform = Transform3D(Basis.IDENTITY, pivot)
 	q.motion = right * shoulder
 	var r := space.cast_motion(q)
@@ -275,6 +278,34 @@ func update_rig(dt: float) -> void:
 		# Never clamp outward past the hit: a minimum distance here would push
 		# the lens back into the wall. Very close = over-the-shoulder/head view.
 		allowed = boom * r[0]
+	# Clearing overhead at the player does not mean the rear lens has cleared
+	# the roof edge. Reuse the last low corridor only while it is collision-safe.
+	# Then raise from that height at the ordinary crouch-to-stand rate.
+	if roof_capped:
+		_roof_recovery_height = pivot.y - tp.y
+	elif is_finite(_roof_recovery_height) and on_floor and pivot.y > tp.y + _roof_recovery_height + 0.001:
+		var low := Vector3(pivot.x, tp.y + _roof_recovery_height, pivot.z)
+		var rise := maxf(0.0, pivot.y - low.y) * (1.0 - exp(-height_smooth * dt))
+		var raised := low + Vector3.UP * rise
+		var low_path := _checked_lens_path(space, q, low, right, shoulder, back, boom, dt)
+		var raised_path := _checked_lens_path(space, q, raised, right, shoulder, back, boom, dt)
+		var minimum := maxf(min_distance, minf(_cur_dist, low_path.y) - 0.03)
+		if low_path.y >= min_distance or raised_path.y >= minimum:
+			var use_raise := raised_path.y >= minimum
+			pivot = raised if use_raise else low
+			var chosen := raised_path if use_raise else low_path
+			sh = chosen.x
+			allowed = chosen.y
+			shoulder_pt = pivot + right * sh
+			_roof_recovery_height = pivot.y - tp.y
+			if use_raise and pivot.y >= _fy + _height + _dip - 0.005:
+				_roof_recovery_height = INF
+		else:
+			# A genuine obstruction still uses the normal snap-in and model mask.
+			_roof_recovery_height = INF
+	elif not on_floor or (not roof_capped and pivot.y < tp.y + _roof_recovery_height - 0.001):
+		_roof_recovery_height = INF
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), pivot)
 	last_obstructed = allowed < boom - 0.01 or absf(sh - shoulder) > 0.01
 	if allowed < _cur_dist:
 		_cur_dist = allowed                       # snap in: never show through walls
@@ -284,6 +315,35 @@ func update_rig(dt: float) -> void:
 	var model := _target.get_node_or_null("Model") as Node3D
 	if model:
 		model.visible = _cur_dist >= min_distance
+
+
+func _checked_lens_path(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D,
+		pivot: Vector3, right: Vector3, shoulder: float, back: Vector3, boom: float, dt: float) -> Vector2:
+	q.transform = Transform3D(Basis.IDENTITY, pivot)
+	q.motion = Vector3.ZERO
+	if not space.intersect_shape(q, 1).is_empty():
+		return Vector2(0.0, -1.0)
+	q.motion = right * shoulder
+	var sweep := space.cast_motion(q)
+	if sweep.size() != 2:
+		return Vector2(0.0, -1.0)
+	var sh := shoulder * sweep[0]
+	q.transform.origin = pivot + right * sh
+	q.motion = Vector3.ZERO
+	if not space.intersect_shape(q, 1).is_empty():
+		return Vector2(0.0, -1.0)
+	q.motion = back * boom
+	sweep = space.cast_motion(q)
+	if sweep.size() != 2:
+		return Vector2(0.0, -1.0)
+	var length := boom * sweep[0]
+	# Check the camera sphere at the actual eased distance as well.
+	var eased := length if length < _cur_dist else lerpf(_cur_dist, length, 1.0 - exp(-pull_out_rate * dt))
+	q.transform.origin += back * eased
+	q.motion = Vector3.ZERO
+	if not space.intersect_shape(q, 1).is_empty():
+		return Vector2(0.0, -1.0)
+	return Vector2(sh, length)
 
 
 func _can_raise_pivot(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, low: Vector3, rise: float) -> bool:
