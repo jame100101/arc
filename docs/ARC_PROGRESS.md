@@ -759,3 +759,10 @@ not target-system timing or video.
 - 基线 `8a14144c401c423106bddf31c3cafd6220e3e42e`。用原生小几何取代原参考图切出的物资红标、控制台／其他任务白标、撤离白标，保留原10px位置、配色分类、目标圈、地图地形、状态数据，不添加装饰。旧图和署名保留研究用途，Linux／Windows／macOS 三个 all_resources 预设明确排除三份参考 PNG。背包仍依赖 reference-atlas.jpg，未排除，不据此宣称发布许可完结。
 - 固定 QA 工位是真实训练场渲染，不是完整路线。Godot 4.6.3 云 Linux X11 llvmpipe 1280×720 三次同机位对照，目标 ID／类别／位置逐一一致，每对分别仅在原标记附近改变227、274、216个像素，区域外零变化。原和候选各42项无窗口现场仪表测试全通过。PNG `b856258dd5c7a14aa6f2406235e7869dda46b7e2c6df0e7c8a5610e6fa60c956`。
 - 实际用三预设生成未发布的 Godot ZIP 资源包并检查全部 CRC。旧 Linux 304项包含三项 import remap 和三纹理；新三份各298项，六条均不在，仍含 atlas remap 与纹理。三个候选 ZIP SHA-256 一致 `b0c9d846d4db5ca0008c67ec420163af85d0a134ee6f4ce003032da9bcd55589`；隔离无工程目录 Linux headless `--main-pack` 启动25帧正常退出。这里核的是资源导出和加载，并非 Windows/macOS 原生可执行包、签名、跨设备实机或完整上线验收。
+
+## 山脊信号旁支：折光扇／晨星脉冲器游戏画面 (2026-11-26)
+- 开发基线 `82262d88339da940036eabf788c1a233e240e5ff`。云 Godot 4.6.3 stable Linux X11 OpenGL Compatibility/llvmpipe。分别用真实六关结算副本进入普通菜单、默认人类 Basic 旁支；仅原交互（合成 WASD/E/Tab/点击/鼠标及既有镜头朝向接口），无传送、直接伤害或伪造发奖。主/备种子 SHA-256 `0fc84d022b7ba1d80ec1c23f52b2479b62a5c05fcca71e740c58acda6f8dc0a2` / `ee67a647c0c38b7c21f4e4819f89c2b245955ac39512fdbf46842575abbf2125`。
+- 独立脚本 `tools/campaign/capture_ridge_prism.gd` (`--mode=clear`) 与 `tools/campaign/capture_ridge_pulse.gd` (`--mode=damage`)，各自 `--fixed-fps 60 --resolution 1280x800 --audio-driver Dummy --rendering-method gl_compatibility`，脚本参数 `--evidence=<output>/route.json --visual-dir=<output>`，已存在空目录，分离数据。每四进程步记录一张，原始 PNG 分别 16/25 张且均不重复，生成两个无剪无音实际片段并整段解码。无窗 44/43 步、云原生窗口 45/44 步无失败，VSync 切换不受软件驱动支持，不作为性能。有按步的受击者累计/生命与 HUD 弹数证据，不把特效当命中。
+- 折光扇一次触发、消耗一枚（3→2、备用9），真实干扰装置与旁支观察者各接受一次（190→135、125→70）。此新画面仅两目标都无遮挡的路径，不外推掩体。晨星需蓄力，初击只作用干扰装置（190→90，5→4、备用15），另一目标未受击。其后二次按住关闭装置、R 打断新一轮蓄力、装填完成只转移两枚到5/13且继续按键不泄漏发射；未领取档案，本轮不做整局撤离结算。
+- 已目视发现：左上「训练命中 · -130」出现在真实敌人对玩家扣血的旁支战斗，与玩家打出的100不能混读；源码 `receive_attack` 同时供训练场和剧情敌人，待针对性文案修复。亮背景下旧提示和折光效果较淡，白模未作美术验收。仅加 QA 与记录，无运行时、主分支、旧版本或发布包变更。
+- 交付片段 SHA-256：折光扇 `8741d606d8dbc4b0cac2d0989deb35717d6ef88b70e861099325d9903efddc7f`；晨星 `c070a32b1088b2f755f21d45eba65c8402eac99f71a77611cb91e56a954103ce`。
