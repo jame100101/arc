@@ -7,9 +7,6 @@ const COMBAT_SCALE := 0.55
 const COMBAT_ANCHOR := Vector2(1240,682)
 const STATUS_PANEL := Rect2(1053,611.6,187,71.0)
 const MAP_RANGE_METERS := 26.0
-const SUPPLY_ICON := preload("res://assets/ui/wenrexa/field-reference/supply-red.png")
-const CONSOLE_ICON := preload("res://assets/ui/wenrexa/field-reference/console-white.png")
-const EXIT_ICON := preload("res://assets/ui/wenrexa/field-reference/exit-white.png")
 var _weapon_hud = preload("res://scripts/ui/weapon_hud_catalog.gd").new()
 var hud: CanvasLayer
 var mission: Node3D
@@ -141,6 +138,23 @@ func motion_caption(data: Dictionary) -> String:
 		return "疾跑" if bool(data.get("sprint",false)) else ("步行" if bool(data.get("walk",false)) else "移动")
 	return "站立"
 
+## Native 10px map glyphs; reference images are not runtime dependencies.
+func _draw_map_marker(s: Control, center: Vector2, kind: String) -> void:
+	var bg := Color("292c31")
+	var paper := Color("f2f4f0")
+	match kind:
+		"supply":
+			s.draw_rect(Rect2(center-Vector2(4,3),Vector2(8,6)),Color("e6605b"))
+			s.draw_rect(Rect2(center-Vector2(1,3),Vector2(2,6)),bg)
+		"exit":
+			s.draw_rect(Rect2(center+Vector2(-4,-4),Vector2(4,8)),paper,false,1.0)
+			s.draw_line(center+Vector2(-2,0),center+Vector2(4,0),paper,1.0,true)
+			s.draw_polyline(PackedVector2Array([center+Vector2(2,-2),center+Vector2(4,0),center+Vector2(2,2)]),paper,1.0,true)
+		_:
+			s.draw_rect(Rect2(center-Vector2(4,3),Vector2(8,6)),paper)
+			s.draw_line(center+Vector2(-2,-1),center+Vector2(2,-1),bg,1.0)
+			s.draw_line(center+Vector2(0,3),center+Vector2(0,4),paper,1.0)
+
 func draw_map(state: Dictionary) -> void:
 	# Circular frame follows the reference; terrain is rendered from this actual world.
 	if not map_ready:
@@ -153,8 +167,7 @@ func draw_map(state: Dictionary) -> void:
 	s.draw_arc(center,radius+1,0,TAU,96,Color("050305"),1.8,true)
 	# Geometry is live through the shared World3D SubViewport; these task symbols are live too.
 	for marker in live_markers(state):
-		var icon: Texture2D = SUPPLY_ICON if marker.kind == "supply" else (EXIT_ICON if marker.kind == "exit" else CONSOLE_ICON)
-		s.draw_texture_rect(icon,Rect2(marker.position-Vector2(5,5),Vector2(10,10)),false)
+		_draw_map_marker(s, marker.position, marker.kind)
 		if bool(marker.get("active", marker.world.distance_to(Vector3(state.get("target_world",Vector3.ZERO))) < 0.2)):
 			s.draw_arc(marker.position,6,0,TAU,24,Color("f3a924"),0.8,true)
 	var direction := facing_direction()
