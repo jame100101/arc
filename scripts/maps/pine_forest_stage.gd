@@ -4,6 +4,11 @@ const BASE := "res://assets/maps/pine_forest/"
 const NEAR_ENTER := 18.0
 const NEAR_EXIT := 22.0
 const FAR_LIMIT := 105.0
+# This single non-colliding sapling intersects the default crouched shoulder view.
+# Keep the source row, species, scale and orientation; move it just off the view
+# lane and preserve its vertical offset above the same authored terrain.
+const ENTRY_SAPLING_SOURCE := Vector3(22.230301, 0.318787, 41.907093)
+const ENTRY_SAPLING_CLEARANCE := Vector3(1.129699, -0.227825, 0.0)
 var camera: Camera3D
 var placements: Array[Transform3D] = []
 var source_kinds: Array[String] = []
@@ -41,7 +46,10 @@ func _add_tree_species(species:String)->void:
  var rows=JSON.parse_string(FileAccess.get_file_as_string(BASE+species+"_placements.json"))
  var batch={"near":_batch(tree_mesh,species+"Near",rows.size()),"far":_batch(_far_mesh(species),species+"Far",rows.size()),"transforms":[],"flags":[]}
  for row in rows:
-  var t=_source_transform(row.matrix,float(row.height_factor));batch.transforms.append(t);batch.flags.append(false)
+  var t=_source_transform(row.matrix,float(row.height_factor))
+  if species=="pine" and row.object=="pine_sapling_small_b" and t.origin.is_equal_approx(ENTRY_SAPLING_SOURCE):
+   t.origin+=ENTRY_SAPLING_CLEARANCE
+  batch.transforms.append(t);batch.flags.append(false)
   if species=="pine":placements.append(t);source_kinds.append(row.object)
   if not "small" in row.object:
    var body=StaticBody3D.new();body.name="SourceTrunk"+species+str(batch.transforms.size());body.collision_layer=1;body.collision_mask=0;body.transform=t;add_child(body)
