@@ -24,6 +24,8 @@ func _make_visual() -> void:
 		Vector3(0, 0.92, 0), shell)
 	_plate(0.21 if guard else 0.16, 0.17 if guard else 0.13, 0.22, 0.22,
 		Vector3(0, 0.60, 0), frame)
+	# Bridge the neck seam without changing the inherited hit shape.
+	_plate(0.065, 0.073, 0.108, 0.17, Vector3(0, 1.205, -0.008), frame)
 	_plate(0.23 if guard else 0.14, 0.18 if guard else 0.12, 0.19, 0.24,
 		Vector3(0, 1.33, -0.015), frame)
 	_box(Vector3(0.30 if guard else 0.16, 0.06, 0.026), Vector3(0, 1.35, -0.147), _lens)
