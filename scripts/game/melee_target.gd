@@ -208,7 +208,7 @@ func strike_player() -> bool:
 	var query:=PhysicsRayQueryParameters3D.create(from,tip,7,[get_rid()])
 	var hit:=get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty() and hit.collider==combat.mission.player:
-		combat.receive_attack(100,global_position,42.0)
+		combat.receive_attack(100,global_position,42.0,true)
 		return true
 	return false
 

@@ -445,7 +445,7 @@ func _ray(from:Vector3,to:Vector3,mask:int) -> Dictionary:
 func can_world_hit(from:Vector3,to:Vector3) -> bool:
 	return _ray(from,to,3).is_empty()
 
-func receive_attack(amount:int,source:Vector3,guard_force:=40.0) -> Dictionary:
+func receive_attack(amount:int,source:Vector3,guard_force:=40.0,training_hit:=false) -> Dictionary:
 	if amount<=0 or vitals.health<=0 or not player.input_enabled:return {"damage":0,"absorbed":0,"blocked":false}
 	var toward:=source-player.global_position;toward.y=0
 	var frontal:=toward.length()>0.01 and player.get_facing_forward().dot(toward.normalized())>=cos(deg_to_rad(65.0))
@@ -467,7 +467,8 @@ func receive_attack(amount:int,source:Vector3,guard_force:=40.0) -> Dictionary:
 			feedback.emit("格挡 · 吸收 %d / %d"%[absorbed,amount]);_event("blocked",{"absorbed":absorbed,"incoming":amount,"shield":off_hand=="shield","two_handed":false,"dual_wield":dual_wield})
 	var damage:=vitals.apply_combat_damage(amount-absorbed)
 	last_damage=damage;last_absorbed=absorbed
-	if not guarded:feedback.emit("训练命中 · -%d"%damage)
+	if not guarded:
+		feedback.emit(("训练命中 · -%d" if training_hit else "受到伤害 · -%d")%damage)
 	return {"damage":damage,"absorbed":absorbed,"blocked":guarded and absorbed>0}
 
 func impact(point:Vector3,color:Color) -> void:
