@@ -1419,6 +1419,7 @@ func reset_push_contact() -> void:
 
 
 func _drive_push_hands(dt: float, st: String) -> void:
+	push_hand_pose.hand_side = ""
 	if st == "GROUND" and _pc.is_pushing and _pc.push_body != null:
 		if _pc.push_body != _push_body:
 			_push_body = _pc.push_body
@@ -1625,6 +1626,7 @@ func _core_traverse_post() -> void:
 	xf = render_xf(skeleton)
 	# 3) hands: target from the FK hand over the lip onto the plant; weight
 	# gated by real reach; FK hands kept out of the obstacle
+	var human_mantle := _pc.get_state_name() == "MANTLE" and not skeleton.has_node("RobotShell")
 	for i in 2:
 		var hn := "hand_l" if i == 0 else "hand_r"
 		var fk: Vector3 = xf * skeleton.get_bone_global_pose(skeleton.find_bone(hn)).origin
@@ -1670,12 +1672,32 @@ func _core_traverse_post() -> void:
 		_core_target[i] = tgt + (error + j) * e
 		_core_target_velocity[i] = (_core_target_velocity[i] - j * omega) * e
 		tgt = _core_target[i]
+		# At reach-in, arc the free left hand outside the chin. Bring it
+		# back before the fixed palm plant so the ledge anchor is unchanged.
+		if i == 0 and human_mantle:
+			var outside := smoothstep(0.08, 0.16, _core_u) * (1.0 - smoothstep(0.19, 0.263, _core_u))
+			tgt -= right * 0.13 * outside
+			tgt -= _tr_fwd * 0.14 * smoothstep(0.11, 0.165, _core_u) * (1.0 - smoothstep(0.20, 0.263, _core_u))
 		hand_w[i] = smoothstep(0.0, 0.15, _state_t)
 		_ik_tf_world[i] = tgt
 		hand_contact[i] = we > 0.99 and reach_ok > 0.99 and tgt.distance_to(plant) < 0.005
 	var offset := Vector2(_tr_off, _tr_fwd_off)
 	_core_exit_velocity = (offset - _core_last_offset) / maxf(_tr_render_dt, 0.001)
 	_core_last_offset = offset
+	# The core climb loop curls the lead hand inward past the face during
+	# reach/plant. Angle its palm away from the chin while preserving
+	# the planted wrist anchor, capsule and footholds.
+	if human_mantle:
+		var palm := smoothstep(0.07, 0.17, _core_u) * (1.0 - smoothstep(0.35, 0.43, _core_u))
+		if palm > 0.0:
+			var inv_basis := xf.basis.inverse()
+			push_hand_pose.hand_side = "l"
+			push_hand_pose.hand_weight = palm
+			var pointing := (_tr_fwd * 0.92 - right * 0.39).normalized()
+			var tilt_axis := pointing.cross(Vector3.UP)
+			var tilt := deg_to_rad(24.0)
+			push_hand_pose.hand_surface_normal = inv_basis * Vector3.UP.rotated(tilt_axis, tilt)
+			push_hand_pose.hand_forward = inv_basis * pointing.rotated(tilt_axis, tilt)
 	_core_ik_out(true)
 	_feed_arm_ik()
 

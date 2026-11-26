@@ -20,6 +20,7 @@ var head_pitch := 0.0    # rad, small head stabilisation
 ## locomotion clip's clenched fingers only while making push contact.
 var hands_only := false
 var hand_weight := 0.0
+var hand_side := "" # empty applies the original crate contact to both hands
 var hand_surface_normal := Vector3.UP # skeleton space, away from crate
 var hand_forward := Vector3.FORWARD  # skeleton space, along contact surface
 
@@ -89,6 +90,8 @@ func _pose_contact_hands(sk: Skeleton3D) -> void:
 	if forward.length_squared() < 0.5:
 		return
 	for sd in ["l", "r"]:
+		if not hand_side.is_empty() and sd != hand_side:
+			continue
 		var hand := _bone("hand_" + sd)
 		var index := _bone("index_01_" + sd)
 		var pinky := _bone("pinky_01_" + sd)
