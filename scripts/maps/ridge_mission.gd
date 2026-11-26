@@ -386,6 +386,7 @@ func _spawn_wave(attempt: int, wave: int) -> void:
 	_clear_actors()
 	for slot in Defense.WAVE_COUNTS[wave - 1]:
 		var guard := Guard.new()
+		guard.ridge_shell = Guard.Shell.SCOUT if wave == 1 else Guard.Shell.GUARD
 		var side: float = (float(slot) - (float(Defense.WAVE_COUNTS[wave - 1]) - 1.0) * 0.5) * 1.22
 		guard.position = to_local(start + lateral * side)
 		guard.rotation.y = atan2(start.x - lane.x, start.z - lane.z)

@@ -103,6 +103,9 @@ func _make_body() -> void:
 	add_child(hitbox)
 	_body_visual = Node3D.new()
 	add_child(_body_visual)
+	_make_visual()
+
+func _make_visual() -> void:
 	var shell := _material(Color("5b6659"), 0.48, 0.61)
 	var dark := _material(Color("272f2b"), 0.24, 0.74)
 	_lens = _material(Color("b8dcd1"), 0.1, 0.28)
