@@ -412,7 +412,8 @@ func _build_inventory() -> void:
 			weapon_slot_labels[hand] = state_label
 		else:
 			b.tooltip_text = name_text + " · 示例装备，不计入实际护甲"
-			if entry[2]: sprite(Rect2(Vector2.ZERO, rect.size), rect, b)
+			if name_text in ["Ruby ring", "Aqua ring"]:
+				_sample_ring_art(Rect2(Vector2.ZERO,rect.size), Color("d75263") if name_text=="Ruby ring" else Color("43bfc0"), b)
 			var sample := label("示例",Rect2(1,rect.size.y-18,rect.size.x-2,17),11,MUTED,false,b)
 			sample.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			sample.size = Vector2(rect.size.x-2,17)
@@ -426,6 +427,37 @@ func _build_inventory() -> void:
 	_currency(Rect2(606,1145,602,30), true)
 	armor_summary = label("",Rect2(590,1196,634,28),18,Color("94bcb0"),true)
 	label("9 个实际护甲槽 · 2 个实际武器槽\n护甲当前只接入跌落伤害，非分部位命中",Rect2(590,1230,634,58),17,MUTED)
+
+## Original decorative ring, shared with future sample item illustrations.
+func _sample_ring_art(rect: Rect2, gem: Color, parent: Control) -> Control:
+	var art := Control.new()
+	art.name = "OriginalSampleRing"
+	art.position = rect.position
+	art.size = rect.size
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.draw.connect(func():
+		var u := art.size / 50.0
+		var center := Vector2(24,24)*u
+		var outline := PackedVector2Array()
+		for step in 29:
+			var phase := TAU*float(step)/28.0
+			var radial := Vector2(13.9*cos(phase),8.9*sin(phase)).rotated(-0.48)
+			outline.append(center+radial*u)
+		var px := minf(u.x,u.y)
+		art.draw_polyline(outline,Color("654321"),5.3*px,true)
+		art.draw_polyline(outline,Color("c29a50"),3.3*px,true)
+		var light := PackedVector2Array()
+		for step in range(7,18): light.append(outline[step]-Vector2(0,0.7)*u)
+		art.draw_polyline(light,Color("f7d793"),1.3*px,true)
+		var frame := PackedVector2Array([Vector2(19,12)*u,Vector2(23,8)*u,Vector2(31,7)*u,Vector2(36,11)*u,Vector2(34,18)*u,Vector2(29,21)*u,Vector2(22,20)*u,Vector2(18,16)*u])
+		art.draw_colored_polygon(frame,Color("d1a75f"))
+		var stone := PackedVector2Array([Vector2(21,13)*u,Vector2(24,10)*u,Vector2(30,9)*u,Vector2(33,12)*u,Vector2(31,17)*u,Vector2(27,19)*u,Vector2(22,17)*u])
+		art.draw_colored_polygon(stone,gem)
+		art.draw_colored_polygon(PackedVector2Array([stone[0],stone[1],stone[2],Vector2(27,14)*u]),gem.lightened(0.5))
+		art.draw_colored_polygon(PackedVector2Array([stone[2],stone[3],stone[4],stone[5],Vector2(27,14)*u]),gem.darkened(0.27))
+	)
+	parent.add_child(art)
+	return art
 
 func _armor_icon(slot_id: String, rect: Rect2, parent: Control) -> Control:
 	var art := Control.new()

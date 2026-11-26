@@ -14,4 +14,4 @@ V5: player-portrait-reference.png is the portrait-only crop (201,54)–(319,178)
 
 The three symbol crops are retained for historical reference only. Runtime uses original geometric symbols, and all desktop export presets exclude these three preview-derived PNGs. The separate inventory atlas still requires its own provenance review.
 
-The inventory's four sample currency rows now use original engine-drawn coin stacks, with no sampling from this or the inventory preview. The inventory still directly loads the separate reference-atlas.jpg for seeded sample icons (including the drag preview) and Ruby/Aqua decorative ring slots. Retain this warning until those uses and all export remaps are actually removed.
+The inventory's four sample currency rows now use original engine-drawn coin stacks, with no sampling from this or the inventory preview. The inventory still directly loads the separate reference-atlas.jpg for seeded sample icons (including the drag preview); the Ruby/Aqua decorative ring slots now use original engine-drawn gem rings. Retain this warning until those uses and all export remaps are actually removed.
