@@ -6,7 +6,7 @@ var bag_hud: Node
 
 func run() -> void:
 	root.size = Vector2i(1280, 720)
-	if not check(mode in ["reload-pause", "reload-jump"], "known normal reload test mode"):
+	if not check(mode in ["reload-pause", "reload-jump", "reload-stow"], "known normal reload test mode"):
 		finish(); return
 	if not check(change_scene_to_file(MENU) == OK and await wait_scene(MENU), "ordinary front menu loads"):
 		finish(); return
@@ -59,6 +59,24 @@ func reload_interrupted() -> void:
 		await ticks(225)
 		if not check(paused and await click(resume) and not paused and player.input_enabled
 			and ammo_is(start_ammo-1,start_reserve), "real visible Resume restores the original unpaid sortie"): return
+	elif mode == "reload-stow":
+		var before_stow := player.global_position
+		await tap_key(KEY_F)
+		if not check(gun.holstering and not gun.reloading and ammo_is(start_ammo-1,start_reserve),
+			"ordinary F starts stow and cancels active reload before transferring"): return
+		for i in 180:
+			if not gun.holstering: break
+			await ticks()
+		if not check(not gun.equipped and not gun.holstering and gun.owns_rifle() and gun.pose.back_stowed
+			and gun.ammo == start_ammo-1 and gun.reserve == start_reserve,
+			"ordinary stow completes with the owned rifle and no ammo transfer"): return
+		await ticks(35)
+		if not check(player.global_position.distance_to(before_stow)<0.3 and Input.is_action_pressed("firearm_reload"),
+			"held R through stow did not fire the legacy player reset"): return
+		await tap_key(KEY_5)
+		await ticks(35)
+		if not check(gun.equipped and not gun.reloading and ammo_is(start_ammo-1,start_reserve),
+			"normal 5 re-equips the same partial magazine without resurrecting reload"): return
 	else:
 		push_key(KEY_SPACE,true)
 		await ticks(2)

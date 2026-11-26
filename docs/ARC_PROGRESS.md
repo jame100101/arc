@@ -581,3 +581,8 @@ not target-system timing or video.
 - 在正常主菜单实际选择机械骨骼，再由诊断脚本切换到含 1.35 m 低顶的原有 QA 场景 `scenes/main.tscn`。该场景不是 M1 森林，也不是菜单可选的训练场 `scenes/field_run.tscn`。从原出生点用 WASD 走到通道，不设坐标或修改摄像机；C 蹲下进入，再按 C 确认顶下无法起身，越过出口后用同一活动镜头自然站直。
 - 在独立空档、官方 Godot 4.6.3 Linux、`--headless --fixed-fps 30 --script res://tools/campaign/capture_mechanical_qa_tunnel.gd -- --headless-check --evidence=ABSOLUTE_PATH` 合成键鼠复验：261 个引用文件身份一致，15/15 检查、6 个时间标记、100 个低顶内采样没有镜头碰撞球重叠。证据清单 SHA-256 `24268b0c3b4d90787dfb8909a3716e6adef011ad8913ab2232a1cbbff90dc75d`。
 - 这里只新增诊断脚本和记录；M1 录制路线与生产相机未改。没有视频，未验证画面中身体/脚、过渡观感、真实设备或安装包。低顶镜头应作为单独的 QA 视频段标注，不能剪成 M1 内的事件。
+
+### Ridge M6：收枪中断换弹并保留原弹数（2026-11-26）
+- 在五项正常通关的隔离副本上，经实际菜单、WASD、E、5 获得步枪；普通 LMB 从 24/96 到 23/96，长按 R 至 24.5% 时正常 F 收枪。收枪取消尚未生效的换弹，收完保留枪及 23/96。
+- 收起和用 5 重新取出期间一直按住 R，不触发旧重置快捷键，也不会续换弹。松开后新按一次 R，弹数一次变化到 24/95，HUD 与枪状态一致，主档备份字节未变。官方 Godot 4.6.3 Linux `--headless --fixed-fps 60`，合成键鼠，`tests/test_ridge_reload_input.gd -- --mode=reload-stow` 27/27。只加测试，不代表收枪姿势、音频、真实设备或安装包通过。
+- 同轮另试低顶段云机软件录制，隔离 Xorg 未建立本地显示套接字，Godot 渲染未启动，没有生成视频；仍等可用的图形会话，未调用用户电脑。证据清单 SHA-256 `a7f0e8ba4a7155d7ac9dafb7a0dfd11c65edddab7100330210213933e077b0a4`。
