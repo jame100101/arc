@@ -712,6 +712,16 @@ position = Vector3(0, 2.12, 0.205)
 mesh = SubResource("BoxMesh22")
 material_override = SubResource("LensSouth")
 
+[node name="PhaseMark" type="Label3D" parent="PhaseSignalSouth"]
+position = Vector3(0, 2.12, 0.244)
+rotation_degrees = Vector3(0, 0, 0)
+text = "O"
+font_size = 64
+outline_size = 0
+pixel_size = 0.003
+modulate = Color(0.055, 0.079, 0.085, 1)
+double_sided = false
+
 [node name="SignPostSouthEast" type="StaticBody3D" parent="."]
 position = Vector3(9.2, 0.86, 6.5)
 collision_layer = 1
@@ -973,6 +983,16 @@ mesh = SubResource("BoxMesh21")
 position = Vector3(0, 2.12, -0.205)
 mesh = SubResource("BoxMesh22")
 material_override = SubResource("LensNorth")
+
+[node name="PhaseMark" type="Label3D" parent="PhaseSignalNorth"]
+position = Vector3(0, 2.12, -0.244)
+rotation_degrees = Vector3(0, 180, 0)
+text = "O"
+font_size = 64
+outline_size = 0
+pixel_size = 0.003
+modulate = Color(0.055, 0.079, 0.085, 1)
+double_sided = false
 
 [node name="SignPostNorthEast" type="StaticBody3D" parent="."]
 position = Vector3(9.2, 0.86, -6.5)

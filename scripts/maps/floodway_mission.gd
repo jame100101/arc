@@ -15,6 +15,7 @@ const DRY_SECONDS := 5.0
 const RISING_SECONDS := 2.0
 const WET_SECONDS := 4.0
 const PHASE_COLORS := {"dry": Color("#72d6a7"), "rising": Color("#f3bb58"), "wet": Color("#f07665")}
+const PHASE_MARKS := {"dry": "O", "rising": "!", "wet": "X"}
 const ROUTES := {
 	"east": [Vector3(5.5, 0.0, 5.3), Vector3(5.5, 0.0, 0.0), Vector3(5.5, 0.0, -5.3)],
 	"west": [Vector3(-13.0, 1.4, 4.7), Vector3(-13.0, 1.4, 0.0), Vector3(-13.0, 1.4, -4.7)],
@@ -264,6 +265,8 @@ func _show_phase() -> void:
 	var tint: Color = PHASE_COLORS[phase]
 	_lens_material.albedo_color = tint
 	_lens_material.emission = tint
+	$PhaseSignalSouth/PhaseMark.text = PHASE_MARKS[phase]
+	$PhaseSignalNorth/PhaseMark.text = PHASE_MARKS[phase]
 
 func _reset_route() -> void:
 	route_kind = ""
