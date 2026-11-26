@@ -228,7 +228,7 @@ func equip(from_inventory:=false, id:=FirearmItem.ID) -> bool:
 	pose.set_ranged_shell(_active_id)
 	melee.cancel_combat();equipped=true;release_latch=Input.is_action_pressed("melee_attack")
 	_press_pending=false;melee._update_pose();_sync_pose()
-	melee.feedback.emit(FirearmItem.item_name(id))
+	melee.feedback.emit(FirearmItem.item_name(id)+" · 已装备")
 	return true
 
 func unequip(allow_interact:=false,allow_menu:=false) -> bool:
