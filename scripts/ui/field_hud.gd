@@ -464,6 +464,12 @@ func _scene_text(pos: Vector2, content: String, size: int = 13, color: Color = F
 	_text(pos,content,size,color,latin)
 	_scene_type = false
 
+func _draw_observation_hold_track(bar: Rect2) -> void:
+	# Keep both contrast edges inside the existing track on mixed terrain.
+	var half := bar.size.y * 0.5
+	_surface.draw_rect(Rect2(bar.position, Vector2(bar.size.x, half)), Color(1.0, 1.0, 1.0, 0.48))
+	_surface.draw_rect(Rect2(bar.position + Vector2(0.0, half), Vector2(bar.size.x, half)), Color(0.075, 0.095, 0.10, 0.72))
+
 func _field_key(pos: Vector2, label: String, compact := false, enabled := true) -> float:
 	var h := 15.0 if compact else 19.0
 	var width := maxf(h, label.length()*(6.0 if compact else 7.0)+8.0)
@@ -591,7 +597,7 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		_scene_text(anchor, prompt, 12, FIELD_WHITE)
 		if progress > 0.0:
 			var bar := Rect2(anchor + Vector2(0, 9), Vector2(96, 2))
-			_surface.draw_rect(bar, Color(1, 1, 1, 0.24))
+			_draw_observation_hold_track(bar)
 			_surface.draw_rect(Rect2(bar.position, Vector2(bar.size.x * progress, bar.size.y)), FIELD_WHITE)
 		return
 	if _state.get("interaction_kind", "") in ["depot_control", "ridge_signal"] and ready:
@@ -604,7 +610,10 @@ func _target(origin: Vector2, scale_factor: float) -> void:
 		_scene_text(anchor, prompt, 12, FIELD_WHITE)
 		if progress > 0.0:
 			var bar := Rect2(anchor + Vector2(0, 9), Vector2(96, 2))
-			_surface.draw_rect(bar, Color(1, 1, 1, 0.24))
+			if _state.get("interaction_kind", "") == "depot_control":
+				_draw_observation_hold_track(bar)
+			else:
+				_surface.draw_rect(bar, Color(1, 1, 1, 0.24))
 			_surface.draw_rect(Rect2(bar.position, Vector2(bar.size.x * progress, bar.size.y)), FIELD_WHITE)
 		return
 	if ready or blocked:
