@@ -542,13 +542,37 @@ func _currency(rect: Rect2, large := false) -> void:
 	var left := rect.position.x + (rect.size.x - widths) * 0.5
 	var values := ["示例", "—", "—"] # No live currency system is bound to this reference row.
 	var advance := [146.0,107.0,94.0] if large else [114.0,90.0,72.0]
-	var icon_regions := [Rect2(1403,896,24,23), Rect2(1480,896,25,23), Rect2(1546,896,25,23)]
 	for i in 3:
 		var text_width: float = advance[i] - 32.0
 		var l := label(values[i], Rect2(left,rect.position.y+2,text_width,27), 20)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		sprite(Rect2(left+text_width+7,rect.position.y+3,24,23), icon_regions[i])
+		_currency_symbol(Vector2(left+text_width+7,rect.position.y+3),i)
 		left += advance[i]
+
+
+func _currency_symbol(origin: Vector2, tier: int) -> void:
+	# Original small stacked counters. Geometry, not a crop of the sample artwork.
+	var icon := Control.new()
+	icon.name = "CurrencyCounter_%d_%d" % [roundi(origin.x),roundi(origin.y)]
+	icon.position = origin
+	icon.size = Vector2(24,23)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var face: Color = [Color("d9e4e7"), Color("f1a754"), Color("ebcf52")][tier]
+	icon.draw.connect(func():
+		_draw_counter_stack(icon,Vector2(15.5,6),Vector2(5.4,2.6),6,face)
+		_draw_counter_stack(icon,Vector2(8,12),Vector2(5.0,2.4),3,face)
+	)
+	canvas.add_child(icon)
+
+func _draw_counter_stack(icon: Control, center: Vector2, radii: Vector2, height: int, face: Color) -> void:
+	for layer in range(height,-1,-1):
+		var points := PackedVector2Array()
+		for step in 21:
+			var phase := TAU*float(step)/20.0
+			points.append(center+Vector2(cos(phase)*radii.x,sin(phase)*radii.y+float(layer)))
+		icon.draw_colored_polygon(points,face if layer==0 else face.darkened(0.54 if layer%2 else 0.36))
+		if layer==0:
+			icon.draw_polyline(points,face.lightened(0.33),0.8,true)
 
 func _seed_items() -> void:
 	var names := ["Amber tonic","Golden tonic","Azure vial","Blue elixir","Emerald tonic","Venom flask","Ember stone","Moonflower","Moonflower","Moonflower","Blue draught","Azure potion","Spirit essence","Arcane tincture","Ruby extract","Crimson vial"]

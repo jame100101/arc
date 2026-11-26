@@ -13,3 +13,5 @@ Runtime labels explicitly mark the portrait, HP/MP/level and terrain as examples
 V5: player-portrait-reference.png is the portrait-only crop (201,54)–(319,178) from the same supplied preview. Red/blue bars and the configured level badge are now drawn natively from actual FieldVitals values. The circular map now renders the real scene; map-terrain-example.png and player-stats-example.png remain historical references and are not runtime terrain/bar sources. Portrait and symbol attribution/scope cautions above remain applicable.
 
 The three symbol crops are retained for historical reference only. Runtime uses original geometric symbols, and all desktop export presets exclude these three preview-derived PNGs. The separate inventory atlas still requires its own provenance review.
+
+The inventory's four sample currency rows now use original engine-drawn coin stacks, with no sampling from this or the inventory preview. The inventory still directly loads the separate reference-atlas.jpg for seeded sample icons (including the drag preview) and Ruby/Aqua decorative ring slots. Retain this warning until those uses and all export remaps are actually removed.
