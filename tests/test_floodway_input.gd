@@ -66,7 +66,7 @@ func _walk_clean(kind: String) -> bool:
 func _finish_at_exit() -> bool:
 	return await FloodwayRidgeRoute._finish_at_exit(self)
 
-func _walk_wet_then_redeploy() -> bool:
+func _invalidate_east_and_reach_exit() -> bool:
 	if not await _grounded(EAST_X, SPAWN_Z, "east staging for interruption"): return false
 	if not await _wait_phase("dry", 4.55): return false
 	if not await _grounded(EAST_X, 5.3, "east approach") or not await _grounded(EAST_X, 0.0, "east midpoint"):
@@ -89,9 +89,38 @@ func _walk_wet_then_redeploy() -> bool:
 	if not await _grounded(EXIT.x, EXIT.z, "exit without valid crossing"): return false
 	await ticks(210)
 	if not _pending([], 4, "standing in actual exit for more than 3s cannot settle an invalid crossing"): return false
+	return true
+
+func _walk_wet_then_redeploy() -> bool:
+	if not await _invalidate_east_and_reach_exit(): return false
 	if not await pause_redeploy(): return false
 	return check(_at_spawn() and _stage() == 0 and not bool(mission.get("crossed")),
 		"redeploy clears traversal and returns to the actual grounded spawn") 		and _pending([], 5, "replacement sortie starts without inherited objective, extraction or reward")
+
+func _recover_same_sortie() -> bool:
+	var active: Dictionary = snapshot().get("active", {})
+	var active_id := str(active.get("id",""))
+	var file := "user://arc_campaign_v1.json"
+	var primary := FileAccess.get_sha256(file)
+	var backup := FileAccess.get_sha256(file+".bak")
+	if not await _invalidate_east_and_reach_exit(): return false
+	for point: Vector2 in [Vector2(0,FAR_BANK),Vector2(WEST_X,FAR_BANK),Vector2(WEST_X,-4.7),
+		Vector2(WEST_X,0),Vector2(WEST_X,4.7),Vector2(WEST_X,SPAWN_Z)]:
+		if not await _grounded(point.x,point.y,"west bridge southbound recovery"): return false
+	if not _pending([],4,"reverse west traversal is not a northbound crossing"): return false
+	if not check(snapshot().get("active",{}) == active and not active_id.is_empty()
+		and FileAccess.get_sha256(file) == primary and FileAccess.get_sha256(file+".bak") == backup,
+		"denied exit and reverse traversal retain original active sortie and exact files"): return false
+	if not await _walk_clean("west"): return false
+	if not _settlement("original M5 sortie grants one payout after the valid west crossing"): return false
+	var result: Dictionary = snapshot().get("receipts",{}).get(active_id,{})
+	if not check(result.get("outcome") == "extracted",
+		"the earned receipt is keyed to the initial sortie, no redeploy", {"sortie_id":active_id}): return false
+	var settled_primary := FileAccess.get_sha256(file)
+	var settled_backup := FileAccess.get_sha256(file+".bak")
+	if not await return_after_settlement(): return false
+	return check(FileAccess.get_sha256(file)==settled_primary and FileAccess.get_sha256(file+".bak")==settled_backup,
+		"ordinary settlement return preserves both files",{"primary":settled_primary,"backup":settled_backup})
 
 func _settlement(label: String) -> bool:
 	return FloodwayRidgeRoute._settlement(self, label)
@@ -160,6 +189,8 @@ func run() -> void:
 				await return_after_settlement()
 		"wet":
 			if await _deploy(): await _walk_wet_then_redeploy()
+		"wet-same-sortie":
+			if await _deploy(): await _recover_same_sortie()
 		"read":
 			_settlement("fresh process reads the floodway receipt and four earlier rewards unchanged")
 		_:
