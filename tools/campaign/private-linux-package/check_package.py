@@ -62,27 +62,24 @@ def pck(path):
     engine, names = pck_info(path)
     expected = ("scenes/front_menu.tscn", "scenes/maps/pine_forest.tscn", "scenes/maps/depot_yard.tscn",
                 "scenes/maps/floodway.tscn", "scenes/maps/ridge_outpost.tscn",
-                "scripts/campaign/campaign_session.gd", "assets/ui/wenrexa/reference-atlas.jpg",
-                "assets/ui/wenrexa/field-reference/player-portrait-reference.png",
-                "assets/ui/wenrexa/field-reference/supply-red.png",
-                "assets/ui/wenrexa/field-reference/console-white.png",
-                "assets/ui/wenrexa/field-reference/exit-white.png")
+                "scripts/campaign/campaign_session.gd", "scripts/ui/wenrexa_inventory.gd",
+                "scripts/ui/sample_inventory_art.gd")
     def entry(name):
         # Godot may replace original path by a remap or an import record.
         return name in names or name + ".remap" in names or name + ".import" in names or (name.endswith(".gd") and name[:-3] + ".gdc" in names)
     absent = [name for name in expected if not entry(name)]
     require(not absent, "missing expected pack paths: " + ", ".join(absent))
-    vendor_paths = [item for item in expected if item.startswith("assets/ui/wenrexa/")]
-    for item in vendor_paths:
-        leaf = item.rsplit("/", 1)[-1]
-        imported = ".godot/imported/" + leaf + "-"
-        require(item in names or any(name.startswith(imported) and name.endswith(".ctex") for name in names),
-                "missing actual packed texture payload: " + leaf)
+    reference_leaves = ("reference-atlas.jpg", "player-portrait-reference.png", "player-stats-example.png",
+                        "map-terrain-example.png", "supply-red.png", "console-white.png", "exit-white.png")
+    for leaf in reference_leaves:
+        require(not any(pathlib.PurePosixPath(name).name == leaf
+                        or pathlib.PurePosixPath(name).name.startswith((leaf + ".", leaf + "-"))
+                        for name in names), "source-only preview or import leaked into pack: " + leaf)
     excluded = ("tests/", "tools/", "docs/", "verification/", "assets/animations/local/")
     require(not any(name.startswith(excluded) for name in names), "excluded source/test/local files present in pack")
     print(json.dumps({"engine": engine, "pack_sha256": sha(path), "pack_entries": len(names),
-                      "required_game_paths": len(expected), "wenrexa_paths_verified": len(vendor_paths),
-                      "public_redistribution": "blocked-unresolved-image-provenance", "excluded_sources": True}))
+                      "required_game_paths": len(expected), "reference_textures_absent": len(reference_leaves),
+                      "public_redistribution": "not-authorized-by-this-check", "excluded_sources": True}))
 
 def notices(folder):
     req = ["THIRD_PARTY.md", "licenses/Play-OFL.txt", "licenses/README.md",
@@ -96,7 +93,7 @@ def notices(folder):
         require((folder / "licenses" / ("Quaternius_" + suffix + "_License.txt")).stat().st_size > 0,
                 "missing Quaternius Standard notice: " + suffix)
     print(json.dumps({"third_party_sha256": sha(folder / "THIRD_PARTY.md"),
-                      "external_notice_gate": True, "public_redistribution": "blocked-unresolved-image-provenance"}))
+                      "external_notice_gate": True, "public_redistribution": "not-authorized-by-this-check"}))
 
 def profile(path, step, number, row):
     require(path.is_file() and 0 < path.stat().st_size <= LIMIT, "primary absent or invalid size")

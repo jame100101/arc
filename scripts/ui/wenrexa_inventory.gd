@@ -1,6 +1,6 @@
 extends Control
 ## Editable, interactive reference reconstruction. All geometry and text are native UI.
-## Sample item illustrations use the reference atlas; real armor is drawn locally.
+## Sample inventory illustrations are original vectors; real equipment stays separate.
 signal armor_slot_selected(slot: String)
 signal armor_drop_requested(slot: String)
 signal close_requested
@@ -29,7 +29,7 @@ const ARMOR_SLOT_NAMES := {"helmet":"头盔", "shoulder_l":"左肩", "shoulder_r
 var regular: Font = preload("res://assets/ui/wenrexa/Play-Regular.ttf")
 var bold: Font = preload("res://assets/ui/wenrexa/Play-Bold.ttf")
 var chinese: Font = preload("res://assets/ui/NotoSansSC.otf")
-var atlas: Texture2D = preload("res://assets/ui/wenrexa/reference-atlas.jpg")
+var _sample_art := preload("res://scripts/ui/sample_inventory_art.gd").new()
 var canvas: Control
 var item_layer: Control
 var overlay_layer: Control
@@ -113,10 +113,9 @@ class GridCell extends Button:
 			field_preview.modulate.a = 0.82
 			set_drag_preview(field_preview)
 			return host.drag_payload(id)
-		var preview := TextureRect.new()
-		preview.texture = host.region(item.region)
-		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		preview.custom_minimum_size = Vector2(item.span) * 45.0
+		var size_px := Vector2(item.span) * 45.0
+		var preview: Control = host.sample_item_art(item, Rect2(Vector2.ZERO,size_px))
+		preview.custom_minimum_size = size_px
 		preview.modulate.a = 0.82
 		set_drag_preview(preview)
 		return host.drag_payload(id)
@@ -236,21 +235,17 @@ func header(text: String, rect: Rect2) -> void:
 	# Plain section text: no local backing, border, or top stripe.
 	label(text, Rect2(rect.position + Vector2(18, 12), rect.size - Vector2(36, 16)), 30)
 
-func region(rect: Rect2) -> AtlasTexture:
-	var t := AtlasTexture.new()
-	t.atlas = atlas
-	t.region = rect
-	return t
-
-func sprite(rect: Rect2, source: Rect2, parent: Control = null) -> TextureRect:
-	var t := TextureRect.new()
-	t.position = rect.position
-	t.size = rect.size
-	t.texture = region(source)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	(parent if parent != null else canvas).add_child(t)
-	return t
+func sample_item_art(item: Dictionary, rect: Rect2) -> Control:
+	var art: TextureRect = _sample_art.make(str(item.sample_art), rect)
+	if int(item.amount) > 1:
+		var px := 22 if minf(rect.size.x, rect.size.y) >= CELL else 16
+		var count := label(str(item.amount), Rect2(Vector2(2,rect.size.y-38),Vector2(rect.size.x-5,36)), px, PAPER, true, art)
+		count.name = "SampleCount"
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		count.add_theme_color_override("font_outline_color", Color("253139"))
+		count.add_theme_constant_override("outline_size", 2)
+	return art
 
 func _build_backdrop() -> void:
 	var bg := ColorRect.new()
@@ -608,20 +603,21 @@ func _draw_counter_stack(icon: Control, center: Vector2, radii: Vector2, height:
 
 func _seed_items() -> void:
 	var names := ["Amber tonic","Golden tonic","Azure vial","Blue elixir","Emerald tonic","Venom flask","Ember stone","Moonflower","Moonflower","Moonflower","Blue draught","Azure potion","Spirit essence","Arcane tincture","Ruby extract","Crimson vial"]
+	var art_ids := ["amber","gold","azure","blue","emerald","venom","ember","moon_ivory","moon_iris","moon_frost","draught","potion","spirit","arcane","ruby","crimson"]
 	for i in 16:
 		var pos := Vector2i(i,0) if i < 10 else Vector2i(i-10,1)
 		var count := 42 if i == 6 else (10 if i == 11 else (100 if i == 13 else (1000 if i == 15 else 1)))
-		_add_item(names[i], pos, Vector2i.ONE, count)
-	_add_item("Pumpkin", Vector2i(0,2), Vector2i(2,2),35)
-	_add_item("Citrine ring", Vector2i(2,2), Vector2i.ONE)
-	_add_item("Golden ring", Vector2i(3,2), Vector2i.ONE)
-	_add_item("Ironwood axe", Vector2i(4,2), Vector2i(2,3))
-	_add_item("Leather armor", Vector2i(8,1), Vector2i(2,4))
-	_add_item("Ancient wood", Vector2i(0,4), Vector2i(2,2))
-	_add_item("Gold ingots", Vector2i(2,4), Vector2i(2,2),2)
+		_add_item(names[i], art_ids[i], pos, Vector2i.ONE, count)
+	_add_item("Pumpkin", "pumpkin", Vector2i(0,2), Vector2i(2,2),35)
+	_add_item("Citrine ring", "citrine", Vector2i(2,2), Vector2i.ONE)
+	_add_item("Golden ring", "gold_ring", Vector2i(3,2), Vector2i.ONE)
+	_add_item("Ironwood axe", "axe", Vector2i(4,2), Vector2i(2,3))
+	_add_item("Leather armor", "leather", Vector2i(8,1), Vector2i(2,4))
+	_add_item("Ancient wood", "wood", Vector2i(0,4), Vector2i(2,2))
+	_add_item("Gold ingots", "ingots", Vector2i(2,4), Vector2i(2,2),2)
 
-func _add_item(title: String, pos: Vector2i, span: Vector2i, amount := 1) -> void:
-	items.append({"name":title,"grid":0,"cell":pos,"span":span,"amount":amount,"region":Rect2(Vector2(606,779)+Vector2(pos)*CELL, Vector2(span)*CELL)})
+func _add_item(title: String, art_id: String, pos: Vector2i, span: Vector2i, amount := 1) -> void:
+	items.append({"name":title,"grid":0,"cell":pos,"span":span,"amount":amount,"sample_art":art_id})
 
 func _cancel_owned_drag() -> void:
 	var viewport := get_viewport()
@@ -738,7 +734,8 @@ func _refresh_art() -> void:
 		elif item.has("field_id"):
 			picture = field_item_art(item,Rect2(pos,Vector2(item.span)*CELL),item_layer)
 		else:
-			picture = sprite(Rect2(pos,Vector2(item.span)*CELL), item.region, item_layer)
+			picture = sample_item_art(item,Rect2(pos,Vector2(item.span)*CELL))
+			item_layer.add_child(picture)
 		art_nodes.append(picture)
 	for cell in cells:
 		var id := item_at(cell.grid_id,cell.cell)

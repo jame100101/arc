@@ -1,6 +1,6 @@
 # Reference reconstruction assets
 
-`reference-atlas.jpg` is the supplied Wenrexa BIG UI Minimalism inventory reference (2560×1440). Only its item illustrations and small currency icons are displayed through Godot AtlasTexture regions. This is a private reference-based visual prototype, not an official Wenrexa source asset pack or a claim of production redistribution rights. No paid pack was downloaded. Panels, grid geometry, labels, buttons, input handling, and inventory data are recreated as editable Godot controls. Replace the atlas illustrations with properly licensed source artwork before publishing a game.
+`reference-atlas.jpg` is the supplied Wenrexa BIG UI Minimalism inventory reference (2560×1440). It is retained as a source-only visual reference, not an official resource pack. The sandbox grid, drag previews, ring slots and currencies now use original artwork; the Linux x64, Windows x64 and macOS Universal presets exclude the old atlas. Panels, labels, buttons and inventory data are editable Godot controls. No paid pack was downloaded.
 
 The regular and bold Play fonts are from https://github.com/google/fonts/tree/main/ofl/play and used under the bundled SIL Open Font License (`Play-OFL.txt`). Exact original font identification is not confirmed. The reference's first “Backpack 6x4” label is preserved although its visible grid is 6×10.
 
