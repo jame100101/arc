@@ -84,6 +84,7 @@ var _initialized := false
 var _roof_recovery_height := INF
 var _sphere := SphereShape3D.new()
 var last_obstructed := false
+var _orbit_prev_yaw := INF
 
 
 func _ready() -> void:
@@ -112,6 +113,7 @@ func get_camera() -> Camera3D:
 
 func snap_to_target(new_yaw: float) -> void:
 	yaw = new_yaw
+	_orbit_prev_yaw = INF
 	_initialized = false
 	_roof_recovery_height = INF
 	_fy_velocity = 0.0
@@ -234,6 +236,8 @@ func update_rig(dt: float) -> void:
 	_zoom = lerpf(_zoom, _zoom_target, 1.0 - exp(-zoom_smooth * dt))
 	var pivot := Vector3(tp.x, _fy + _height + _dip, tp.z)
 	var basis := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var orbit_delta := wrapf(yaw - _orbit_prev_yaw, -PI, PI) if is_finite(_orbit_prev_yaw) else 0.0
+	_orbit_prev_yaw = yaw
 
 	var space := get_world_3d().direct_space_state
 	var exclude: Array[RID] = []
@@ -307,10 +311,25 @@ func update_rig(dt: float) -> void:
 		_roof_recovery_height = INF
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), pivot)
 	last_obstructed = allowed < boom - 0.01 or absf(sh - shoulder) > 0.01
+	var predicted := allowed
+	if field_camera_enabled and input_enabled and on_floor and not roof_capped \
+		and not is_finite(_roof_recovery_height) and _focus_blend < 0.01 and absf(orbit_delta) > 0.012:
+		for i in 5:
+			var a := float(i+1)/5.0
+			var heading := Basis.from_euler(Vector3(pitch,yaw+signf(orbit_delta)*0.50*a,0.0))
+			q.transform = Transform3D(Basis.IDENTITY,pivot)
+			q.motion = heading.x*shoulder
+			var future := space.cast_motion(q)
+			if future.size()!=2: continue
+			q.transform.origin += q.motion*future[0]
+			q.motion = heading.z*boom
+			future = space.cast_motion(q)
+			if future.size()!=2: continue
+			predicted=minf(predicted,lerpf(boom,boom*future[0],1.0-a*0.82))
 	if allowed < _cur_dist:
 		_cur_dist = allowed                       # snap in: never show through walls
 	else:
-		_cur_dist = lerpf(_cur_dist, allowed, 1.0 - exp(-pull_out_rate * dt))
+		_cur_dist = lerpf(_cur_dist, predicted, 1.0 - exp(-(42.0 if predicted < _cur_dist else pull_out_rate) * dt))
 	_cam.global_transform = Transform3D(basis, shoulder_pt + back * _cur_dist)
 	var model := _target.get_node_or_null("Model") as Node3D
 	if model:
