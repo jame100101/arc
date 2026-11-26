@@ -645,3 +645,8 @@ not target-system timing or video.
 - 同正常 M1/F 合成键鼠路线、精确开发基线 `8b41d61ac0ade31d00e239391e932f33849de898`。Godot 4.6.3 Linux 无窗口，晚采样读取当前机械壳 9 个头颈/躯干/上臂网格与枪模型 89 个可见网格，只分析 0–0.94 秒背挂前。原网格三角面在实际姿态中，用边与相对三角面的严格面内非共面交叉测试，不以投影、骨骼锚误差或包围盒重合证穿模，也不覆盖完全包含、共面、采样间隙、人类模型或背挂之后。
 - 原动作 30 Hz 密采在 0.33–0.67 秒有 5 个采样点，枪的网格与机械右上臂外壳相交；该组没检出头部相交。先前右侧收窄版在 15 Hz 同样有 3 点右臂相交，并非通过。隔离试 5 条更向内的备选，未采纳任何一条。D 在 15 Hz 未检出，但 30 Hz 发现约 0.633 秒枪与头网格相交，且仍有初段右移。仅缩短右外摆或稀疏采样通过不足以发布。
 - 重放：空 `XDG_DATA_HOME`、Godot `--headless --fixed-fps 30 --script res://tools/campaign/probe_cloud_rifle_stow_geometry.gd -- --headless-check --dense --evidence=绝对输出路径`；使用同目录新生成的 `geometry.json` 调用 `python tools/campaign/check_stow_surface_crossings.py <geometry.json>`（NumPy）。脚本只输出诊断，不调整原生产或设验收通过。原及 D 的密采摘要 SHA-256 `737e0602ad527b246790e47e954ebbda52a371fdd8407d3099bd78ed4f06efc3`。未修改游戏动作或发行。
+
+### 默认人类收枪：蒙皮原网格与同帧画面（2026-11-26）
+- 同正常 M1 菜单默认人类，E/5/F，原生产动画和原资产；固定审查相机不进入生产。官方 Godot 4.6.3 Linux/X11 llvmpipe、1280×720、合成键鼠。实际拍取备枪、抬枪、已背挂三个姿势；蒙皮读取发生在对应强制画面更新之后，文件记录进程帧和物理帧。引擎接口只用于隔离诊断，参考 https://docs.godotengine.org/en/4.6/classes/class_meshinstance3d.html#class-meshinstance3d-method-bake-mesh-from-current-skeleton-pose 。四网格均有有效蒙皮绑定，无 blend shapes；主体 10606、裤子 2568 个三角面，三帧快照变形散列各异。无窗口该接口确实返回空几何，本验证没有把空数组当通过。
+- 配对的实际蒙皮及原步枪网格，在选定抬枪帧 10（游戏记录计时约 0.533 秒）用相同非共面三角面检查，证实主体与枪托在右上臂区域相交；握把附近交点属另一组，不能用它们判定穿模。只采三个姿势、不覆盖完整动作、服装组合、目标平台或帧间接触；不声称穿头、修复、发行或正式验收。
+- 同帧截图投影是诊断标记，不是改后的游戏图。路线 SHA-256 `f773900f9053901e707385588094f4f4b9383a9ed4cbc7060811e2b24ec72d62`，抬枪网格 `939648e755673fc7122b5857ab5902206f7688fb0610026a62bc3b45ade6fc5a`。源稿 `tools/campaign/probe_cloud_human_skin_surface.gd` 使用空 `XDG_DATA_HOME`、实际 X11、原 1280×720 固定 30 fps 启动及 `--evidence=绝对输出路径`，只输出诊断。可用上一节表面交叉脚本读取 `mesh-10.json`。收枪最终门槛须覆盖默认人类和机械壳，并核紧密采样/多视角。
