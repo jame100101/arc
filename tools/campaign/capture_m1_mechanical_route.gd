@@ -39,12 +39,19 @@ func run() -> void:
 	if not check(await wait_scene(MENU), "normal front menu loaded"): finish(); return
 	if not check(not rendered or (root.size==FRAME_SIZE and RenderingServer.render_loop_enabled), "720p continuous capture configured"):
 		finish(); return
+	campaign=root.get_node_or_null("ArcCampaign")
+	if not check(campaign != null, "campaign session present"): finish(); return
+	var menu := current_scene
+	var start := snapshot()
+	var fresh: bool = (start.get("active",{}).is_empty() and start.get("receipts",{}).is_empty()
+		and start.get("character_id","") == APPEARANCE.HUMAN and APPEARANCE.active_id() == APPEARANCE.HUMAN
+		and menu.status_label.text.is_empty())
+	if not check(fresh, "menu has clean default human profile before mechanical selection",
+		{"active":start.get("active",{}),"receipts":start.get("receipts",{}).size(),
+		"character":APPEARANCE.active_id(),"status":menu.status_label.text}):
+		finish(); return
 	mark("menu")
 	await frames(42)
-	campaign=root.get_node_or_null("ArcCampaign")
-	if not check(campaign != null and snapshot().get("active",{}).is_empty(), "started from new isolated profile"):
-		finish(); return
-	var menu := current_scene
 	if not check(await click(menu.character_buttons[0]) and APPEARANCE.active_id() == APPEARANCE.ROBOT
 		and menu.selection_summary.text.ends_with("机械骨骼"), "actual menu selected mechanical skeleton"): finish(); return
 	mark("mechanical_selected")
@@ -63,6 +70,7 @@ func run() -> void:
 	await frames(22)
 	if not check(player.is_on_floor() and not player.is_crouched, "standing shoulder-camera segment"): finish(); return
 	mark("standing")
+	await frames(18) # Keep the full standing sample free of pickup/equip input.
 	var gun: Node = mission.firearm
 	await tap_key(KEY_E)
 	await tap_key(KEY_5)
