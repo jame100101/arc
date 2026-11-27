@@ -100,6 +100,8 @@ var settle: Array[bool] = [false, false]
 var debug := {}
 var _tread_preview: Array[float] = [0.0, 0.0]
 var _heel_pitch: Array[float] = [0.0, 0.0]
+var _toe_pitch: Array[float] = [0.0, 0.0]
+var _toe_axis: Array[Vector3] = [Vector3.RIGHT, Vector3.RIGHT]
 
 var _b := {}
 
@@ -144,6 +146,7 @@ func reset() -> void:
 		_lift[i] = 0.0
 		_tread_preview[i] = 0.0
 		_heel_pitch[i] = 0.0
+		_toe_pitch[i] = 0.0
 	_root_v = 0.0
 	pelvis_off = 0.0
 	_rifle_body_valid = false
@@ -166,6 +169,7 @@ func _process_modification() -> void:
 			_clip_v[i] = 0.0
 			_tread_preview[i] = 0.0
 			_heel_pitch[i] = 0.0
+			_toe_pitch[i] = 0.0
 		pelvis_off = 0.0
 		_rifle_body_valid = false
 		_rifle_transition = 0.0
@@ -427,6 +431,7 @@ func _process_modification() -> void:
 			_release_heel(sk, th, ca, ft, ba, i, gank[i], gball[i], w)
 		else:
 			_heel_pitch[i] = 0.0
+		_release_forefoot(sk, space, xf, ft, ba, i, w, level_pair[i] and absf(gank[i]-gball[i]) <= 0.015, gball[i])
 		pl[i] = planted[i]
 		var bf := xf * _gp(sk, ba).origin
 		var af := xf * _gp(sk, ft).origin
@@ -505,6 +510,35 @@ func _release_heel(sk: Skeleton3D, th: int, ca: int, ft: int, ba: int, i: int, u
 		sk.set_bone_pose_rotation(th, before_th)
 		sk.set_bone_pose_rotation(ca, before_ca)
 		sk.set_bone_pose_rotation(ft, before_ft)
+
+
+## An animated toe can still clip the tread even when both joint rays agree.
+## Only roll its own skin about the existing ball joint; never move the pin.
+func _release_forefoot(sk: Skeleton3D, space: PhysicsDirectSpaceState3D, xf: Transform3D,
+		ft: int, ba: int, i: int, w: float, same_level: bool, ball_ground: float) -> void:
+	var B := _gp(sk, ba).origin
+	var f := B - _gp(sk, ft).origin
+	var vertical := -f.y
+	f.y = 0.0
+	var span := f.length()
+	var desired := 0.0
+	if same_level and planted[i] and _root_v > 0.55 and w > 0.9 and not landing_contact \
+			and vertical > 0.09 and span > 0.034 and span < 0.12 and absf(B.y - ball_ground - BALL_MIN) < 0.026:
+		var b := xf * B
+		var ahead := b + (xf.basis * f.normalized()) * 0.34
+		var lip := _ray(space, Vector3(ahead.x, b.y + 0.32, ahead.z), Vector3(ahead.x, b.y - 0.48, ahead.z))
+		if lip and (lip["normal"] as Vector3).y > 0.985:
+			var drop := (xf * Vector3(0.0, ball_ground, 0.0)).y - (lip["position"] as Vector3).y
+			if drop >= 0.12 and drop <= 0.34:
+				var pitch := atan2(vertical, span)
+				desired = deg_to_rad(20.0) * smoothstep(0.75, 1.15, pitch)
+				_toe_axis[i] = f.normalized().cross(Vector3.UP)
+	# Keep the last valid axis during toe-off: the projected ankle-to-ball
+	# span can vanish under a nearly vertical foot and otherwise cause a pop.
+	_toe_pitch[i] = move_toward(_toe_pitch[i], desired, deg_to_rad(390.0 if desired > _toe_pitch[i] else 510.0) * dt)
+	if _toe_pitch[i] > 0.001 and w > 0.9 and not landing_contact:
+		var rotation := Quaternion(_toe_axis[i], _toe_pitch[i] * w)
+		_set_global_basis(sk, ba, Basis(rotation) * _gp(sk, ba).basis.orthonormalized())
 
 
 ## Knee tracking: the jog clip (plus the hip warp) lets the knee drift up to
