@@ -98,6 +98,7 @@ var _lift: Array[float] = [0.0, 0.0]
 ## idle pose; cleared once it has arrived
 var settle: Array[bool] = [false, false]
 var debug := {}
+var _tread_preview: Array[float] = [0.0, 0.0]
 
 var _b := {}
 
@@ -140,6 +141,7 @@ func reset() -> void:
 		settle[i] = false
 		_clip_v[i] = 0.0
 		_lift[i] = 0.0
+		_tread_preview[i] = 0.0
 	_root_v = 0.0
 	pelvis_off = 0.0
 	_rifle_body_valid = false
@@ -160,6 +162,7 @@ func _process_modification() -> void:
 			swing_hold[i] = false
 			settle[i] = false
 			_clip_v[i] = 0.0
+			_tread_preview[i] = 0.0
 		pelvis_off = 0.0
 		_rifle_body_valid = false
 		_rifle_transition = 0.0
@@ -186,6 +189,7 @@ func _process_modification() -> void:
 	var gank: Array[float] = [0.0, 0.0]
 	var anim_ank: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	var dg: Array[float] = [0.0, 0.0]
+	var previews: Array[float] = [0.0, 0.0]
 	var fbasis: Array[Basis] = [Basis(), Basis()]
 	for i in 2:
 		var s: String = SIDES[i]
@@ -314,6 +318,23 @@ func _process_modification() -> void:
 			var h2 := _ray(space, Vector3(tw.x, root_w.y + ray_up, tw.z), Vector3(tw.x, root_w.y - ray_down, tw.z))
 			if h2:
 				t.y = maxf(t.y, (inv * (h2["position"] as Vector3)).y + ANKLE_MIN)
+		# The boot extends past the ball joint. Look a short distance ahead
+		# for a discrete raised tread, not a slope or a wall. Use the far
+		# samples at reduced weight and blend into the first leg solve, so
+		# the toe can clear the lip before the existing support ray crosses.
+		if hit_b and _root_v > 0.55 and nrm.dot(Vector3.UP) > 0.985:
+			var fwd := Vector3(xf.basis.z.x, 0.0, xf.basis.z.z).normalized()
+			var base_height := (hit_b["position"] as Vector3).y
+			for idx in 3:
+				var point := bw + fwd * (0.06 + 0.06 * float(idx))
+				var hit := _ray(space, Vector3(point.x, root_w.y + ray_up, point.z), Vector3(point.x, root_w.y - ray_down, point.z))
+				if not hit: continue
+				var raised := (hit["position"] as Vector3).y
+				var rise := raised - base_height
+				if rise < 0.12 or rise > 0.34 or (hit["normal"] as Vector3).y < 0.985: continue
+				var deficit := raised - ((xf * t).y + v.y - BALL_MIN)
+				previews[i] = maxf(previews[i], clampf(deficit, 0.0, 0.13) * (0.6 - 0.19 * float(idx)))
+		_tread_preview[i] = lerpf(_tread_preview[i], previews[i], 1.0 - exp(-26.0 * dt))
 		tgt[i] = t
 		fbasis[i] = fb
 		dg[i] = t.y - A.y
@@ -389,6 +410,8 @@ func _process_modification() -> void:
 		if landing_drop > 0.0005:
 			# Preserve the existing blended ankle target despite knee compression.
 			target += Vector3.UP * landing_drop * (1.0 - w)
+		# Correction is visual only; do not feed it into the pelvis or locks.
+		target.y += _tread_preview[i] * w
 		_solve_leg(sk, th, ca, ft, target)
 		var fq := foot_basis.get_rotation_quaternion().slerp(fbasis[i].get_rotation_quaternion(), w)
 		_set_global_basis(sk, ft, Basis(fq))
