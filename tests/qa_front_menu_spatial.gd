@@ -17,6 +17,10 @@ func run() -> void:
 	if not check(initial.get("receipts", {}).size() == 6 and initial.get("active", {}).is_empty()
 		and m.start_button.has_focus() and m.selected == 0, "six-clear profile opens the original training entry with focus"):
 		finish(); return
+	if not _base and not check(m.description_label.text.is_empty() and not m.description_label.visible
+		and m.operation_line.text.is_empty() and m.status_label.text == "主线 6/6 已完成",
+		"training has no redundant introduction and campaign status has one line"):
+		finish(); return
 	if not await _shot("training-720"): return
 	if not check(await click(get_button_named("Map_pine_forest")) and m.entries[m.selected].id == "pine_forest",
 		"usual pointer selects the first story operation"): finish(); return
@@ -43,10 +47,14 @@ func run() -> void:
 				"ridge_relay_defense":"ridge_outpost.png","ridge_signal_cache":"ridge_outpost.png"}.get(wanted, "pine_forest.png") as String
 			if not check(m.backdrop.texture != null and m.backdrop.texture.resource_path.ends_with(expected),
 				"lookup uses the correct authored map art for " + wanted): finish(); return
+		if not _base and wanted == "floodway_transit":
+			if not check(m.description_label.text.contains("东侧低桥等退水") and m.description_label.text.contains("北岸撤离"),
+				"short copy retains the flood timing and evacuation constraints"): finish(); return
 		if not await _shot(wanted): return
 	if not check(snapshot() == initial, "navigation and scene art do not write or change progress"): finish(); return
 	if not _base:
-		if not check(m.operation_line.text.begins_with("支线") and _bounds(m,Vector2i(1280,720)),
+		if not check(m.operation_line.text.begins_with("支线") and m.title_label.text == "干扰源回收"
+			and m.description_label.text.ends_with("北侧撤离。") and _bounds(m,Vector2i(1280,720)),
 			"long optional label has aligned readable hierarchy"): finish(); return
 		# Real confirm goes to the selected map; cancel is covered independently.
 		m.start_button.grab_focus()

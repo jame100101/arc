@@ -12,7 +12,8 @@ func _menu_width() -> bool:
 func _menu_state(want_title: bool, prior: String, label: String) -> bool:
 	var status: String = current_scene.status_label.text
 	var title := status.contains(CONCLUSION)
-	return check((title == want_title) and (prior.is_empty() or status.contains(prior)),
+	var concise := not want_title or not prior.is_empty() or status == CONCLUSION
+	return check(concise and (title == want_title) and (prior.is_empty() or status.contains(prior)),
 		label, {"status": status}) and _menu_width()
 
 func _navigate_completed() -> bool:
@@ -24,7 +25,7 @@ func _navigate_completed() -> bool:
 		if not _menu_state(true, "", "campaign conclusion survives selection"):
 			return false
 	var body: Label = menu.description_label
-	return check(body.text.contains("不影响主线通关") and int(snapshot().get("stash", {}).get(REWARD, 0)) == 1,
+	return check(menu.operation_line.text.begins_with("支线") and body.text.ends_with("北侧撤离。") and int(snapshot().get("stash", {}).get(REWARD, 0)) == 1,
 		"optional new selection remains identified and original first-clear reward remains exactly one")
 
 func _fail_once() -> bool:
@@ -51,13 +52,13 @@ func run() -> void:
 				check(current_scene.status_label.text.is_empty() and snapshot().get("completed_missions", []).is_empty(),
 					"original empty status and training default survive")
 		"finish":
-			if _menu_state(false, "上次行动：成功撤离", "earned M5 displays previous receipt, not main completion") 				and await _deploy() and await _defend() and _settlement() and await return_after_settlement() 				and _menu_state(true, "上次行动：成功撤离", "first actual M6 clear returns to meaningful main conclusion"):
+			if _menu_state(false, "上次行动：成功撤离", "earned M5 displays previous receipt, not main completion") 				and await _deploy() and await _defend() and _settlement() and await return_after_settlement() 				and _menu_state(true, "", "first actual M6 clear returns to meaningful main conclusion"):
 				await _navigate_completed()
 		"read":
-			if _settlement() and _menu_state(true, "上次行动：成功撤离", "new process with earned M6 still shows main conclusion"):
+			if _settlement() and _menu_state(true, "", "new process with earned M6 still shows main conclusion"):
 				await _navigate_completed()
 		"fail":
-			if _menu_state(true, "上次行动：成功撤离", "ordinary completed menu before optional mission"):
+			if _menu_state(true, "", "ordinary completed menu before optional mission"):
 				await _fail_once()
 		"read_failed":
 			_menu_state(true, "上次行动：失败", "new process retains previous optional defeat and completed main")

@@ -137,7 +137,7 @@ func _selected_menu_bounds() -> bool:
 	return check(row.get_global_rect().end.x <= previous_rect.position.x
 		and choice_rect.end.y <= start.get_global_rect().position.y and not summary.visible,
 		"short optional title, mission arrows, action and loadout do not overlap") \
-		and check(m.title_label.text == m.entries[m.selected].menu_title
+		and check(m.title_label.text == str(m.entries[m.selected].menu_title).trim_suffix(" · 支线")
 			and start.tooltip_text.contains(title) and row.tooltip_text.contains(title),
 			"short display retains the full operation name in its tooltips")
 

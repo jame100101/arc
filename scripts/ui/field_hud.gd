@@ -751,7 +751,7 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 	var supplies := "中继记录 %d/1" % cargo if bool(_state.get("relay_run", false)) else "物资 %d/2     电池 %s" % [cargo,cell]
 	if bool(_state.get("survey_run", false)): supplies = "观测点 %d/2" % int(_state.get("survey_count", 0))
 	_text(Vector2(92,242),str(_state.get("objective_detail", supplies)),15,MUTED)
-	_text(Vector2(92,282),("部署失败 · 本次进度保留" if _redeploy_error else "重新部署会重置本次行动"),13,MUTED)
+	_text(Vector2(92,282),("部署失败 · 本次进度保留" if _redeploy_error else "重部署会重置本局"),13,MUTED)
 	_text(Vector2(802,154),"视角",19,PAPER,true)
 	if _controls != null and _controls.has_method("get_settings"):
 		_text(Vector2(802,209),"鼠标灵敏度     %.1f" % (float(_controls.get_settings().get("mouse_sensitivity",0.0022))*1000),13,MUTED)
@@ -763,7 +763,7 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 func _draw_campaign_settlement() -> void:
 	if ArcCampaign.last_error != OK:
 		_text(Vector2(92, 173), "结算未保存", 30)
-		_text(Vector2(92, 229), "重试保存后发放物资。", 17, MUTED)
+		_text(Vector2(92, 229), "保存后才发放奖励。", 17, MUTED)
 		return
 	var result: Dictionary = ArcCampaign.receipt
 	var outcome := str(result.get("outcome", ""))
@@ -771,7 +771,7 @@ func _draw_campaign_settlement() -> void:
 	_text(Vector2(92, 173), str(titles.get(outcome, "结算已保存")), 30)
 	var rewards: Dictionary = result.get("rewards", {})
 	var recovered := int(rewards.get("pine_recovery_token", 0))
-	var detail := "无行动收益"
+	var detail := "无奖励"
 	if outcome == "extracted":
 		var records := int(rewards.get("relay_record", 0))
 		var observations := int(rewards.get("survey_report", 0))
@@ -780,25 +780,27 @@ func _draw_campaign_settlement() -> void:
 		var ridge_records := int(rewards.get("ridge_relay_record", 0))
 		var signal_archives := int(rewards.get("ridge_signal_archive", 0))
 		if signal_archives > 0:
-			detail = "已存入仓库：干扰源档案 ×%d" % signal_archives
+			detail = "入库：干扰源档案 ×%d" % signal_archives
 		elif ridge_records > 0:
-			detail = "战役主线完成 · 中继记录 ×%d 已入库" % ridge_records
+			detail = "主线完成 · 中继记录 ×%d" % ridge_records
 		elif floodway_reports > 0:
-			detail = "已存入仓库：水道测线报告 ×%d" % floodway_reports
+			detail = "入库：水道测线报告 ×%d" % floodway_reports
 		elif dispatches > 0:
-			detail = "已存入仓库：调度清单 ×%d" % dispatches
+			detail = "入库：调度清单 ×%d" % dispatches
 		elif observations > 0:
-			detail = "已存入仓库：观测报告 ×%d" % observations
+			detail = "入库：观测报告 ×%d" % observations
 		elif records > 0:
-			detail = "已存入仓库：中继记录 ×%d" % records
+			detail = "入库：中继记录 ×%d" % records
 		else:
-			detail = "已存入仓库：回收物资 ×%d" % recovered if recovered > 0 else "已记录撤离 · 无重复奖励"
+			detail = "入库：回收物资 ×%d" % recovered if recovered > 0 else "无重复奖励"
 		if int(rewards.get(FirearmItem.PULSE_ID, 0)) > 0:
-			detail = detail + " · " + FirearmItem.PULSE_NAME + " ×1" if signal_archives > 0 else "已存入仓库：" + FirearmItem.PULSE_NAME + " ×1"
+			detail = detail + " · " + FirearmItem.PULSE_NAME + " ×1" if signal_archives > 0 else "入库：" + FirearmItem.PULSE_NAME + " ×1"
 	_text(Vector2(92, 229), detail, 17, MUTED)
 	var next_text := _settlement_footer.replace("下一项已解锁：", "下一关 · ").replace("可选支线已解锁：", "可选支线 · ")
-	_text(Vector2(92, 267), "转场失败 · 进度已保存" if _advance_error else
-		("进度已保存" if _settlement_footer == SAVED_SETTLEMENT_FOOTER else next_text), 15, MUTED)
+	if _advance_error:
+		_text(Vector2(92, 267), "转场失败 · 进度已保存", 15, MUTED)
+	elif _settlement_footer != SAVED_SETTLEMENT_FOOTER:
+		_text(Vector2(92, 267), next_text, 15, MUTED)
 
 func _describe_settlement_successor(mission_id: String) -> String:
 	if mission_id.is_empty(): return SAVED_SETTLEMENT_FOOTER

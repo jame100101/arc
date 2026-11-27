@@ -60,7 +60,7 @@ func menu_summary() -> String:
 	var last := str(messages.get(receipt.get("outcome", ""), ""))
 	var conclusion := campaign_conclusion()
 	if conclusion.is_empty(): return last
-	return conclusion if last.is_empty() else conclusion + "  ·  " + last
+	return conclusion if last.is_empty() or receipt.get("outcome") == "extracted" else conclusion + "  ·  " + last
 
 func campaign_conclusion() -> String:
 	if not _opened: return ""

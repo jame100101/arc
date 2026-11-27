@@ -151,7 +151,7 @@ func _operation_caption(entry:Dictionary)->String:
  var mission_id:=str(entry.get("mission_id",""))
  var chapter:=Missions.MAIN_MISSION_IDS.find(mission_id)
  if mission_id==Missions.RIDGE_SIDE_ID:return "支线  /  山脊中继站"
- if chapter<0:return "训练"
+ if chapter<0:return ""
  var label:="主线  %02d / %02d" % [chapter+1,Missions.MAIN_MISSION_IDS.size()]
  var area:=str(entry.title).get_slice(" · ",0)
  return label+"   /   "+area if title_label.text!=area else label
@@ -202,7 +202,10 @@ func _cycle_mission(direction: int) -> void:
 func select_map(index:int)->void:
  if loading or index<0 or index>=entries.size() or not bool(entries[index].enabled):return
  if selected != index:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
- selected=index;title_label.text=str(entries[index].get("menu_title", entries[index].title));description_label.text=str(entries[index].description)
+ selected=index
+ title_label.text=str(entries[index].get("menu_title", entries[index].title)).trim_suffix(" · 支线")
+ description_label.text=str(entries[index].description)
+ description_label.visible=not description_label.text.is_empty()
  if index >= 2:
   visible_mission_index = index
   var row := map_buttons[2]
