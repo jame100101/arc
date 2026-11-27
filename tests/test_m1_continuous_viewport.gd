@@ -38,10 +38,11 @@ func finish() -> void:
 		check(record_error.is_empty() and sample_count >= 250, "continuous sample budget",
 			{"samples":sample_count,"error":record_error})
 	for k: Key in keys.keys(): push_key(k, false)
-	var file := FileAccess.open(output,FileAccess.WRITE)
+	var receipt := frame_dir.path_join("route.json") if rendered else output
+	var file := FileAccess.open(receipt,FileAccess.WRITE)
 	if file == null:
 		quit(2); return
-	file.store_string(JSON.stringify({"schema":1,"fps":FPS,"width":FRAME_SIZE.x,"height":FRAME_SIZE.y,
+	file.store_string(JSON.stringify({"schema":2,"fps":FPS,"width":FRAME_SIZE.x,"height":FRAME_SIZE.y,
 		"sample_count":sample_count,"sample_rate":10,"rendered":rendered,"engine":Engine.get_version_info().get("string",""),"events":marks,
 		"steps":evidence,"failures":failures,"frames":Engine.get_process_frames()-frame_zero,
 		"method":"normal scene and synthetic InputEvent keyboard/mouse; not OS/device input; complete first M1 success only"}, "  "))
@@ -49,17 +50,27 @@ func finish() -> void:
 	print("ARC_MOVIE_RESULT|%d marks|%d failures" % [marks.size(),failures.size()])
 	quit(0 if failures.is_empty() and marks.size()==13 else 1)
 
+func _reserve_frame_dir() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--frame-dir="): frame_dir = arg.trim_prefix("--frame-dir=")
+	# Nonrecursive mkdir rejects existing paths, including an empty prior take.
+	if not frame_dir.is_absolute_path() or DirAccess.make_dir_absolute(frame_dir) != OK:
+		push_error("Use a new absolute --frame-dir with an existing writable parent.")
+		return false
+	return true
+
 func run() -> void:
+	if "--capture-dir-preflight" in OS.get_cmdline_user_args():
+		quit(0 if _reserve_frame_dir() else 2)
+		return
 	frame_zero=Engine.get_process_frames()
 	rendered=DisplayServer.get_name()!="headless"
-	if output.is_empty() or (not rendered and not "--headless-check" in OS.get_cmdline_user_args()):
-		push_error("Set --evidence and use a renderer, or explicitly use --headless-check."); quit(2); return
+	if not rendered and (output.is_empty() or not "--headless-check" in OS.get_cmdline_user_args()):
+		push_error("Headless mode needs --headless-check and --evidence."); quit(2); return
 	root.size=FRAME_SIZE
 	if rendered:
-		for arg in OS.get_cmdline_user_args():
-			if arg.begins_with("--frame-dir="): frame_dir = arg.trim_prefix("--frame-dir=")
-		if frame_dir.is_empty() or DirAccess.make_dir_recursive_absolute(frame_dir) != OK:
-			push_error("Use a new writable --frame-dir"); quit(2); return
+		if not _reserve_frame_dir():
+			quit(2); return
 		RenderingServer.render_loop_enabled = false
 		process_frame.connect(_sample)
 	change_scene_to_file(MENU)
