@@ -28,7 +28,7 @@ func _run() -> void:
 				if not visible.encloses(a): _failed = true
 				for j in range(i + 1, all.size()):
 					if a.intersects(all[j].get_global_rect()): _failed = true
-			if m.title_label.position.x != m.preview.position.x or m.description_label.position.x != m.preview.position.x:
+			if m.title_label.position.x != m.operation_line.position.x or m.description_label.position.x != m.operation_line.position.x or m.start_button.position.x != m.operation_line.position.x:
 				_failed = true
 			if not m.start_button.has_focus() or m.selection_summary.visible: _failed = true
 		print("MENU_RECT|", size, "|", visible, "|", not _failed)

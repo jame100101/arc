@@ -21,9 +21,10 @@ var ridge_loadout_choice := Missions.RIDGE_LOADOUT_BASIC
 var requested_ridge_loadout := Missions.RIDGE_LOADOUT_BASIC
 var title_label: Label
 var description_label: Label
-var preview: TextureRect
 var backdrop: TextureRect
-var preview_placeholder: Label
+var fading_backdrop: TextureRect
+var operation_line: Label
+var _backdrop_tween: Tween
 var selection_summary: Label
 var status_label: Label
 var progress_bar: ProgressBar
@@ -65,26 +66,25 @@ void fragment() {
  bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
  add_child(bg)
- backdrop=TextureRect.new();backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
- backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
- backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
- backdrop.texture=preload("res://assets/ui/maps/training.png")
- backdrop.modulate=Color(0.50,0.61,0.67,0.41)
- add_child(backdrop)
- var tint:=ColorRect.new()
- tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- tint.color=Color("#0c182048");tint.mouse_filter=Control.MOUSE_FILTER_IGNORE
- add_child(tint)
+ backdrop=_scene_backdrop()
+ fading_backdrop=_scene_backdrop()
+ fading_backdrop.hide()
+ var grade:=ColorRect.new()
+ grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ grade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var grade_material:=ShaderMaterial.new()
+ grade_material.shader=preload("res://scripts/menu/front_menu_grade.gdshader")
+ grade.material=grade_material
+ add_child(grade)
  canvas = Control.new();canvas.name="MenuCanvas";canvas.size=DESIGN
  add_child(canvas)
- _text("角色",Rect2(96,470,460,32),20,Color("b4b5af"))
- character_buttons.append(_button("机械骨骼",Rect2(96,513,220,48),func():select_character(Appearance.ROBOT)))
- character_buttons.append(_button("人类",Rect2(328,513,228,48),func():select_character(Appearance.HUMAN)))
- _text("ARC",Rect2(96,86,460,78),62,Color("f2f0e8"))
- _text("行动",Rect2(96,213,460,32),20,Color("b4b5af"))
+ _text("ARC",Rect2(92,71,420,102),76,Color("edf1e8"))
+ _text("行动",Rect2(92,214,410,30),19,Color("b7c7c5"))
+ _text("角色",Rect2(92,468,410,30),19,Color("b7c7c5"))
+ character_buttons.append(_button("机械骨骼",Rect2(92,514,199,46),func():select_character(Appearance.ROBOT)))
+ character_buttons.append(_button("人类",Rect2(303,514,199,46),func():select_character(Appearance.HUMAN)))
  for i in mini(entries.size(), 3):
-  var row_rect := Rect2(96,262+i*60,460,48) if i < 2 else Rect2(96,382,460 if entries.size() == 3 else 344,48)
+  var row_rect := Rect2(92,252+i*56,410,46) if i < 2 else Rect2(92,364,410 if entries.size() == 3 else 304,46)
   var row := _button(_map_label(i),row_rect,func(): _press_map_row(i))
   row.name="Map_campaign" if i == 2 and entries.size() > 3 else "Map_"+str(entries[i].id)
   if i == 2 and entries.size() > 3:
@@ -95,39 +95,67 @@ void fragment() {
   row.tooltip_text=(PROFILE_UNREADABLE if _profile_open_failed else "场景尚未接入") if row.disabled else ""
   map_buttons.append(row)
  if entries.size() > 3:
-  mission_previous = _button("‹",Rect2(452,382,46,48),func():_cycle_mission(-1))
+  mission_previous = _button("‹",Rect2(406,364,43,46),func():_cycle_mission(-1))
   mission_previous.name = "MissionPrevious"
   mission_previous.tooltip_text = "上一项已解锁行动"
-  mission_next = _button("›",Rect2(510,382,46,48),func():_cycle_mission(1))
+  mission_next = _button("›",Rect2(459,364,43,46),func():_cycle_mission(1))
   mission_next.name = "MissionNext"
   mission_next.tooltip_text = "下一项已解锁行动"
- preview_placeholder=_text("暂无预览图",Rect2(660,220,684,342),20,Color("c4dce1"))
- preview_placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- preview_placeholder.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
- preview=TextureRect.new();preview.position=Vector2(660,220);preview.size=Vector2(684,342)
- preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
- preview.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(preview)
- title_label=_text("",Rect2(660,583,684,46),31,Color("f2f0e8"))
- description_label=_text("",Rect2(660,636,684,64),19,Color("b4b5af"))
+ operation_line=_text("",Rect2(588,548,740,31),18,Color("a9d9cc"))
+ title_label=_text("",Rect2(588,581,740,84),55,Color("f2f3ea"))
+ description_label=_text("",Rect2(588,674,708,57),21,Color("c4d0cd"))
  description_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- status_label=_text("",Rect2(96,580,460,34),18,Color("b4b5af"))
- progress_bar=ProgressBar.new();progress_bar.position=Vector2(96,622);progress_bar.size=Vector2(460,3)
+ status_label=_text("",Rect2(92,584,410,38),17,Color("b7c7c5"))
+ progress_bar=ProgressBar.new();progress_bar.position=Vector2(588,815);progress_bar.size=Vector2(290,3)
  progress_bar.add_theme_font_size_override("font_size",1)
  progress_bar.show_percentage=false;progress_bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
  progress_bar.add_theme_stylebox_override("background",UI.style(Color("292c29"),Color.TRANSPARENT,0))
  progress_bar.add_theme_stylebox_override("fill",UI.style(Color("aeb9a0"),Color.TRANSPARENT,0))
  canvas.add_child(progress_bar);progress_bar.hide()
- ridge_loadout_button = _button("",Rect2(96,634,460,44),_toggle_ridge_loadout)
+ ridge_loadout_button = _button("",Rect2(92,645,410,43),_toggle_ridge_loadout)
  ridge_loadout_button.name = "RidgeLoadoutChoice"
  ridge_loadout_button.hide()
- start_button=_button("开始",Rect2(96,712,272,50),start_selected);start_button.name="Start"
- _bound_button_text(start_button,Vector2(272,50))
- back_button=_button("取消",Rect2(380,712,176,50),cancel_loading);back_button.name="Cancel";back_button.hide()
- quit_button=_button("退出",Rect2(1188,712,156,50),func():get_tree().quit());quit_button.name="Quit"
- selection_summary=_text("",Rect2(96,771,460,30),20,Color("f2f0e8"))
+ start_button=_button("开始",Rect2(588,755,290,54),start_selected);start_button.name="Start"
+ _style_primary(start_button)
+ back_button=_button("取消",Rect2(892,755,148,54),cancel_loading);back_button.name="Cancel";back_button.hide()
+ quit_button=_button("退出",Rect2(92,755,116,54),func():get_tree().quit());quit_button.name="Quit"
+ selection_summary=_text("",Rect2(92,827,410,30),20,Color("f2f0e8"))
  selection_summary.hide()
  get_viewport().size_changed.connect(_resize)
  _wire_focus();_resize();select_map(0);_refresh_character_selection();start_button.grab_focus()
+func _scene_backdrop()->TextureRect:
+ var scene:=TextureRect.new()
+ scene.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ scene.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ scene.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ scene.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ scene.modulate=Color(0.89,0.96,0.96,1.0)
+ add_child(scene)
+ return scene
+
+func _set_backdrop(texture:Texture2D)->void:
+ if backdrop.texture==texture:return
+ if _backdrop_tween != null:_backdrop_tween.kill()
+ if backdrop.texture != null and DisplayServer.get_name() != "headless":
+  fading_backdrop.texture=backdrop.texture
+  fading_backdrop.modulate.a=1.0
+  fading_backdrop.show()
+  _backdrop_tween=create_tween()
+  _backdrop_tween.tween_property(fading_backdrop,"modulate:a",0.0,0.18)
+  _backdrop_tween.tween_callback(func():
+   fading_backdrop.hide()
+   fading_backdrop.texture=null)
+ backdrop.texture=texture
+
+func _operation_caption(entry:Dictionary)->String:
+ var mission_id:=str(entry.get("mission_id",""))
+ var chapter:=Missions.MAIN_MISSION_IDS.find(mission_id)
+ if mission_id==Missions.RIDGE_SIDE_ID:return "支线  /  山脊中继站"
+ if chapter<0:return "训练"
+ var label:="主线  %02d / %02d" % [chapter+1,Missions.MAIN_MISSION_IDS.size()]
+ var area:=str(entry.title).get_slice(" · ",0)
+ return label+"   /   "+area if title_label.text!=area else label
+
 func _text(text:String,rect:Rect2,font_size:int,color:Color)->Label:
  var label:=Label.new();label.text=text;label.position=rect.position;label.size=rect.size
  var font:Font=UI.FONT.duplicate();font.fallbacks=[load("res://assets/ui/NotoSansSC.otf")]
@@ -180,13 +208,13 @@ func select_map(index:int)->void:
   var row := map_buttons[2]
   row.text = _map_label(index)
   row.tooltip_text = str(entries[index].title)
- var image_path="res://assets/ui/maps/"+str(entries[index].get("preview_id", entries[index].id))+".png"
- preview.texture=load(image_path) if ResourceLoader.exists(image_path,"Texture2D") else null
- if preview.texture!=null:
-  backdrop.texture=preview.texture
- else:
-  backdrop.texture=null
- preview_placeholder.visible=preview.texture==null
+ var entry:Dictionary=entries[index]
+ operation_line.text=_operation_caption(entry)
+ var image_path="res://assets/ui/maps/"+str(entry.get("preview_id",entry.id))+".png"
+ var jpeg_path:=image_path.trim_suffix(".png")+".jpg"
+ if ResourceLoader.exists(jpeg_path,"Texture2D"):image_path=jpeg_path
+ var scene:Texture2D=load(image_path) as Texture2D if ResourceLoader.exists(image_path,"Texture2D") else null
+ _set_backdrop(scene)
  for i in map_buttons.size():
   _set_selection_style(map_buttons[i],(i if i < 2 else visible_mission_index)==selected)
  status_label.text=_idle_status();last_error="";_update_selection_summary();_refresh_ridge_loadout()
@@ -197,7 +225,7 @@ func _refresh_ridge_loadout() -> void:
  if not available:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
  ridge_loadout_button.visible = available and not loading
  var carry := ridge_loadout_choice == Missions.RIDGE_DURABLE_PULSE
- ridge_loadout_button.text = "装备 · 晨星脉冲器" if carry else "装备 · 基础"
+ ridge_loadout_button.text = "携带 · 晨星脉冲器" if carry else "装备 · 基础"
  ridge_loadout_button.tooltip_text = "切换基础装备或携带已回收的晨星脉冲器"
  _set_selection_style(ridge_loadout_button,carry)
  _wire_focus()
@@ -374,13 +402,20 @@ func _wire_focus()->void:
   order[i].focus_previous=order[i].get_path_to(order[(i-1+order.size())%order.size()])
 
 func _selection_style(active:bool)->StyleBoxFlat:
- var box=UI.style(Color("#2e5b55d9") if active else Color("#283d49bc"),Color("b5e2d9") if active else Color("#91bdcb88"),2 if active else 1,6)
+ var box=UI.style(Color("#467e7399") if active else Color("#253f4978"),Color("#b5e3d6ad") if active else Color("#8ab2bc50"),1,4)
  box.content_margin_left=18;box.content_margin_right=18
  return box
 
 func _set_selection_style(button:Button,active:bool)->void:
  button.add_theme_stylebox_override("normal",_selection_style(active))
- var hover=_selection_style(active);hover.bg_color=Color("#3d6e67e8") if active else Color("#3d5966d9")
+ var hover=_selection_style(active);hover.bg_color=Color("#457a70da") if active else Color("#375d6cba")
  button.add_theme_stylebox_override("hover",hover)
  var pressed=_selection_style(active);pressed.bg_color=Color("#41776ce8")
  button.add_theme_stylebox_override("pressed",pressed)
+
+func _style_primary(button:Button)->void:
+ button.add_theme_stylebox_override("normal",UI.style(Color("#94cbbce6"),Color("#c3eddf"),1,4))
+ button.add_theme_stylebox_override("hover",UI.style(Color("#b1ddca"),Color("#e1fff0"),1,4))
+ button.add_theme_stylebox_override("pressed",UI.style(Color("#77b3a3"),Color("#e1fff0"),1,4))
+ for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+  button.add_theme_color_override(state,Color("122d2b"))
