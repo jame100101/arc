@@ -13,6 +13,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 ArcCampaign="*res://scripts/campaign/campaign_session.gd"
+ArcMissionTransition="*res://scripts/campaign/mission_transition.gd"
 
 [display]
 

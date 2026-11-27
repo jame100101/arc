@@ -132,12 +132,14 @@ func _selected_menu_bounds() -> bool:
 	var previous: Button = m.mission_previous
 	var summary: Label = m.selection_summary
 	var title := str(m.entries[m.selected].title)
-	return check(start.get_global_rect().end.x <= summary.get_global_rect().position.x
-		and row.get_global_rect().end.x <= previous.get_global_rect().position.x,
-		"long optional title leaves Start summary and previous map arrow unobstructed") \
-		and check(summary.text.contains(title) and m.title_label.text == title
+	var previous_rect := previous.get_global_rect()
+	var choice_rect := _choice().get_global_rect()
+	return check(row.get_global_rect().end.x <= previous_rect.position.x
+		and choice_rect.end.y <= start.get_global_rect().position.y and not summary.visible,
+		"short optional title, mission arrows, action and loadout do not overlap") \
+		and check(m.title_label.text == m.entries[m.selected].menu_title
 			and start.tooltip_text.contains(title) and row.tooltip_text.contains(title),
-			"existing mission summary, preview and tooltips retain complete title")
+			"short display retains the full operation name in its tooltips")
 
 func _run_loadout() -> bool:
 	var visible_layout := _existing_menu()

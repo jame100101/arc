@@ -4,8 +4,8 @@ const Catalog = preload("res://scripts/menu/map_catalog.gd")
 const Missions = preload("res://scripts/campaign/mission_catalog.gd")
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 const DESIGN := Vector2(1440,900)
-const PROFILE_UNREADABLE := "无法读取玩家档案。可以重试，或进入训练场。"
-const CHARACTER_SAVE_FAILED := "角色选择未保存，请重试。"
+const PROFILE_UNREADABLE := "档案读取失败 · 可重试或训练"
+const CHARACTER_SAVE_FAILED := "角色未保存，请重试"
 var canvas: Control
 var map_buttons: Array[Button] = []
 var mission_previous: Button
@@ -24,7 +24,6 @@ var description_label: Label
 var preview: TextureRect
 var backdrop: TextureRect
 var preview_placeholder: Label
-var preview_caption: Label
 var selection_summary: Label
 var status_label: Label
 var progress_bar: ProgressBar
@@ -79,13 +78,13 @@ void fragment() {
  add_child(tint)
  canvas = Control.new();canvas.name="MenuCanvas";canvas.size=DESIGN
  add_child(canvas)
- _text("02  选择角色",Rect2(99,514,480,36),22,Color("b4b5af"))
- character_buttons.append(_button("机械骨骼",Rect2(96,564,238,60),func():select_character(Appearance.ROBOT)))
- character_buttons.append(_button("人类 · 贴身裤",Rect2(350,564,246,60),func():select_character(Appearance.HUMAN)))
- _text("ARC",Rect2(96,72,500,96),76,Color("f2f0e8"))
- _text("01  选择地图",Rect2(99,237,480,44),22,Color("b4b5af"))
+ _text("角色",Rect2(96,470,460,32),20,Color("b4b5af"))
+ character_buttons.append(_button("机械骨骼",Rect2(96,513,220,48),func():select_character(Appearance.ROBOT)))
+ character_buttons.append(_button("人类",Rect2(328,513,228,48),func():select_character(Appearance.HUMAN)))
+ _text("ARC",Rect2(96,86,460,78),62,Color("f2f0e8"))
+ _text("行动",Rect2(96,213,460,32),20,Color("b4b5af"))
  for i in mini(entries.size(), 3):
-  var row_rect := Rect2(96,309+i*84,500,66) if i < 2 else Rect2(96,467,500 if entries.size() == 3 else 386,41)
+  var row_rect := Rect2(96,262+i*60,460,48) if i < 2 else Rect2(96,382,460 if entries.size() == 3 else 344,48)
   var row := _button(_map_label(i),row_rect,func(): _press_map_row(i))
   row.name="Map_campaign" if i == 2 and entries.size() > 3 else "Map_"+str(entries[i].id)
   if i == 2 and entries.size() > 3:
@@ -96,38 +95,37 @@ void fragment() {
   row.tooltip_text=(PROFILE_UNREADABLE if _profile_open_failed else "场景尚未接入") if row.disabled else ""
   map_buttons.append(row)
  if entries.size() > 3:
-  mission_previous = _button("‹",Rect2(490,467,49,41),func():_cycle_mission(-1))
+  mission_previous = _button("‹",Rect2(452,382,46,48),func():_cycle_mission(-1))
   mission_previous.name = "MissionPrevious"
   mission_previous.tooltip_text = "上一项已解锁行动"
-  mission_next = _button("›",Rect2(547,467,49,41),func():_cycle_mission(1))
+  mission_next = _button("›",Rect2(510,382,46,48),func():_cycle_mission(1))
   mission_next.name = "MissionNext"
   mission_next.tooltip_text = "下一项已解锁行动"
- preview_placeholder=_text("暂无预览图",Rect2(740,238,600,300),20,Color("c4dce1"))
+ preview_placeholder=_text("暂无预览图",Rect2(660,220,684,342),20,Color("c4dce1"))
  preview_placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  preview_placeholder.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
- preview=TextureRect.new();preview.position=Vector2(740,238);preview.size=Vector2(600,300)
+ preview=TextureRect.new();preview.position=Vector2(660,220);preview.size=Vector2(684,342)
  preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
  preview.mouse_filter=Control.MOUSE_FILTER_IGNORE;canvas.add_child(preview)
- preview_caption=_text("地图预览 · 场景实拍",Rect2(740,206,600,26),16,Color("b4b5af"))
- title_label=_text("",Rect2(740,552,600,46),34,Color("f2f0e8"))
- description_label=_text("",Rect2(740,606,600,70),20,Color("b4b5af"))
+ title_label=_text("",Rect2(660,583,684,46),31,Color("f2f0e8"))
+ description_label=_text("",Rect2(660,636,684,64),19,Color("b4b5af"))
  description_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- status_label=_text("",Rect2(98,640,540,34),18,Color("b4b5af"))
- progress_bar=ProgressBar.new();progress_bar.position=Vector2(98,674);progress_bar.size=Vector2(1244,3)
+ status_label=_text("",Rect2(96,580,460,34),18,Color("b4b5af"))
+ progress_bar=ProgressBar.new();progress_bar.position=Vector2(96,622);progress_bar.size=Vector2(460,3)
  progress_bar.add_theme_font_size_override("font_size",1)
  progress_bar.show_percentage=false;progress_bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
  progress_bar.add_theme_stylebox_override("background",UI.style(Color("292c29"),Color.TRANSPARENT,0))
  progress_bar.add_theme_stylebox_override("fill",UI.style(Color("aeb9a0"),Color.TRANSPARENT,0))
  canvas.add_child(progress_bar);progress_bar.hide()
- ridge_loadout_button = _button("",Rect2(96,689,360,42),_toggle_ridge_loadout)
+ ridge_loadout_button = _button("",Rect2(96,634,460,44),_toggle_ridge_loadout)
  ridge_loadout_button.name = "RidgeLoadoutChoice"
  ridge_loadout_button.hide()
- start_button=_button("开始",Rect2(96,742,320,60),start_selected);start_button.name="Start"
- _bound_button_text(start_button,Vector2(320,60))
- back_button=_button("取消",Rect2(440,742,200,60),cancel_loading);back_button.name="Cancel";back_button.hide()
- quit_button=_button("退出",Rect2(1144,742,200,60),func():get_tree().quit());quit_button.name="Quit"
- selection_summary=_text("",Rect2(440,742,640,32),20,Color("f2f0e8"))
- _text("方向键选择 · Enter 确认 · Tab 切换",Rect2(440,782,640,28),16,Color("b4b5af"))
+ start_button=_button("开始",Rect2(96,712,272,50),start_selected);start_button.name="Start"
+ _bound_button_text(start_button,Vector2(272,50))
+ back_button=_button("取消",Rect2(380,712,176,50),cancel_loading);back_button.name="Cancel";back_button.hide()
+ quit_button=_button("退出",Rect2(1188,712,156,50),func():get_tree().quit());quit_button.name="Quit"
+ selection_summary=_text("",Rect2(96,771,460,30),20,Color("f2f0e8"))
+ selection_summary.hide()
  get_viewport().size_changed.connect(_resize)
  _wire_focus();_resize();select_map(0);_refresh_character_selection();start_button.grab_focus()
 func _text(text:String,rect:Rect2,font_size:int,color:Color)->Label:
@@ -144,6 +142,7 @@ func _button(text:String,rect:Rect2,action:Callable)->Button:
  _set_selection_style(button,false)
  button.add_theme_stylebox_override("focus",UI.style(Color("#a9e4df24"),Color("b8f0e2"),2,6))
  button.add_theme_stylebox_override("disabled",UI.style(Color("#16242d92"),Color("#7d9ba147"),1,6))
+ _bound_button_text(button,rect.size)
  button.pressed.connect(action);canvas.add_child(button);return button
 func _bound_button_text(button:Button,declared_size:Vector2)->void:
  # A long translation must not become Button's minimum width or grow its hit area.
@@ -157,7 +156,7 @@ func _available_entries(unlocked: Array) -> Array:
  return Catalog.maps(unlocked)
 
 func _map_label(index: int) -> String:
- return "%02d    %s%s" % [index + 1, entries[index].title, "" if entries[index].enabled else " · 未就绪"]
+ return str(entries[index].get("menu_title", entries[index].title))
 
 func _press_map_row(index: int) -> void:
  select_map(visible_mission_index if index == 2 else index)
@@ -175,7 +174,7 @@ func _cycle_mission(direction: int) -> void:
 func select_map(index:int)->void:
  if loading or index<0 or index>=entries.size() or not bool(entries[index].enabled):return
  if selected != index:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
- selected=index;title_label.text=str(entries[index].title);description_label.text=str(entries[index].description)
+ selected=index;title_label.text=str(entries[index].get("menu_title", entries[index].title));description_label.text=str(entries[index].description)
  if index >= 2:
   visible_mission_index = index
   var row := map_buttons[2]
@@ -188,7 +187,6 @@ func select_map(index:int)->void:
  else:
   backdrop.texture=null
  preview_placeholder.visible=preview.texture==null
- preview_caption.text="地图预览 · 场景实拍" if preview.texture else "地图预览"
  for i in map_buttons.size():
   _set_selection_style(map_buttons[i],(i if i < 2 else visible_mission_index)==selected)
  status_label.text=_idle_status();last_error="";_update_selection_summary();_refresh_ridge_loadout()
@@ -199,7 +197,7 @@ func _refresh_ridge_loadout() -> void:
  if not available:ridge_loadout_choice = Missions.RIDGE_LOADOUT_BASIC
  ridge_loadout_button.visible = available and not loading
  var carry := ridge_loadout_choice == Missions.RIDGE_DURABLE_PULSE
- ridge_loadout_button.text = "装备准备：携带晨星脉冲器" if carry else "装备准备：基础"
+ ridge_loadout_button.text = "装备 · 晨星脉冲器" if carry else "装备 · 基础"
  ridge_loadout_button.tooltip_text = "切换基础装备或携带已回收的晨星脉冲器"
  _set_selection_style(ridge_loadout_button,carry)
  _wire_focus()
@@ -226,7 +224,7 @@ func _start_path(path:String,mission_id:String="",loadout:=Missions.RIDGE_LOADOU
   if error!=OK:
    _fail("无法加载地图，请重试。");return
   pending_paths[path]=true
- loading=true;selection_summary.hide();start_button.disabled=true;quit_button.disabled=true
+ loading=true;start_button.disabled=true;quit_button.disabled=true
  _refresh_ridge_loadout()
  for button in map_buttons:button.disabled=true
  if mission_previous != null:
@@ -245,7 +243,7 @@ func _clear_ridge_loadout()->void:
  ArcCampaign.disarm_launch()
  _refresh_ridge_loadout()
 func _restore_buttons()->void:
- start_button.disabled=false;quit_button.disabled=false;back_button.hide();progress_bar.hide();selection_summary.show()
+ start_button.disabled=false;quit_button.disabled=false;back_button.hide();progress_bar.hide()
  for i in map_buttons.size():map_buttons[i].disabled=not bool(entries[i if i < 2 else visible_mission_index].enabled)
  if mission_previous != null:
   mission_previous.disabled = false
@@ -351,7 +349,7 @@ func _update_selection_summary()->void:
  if selection_summary==null:return
  var who="人类" if Appearance.active_id()==Appearance.HUMAN else "机械骨骼"
  selection_summary.text=str(entries[selected].title)+"  /  "+who
- start_button.text="进入"+str(entries[selected].title).replace(" · 测试版","")
+ start_button.text="开始训练" if selected == 0 else "出击"
  start_button.tooltip_text="进入"+str(entries[selected].title)
 func _appearance_override()->bool:
  return OS.get_environment("ARC_HUMAN_APPEARANCE")=="1" or OS.get_environment("ARC_BOX_ROBOT_APPEARANCE")=="1"

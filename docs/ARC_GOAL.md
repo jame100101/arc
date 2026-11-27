@@ -9,3 +9,7 @@
 - 保留 ARC_UI_VISUAL_RULES.md 的无装饰大框/横带/顶边高光/深色痕迹约束。冻结当前菜单、设置、HUD、背包布局和风格；新增任务/结算/成长使用现有控件和轻量排版。1280×720、1280×800、1920×1080、2560×1440 同场对照。
 - 任务/背包/伤害沿用现有权威；长期存档与局内状态分离，考虑版本、损坏/写入失败、重复结算和隔离测试。
 - 最终门槛：同提交正式入口、完整局和失败重试连续录像、关键动作、多分辨率 UI、稳定性、目标硬件证据和带校验的各支持平台预发布。未过关键验收不报版本完成，不覆盖 v0.0，不改变仓库可见性或素材许可。
+
+## Menu and mission handoff refinement (2026-11-27)
+- User-requested exception to the menu layout freeze: compact and align the front menu, pause settings and settlement; use concise Chinese, existing transparent controls, and no decorative frames, dark top strips or top-edge accents. This does not lift the freeze on unrelated gameplay HUD or inventory.
+- A successfully saved mission may expose an explicit Next control. On consecutive first clears, it should open the next main mission directly in the same game process, with a short animated transition hiding load/spawn and preserving earned receipts. Main menu return remains available. The optional side operation is an explicit separate choice, not an automatic sequel. Preserve loading/recovery and save-failure gates.

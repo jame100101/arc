@@ -110,7 +110,7 @@ func exercise_character_retry(menu: Control, recovered: String) -> void:
 	var appearance = preload("res://scripts/player/appearance_catalog.gd")
 	var robot: Button = menu.character_buttons[0]
 	var human: Button = menu.character_buttons[1]
-	const SAVE_ERROR := "角色选择未保存，请重试。"
+	const SAVE_ERROR := "角色未保存，请重试"
 	check(await click(robot) and menu.status_label.text == SAVE_ERROR, "menu reports the failed robot save")
 	check(snapshot() == initial and FileAccess.get_sha256(PATH) == main and appearance.active_id() == appearance.HUMAN
 		and menu.selection_summary.text.ends_with("人类"), "failed choice leaves durable profile, summary and appearance unchanged")

@@ -5,6 +5,7 @@ const FirearmItem = preload("res://scripts/game/firearm_item.gd")
 const CampaignCatalog = preload("res://scripts/campaign/mission_catalog.gd")
 const FieldMapCatalog = preload("res://scripts/menu/map_catalog.gd")
 const SAVED_SETTLEMENT_FOOTER := "进度已保存，可以返回菜单重新出击。"
+var _advance_error := false
 const UI = preload("res://scripts/ui/wenrexa_theme.gd")
 @export var player_path := NodePath("../Player")
 @export var mission_path := NodePath("..")
@@ -102,6 +103,7 @@ func _ready() -> void:
 		if melee != null: melee.move_item(id,grid,cell); _refresh_inventory_state())
 	_instruments = preload("res://scripts/ui/field_instruments.gd").new(self)
 	ArcCampaign.settlement_changed.connect(_on_campaign_settlement)
+	ArcMissionTransition.failed.connect(_on_advance_failed)
 	call_deferred("_bind")
 
 func _armor_system() -> Node:
@@ -189,6 +191,9 @@ func _on_campaign_settlement() -> void:
 	_open_menu("settlement")
 
 func _input(event: InputEvent) -> void:
+	if ArcMissionTransition.busy:
+		get_viewport().set_input_as_handled()
+		return
 	# The settlement buttons retain focus and receive keyboard/controller input,
 	# while the original pause/inventory toggles cannot resume a finished sortie.
 	if _menu == "settlement":
@@ -312,6 +317,22 @@ func _return_to_front_menu(path: String = "res://scenes/front_menu.tscn") -> voi
 		_surface.add_child(message)
 		_settings_controls.append(message)
 
+func _on_advance_failed() -> void:
+	if _menu != "settlement": return
+	_advance_error = true
+	_rebuild_buttons()
+
+func _advance_campaign() -> void:
+	if ArcMissionTransition.busy or _menu != "settlement": return
+	var next: String = ArcCampaign.settlement_successor(_mission)
+	for entry in FieldMapCatalog.maps([next]):
+		if entry.get("mission_id", "") == next and not next.is_empty():
+			if not ArcMissionTransition.advance(_mission, str(entry.get("menu_title", entry.title))):
+				_on_advance_failed()
+			else:
+				for button in _buttons: button.disabled = true
+			return
+
 func _rebuild_buttons() -> void:
 	for button in _buttons:
 		_surface.remove_child(button)
@@ -335,14 +356,20 @@ func _rebuild_buttons() -> void:
 			_button("重试保存", Vector2(92, 412), func(): ArcCampaign.retry_settlement())
 			_buttons[-1].name = "CampaignRetrySave"
 		else:
+			var next: String = ArcCampaign.settlement_successor(_mission)
+			if not next.is_empty():
+				var label := "重试转场" if _advance_error else ("开始支线" if next == CampaignCatalog.RIDGE_SIDE_ID else "下一关")
+				_button(label, Vector2(92, 412), _advance_campaign)
+				_buttons[-1].name = "CampaignContinue"
+				_primary_style(_buttons[-1])
 			_button("返回主菜单", Vector2(92, 412), _return_to_front_menu)
 			_buttons[-1].name = "CampaignReturn"
-		_buttons[-1].grab_focus()
+		_buttons[0].grab_focus()
 		return
-	_button("返回行动   /   RESUME", Vector2(92, 412), func(): _open_menu(""))
+	_button("继续行动", Vector2(92, 325), func(): _open_menu(""))
 	if _menu == "pause":
-		_button("重新部署   /   RESTART", Vector2(92, 470), _restart)
-		_button("返回主菜单", Vector2(92, 528), _return_to_front_menu)
+		_button("重新部署", Vector2(92, 377), _restart)
+		_button("返回主菜单", Vector2(92, 429), _return_to_front_menu)
 		_build_settings()
 	if not _buttons.is_empty():
 		_buttons[0].grab_focus()
@@ -358,10 +385,10 @@ func _build_settings() -> void:
 	slider.value = float(settings.get("mouse_sensitivity", 0.0022))
 	slider.custom_minimum_size = Vector2(300, 28)
 	slider.size = Vector2(300, 28)
-	slider.set_meta("design_position", Vector2(802, 498))
-	var track := UI.style(UI.TRACK, UI.TRACK, 0)
-	track.content_margin_top = 5
-	track.content_margin_bottom = 5
+	slider.set_meta("design_position", Vector2(802, 221))
+	var track := UI.style(Color("#acc8cf70"), Color.TRANSPARENT, 0, 2)
+	track.content_margin_top = 2
+	track.content_margin_bottom = 2
 	slider.add_theme_stylebox_override("slider", track)
 	slider.add_theme_stylebox_override("focus", UI.style(Color.TRANSPARENT, UI.FOCUS,1))
 	slider.add_theme_stylebox_override("grabber_area", StyleBoxEmpty.new())
@@ -369,16 +396,14 @@ func _build_settings() -> void:
 	slider.add_theme_icon_override("grabber", UI.slider_thumb())
 	slider.add_theme_icon_override("grabber_highlight", UI.slider_thumb(true))
 	slider.add_theme_icon_override("grabber_disabled", UI.slider_thumb())
-	slider.tick_count = 16
-	slider.ticks_on_borders = true
 	slider.value_changed.connect(_controls.set_mouse_sensitivity)
 	_surface.add_child(slider)
 	_settings_controls.append(slider)
 	var invert := CheckBox.new()
 	invert.name = "InvertY"
-	invert.text = "反转垂直视角 / INVERT Y"
+	invert.text = "反转垂直视角"
 	invert.button_pressed = bool(settings.get("invert_y", false))
-	invert.set_meta("design_position", Vector2(796, 538))
+	invert.set_meta("design_position", Vector2(796, 263))
 	invert.size = Vector2(330, 32)
 	invert.add_theme_icon_override("unchecked", _checkbox_icon(false))
 	invert.add_theme_icon_override("checked", _checkbox_icon(true))
@@ -399,7 +424,8 @@ func _button(title: String, pos: Vector2, action: Callable) -> void:
 	var b := Button.new()
 	b.text = title
 	b.position = pos
-	b.size = Vector2(340, 44)
+	b.size = Vector2(224, 40)
+	b.set_meta("design_position", pos)
 	UI.apply_button(b, Color("#253d49cd"), 15)
 	b.add_theme_stylebox_override("normal", UI.style(Color("#253d49cd"), Color("#91bdcb88"), 1, 6))
 	b.add_theme_stylebox_override("hover", UI.style(Color("#385967e5"), Color("a4ccd2"), 1, 6))
@@ -408,6 +434,9 @@ func _button(title: String, pos: Vector2, action: Callable) -> void:
 	b.pressed.connect(action)
 	_surface.add_child(b)
 	_buttons.append(b)
+
+func _primary_style(button: Button) -> void:
+	button.add_theme_stylebox_override("normal", UI.style(Color("#376258e8"), Color("#b5e2d9"), 1, 6))
 
 func _process(delta: float) -> void:
 	if _mission != null and _mission.has_method("get_ui_state"):
@@ -501,9 +530,12 @@ func _paint() -> void:
 	_draw_scale = scale_factor
 	if _instruments != null: _instruments.update_live_scene_map()
 	_surface.draw_set_transform(origin, 0, Vector2.ONE * scale_factor)
-	for button in _buttons:
-		var index := _buttons.find(button)
-		button.position = origin + Vector2(92, 412 + index * 58) * scale_factor
+	for i in _buttons.size():
+		var button := _buttons[i]
+		var base: Vector2 = button.get_meta("design_position")
+		if _menu == "settlement":
+			base += Vector2(240 * i, -36)
+		button.position = origin + base * scale_factor
 		button.scale = Vector2.ONE * scale_factor
 	for control in _settings_controls:
 		control.position = origin + Vector2(control.get_meta("design_position")) * scale_factor
@@ -713,34 +745,33 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 		_draw_campaign_settlement()
 		return
 	# One uniform scene dimmer, never framed backplates or top-edge trim.
-	_text(Vector2(92,173),"PAUSED / 已暂停",30,PAPER,true)
-	_text(Vector2(94,247),"当前目标",13,MUTED)
-	_text(Vector2(94,281),_objective(),22)
+	_text(Vector2(92,154),"已暂停",30,PAPER,true)
+	_text(Vector2(92,209),_objective(),22)
 	var cell := "已接入" if bool(_state.get("powered",false)) else ("1/1" if battery else "0/1")
 	var supplies := "中继记录 %d/1" % cargo if bool(_state.get("relay_run", false)) else "物资 %d/2     电池 %s" % [cargo,cell]
 	if bool(_state.get("survey_run", false)): supplies = "观测点 %d/2" % int(_state.get("survey_count", 0))
-	_text(Vector2(94,319),str(_state.get("objective_detail", supplies)),15,MUTED)
-	_text(Vector2(94,366),("未能重新部署；当前行动保留，可以重试。" if _redeploy_error else "重新部署将清空本次任务进度。"),13,MUTED)
-	_text(Vector2(802,448),"SETTINGS / 视角设置",19,PAPER,true)
+	_text(Vector2(92,242),str(_state.get("objective_detail", supplies)),15,MUTED)
+	_text(Vector2(92,282),("部署失败 · 本次进度保留" if _redeploy_error else "重新部署会重置本次行动"),13,MUTED)
+	_text(Vector2(802,154),"视角",19,PAPER,true)
 	if _controls != null and _controls.has_method("get_settings"):
-		_text(Vector2(802,483),"鼠标灵敏度     %.1f" % (float(_controls.get_settings().get("mouse_sensitivity",0.0022))*1000),13,MUTED)
+		_text(Vector2(802,209),"鼠标灵敏度     %.1f" % (float(_controls.get_settings().get("mouse_sensitivity",0.0022))*1000),13,MUTED)
 	_key(Vector2(92,628),"START" if _using_pad else "ESC")
 	_text(Vector2(152,648),"返回行动",13,MUTED)
 	_key(Vector2(280,628),"VIEW" if _using_pad else "TAB")
 	_text(Vector2(340,648),"背包",13,MUTED)
 
 func _draw_campaign_settlement() -> void:
-	_text(Vector2(92, 173), "行动结算", 30)
 	if ArcCampaign.last_error != OK:
-		_text(Vector2(94, 247), "结算尚未保存，重试前不会发放物资。", 17, MUTED)
+		_text(Vector2(92, 173), "结算未保存", 30)
+		_text(Vector2(92, 229), "重试保存后发放物资。", 17, MUTED)
 		return
 	var result: Dictionary = ArcCampaign.receipt
 	var outcome := str(result.get("outcome", ""))
 	var titles := {"extracted": "成功撤离", "abandoned": "主动放弃", "failed": "行动失败"}
-	_text(Vector2(94, 247), str(titles.get(outcome, "结算已保存")), 22)
+	_text(Vector2(92, 173), str(titles.get(outcome, "结算已保存")), 30)
 	var rewards: Dictionary = result.get("rewards", {})
 	var recovered := int(rewards.get("pine_recovery_token", 0))
-	var detail := "未获得本次行动收益。"
+	var detail := "无行动收益"
 	if outcome == "extracted":
 		var records := int(rewards.get("relay_record", 0))
 		var observations := int(rewards.get("survey_report", 0))
@@ -761,11 +792,13 @@ func _draw_campaign_settlement() -> void:
 		elif records > 0:
 			detail = "已存入仓库：中继记录 ×%d" % records
 		else:
-			detail = "已存入仓库：回收物资 ×%d" % recovered if recovered > 0 else "本次撤离已记录，无额外首通奖励。"
+			detail = "已存入仓库：回收物资 ×%d" % recovered if recovered > 0 else "已记录撤离 · 无重复奖励"
 		if int(rewards.get(FirearmItem.PULSE_ID, 0)) > 0:
 			detail = detail + " · " + FirearmItem.PULSE_NAME + " ×1" if signal_archives > 0 else "已存入仓库：" + FirearmItem.PULSE_NAME + " ×1"
-	_text(Vector2(94, 295), detail, 17, MUTED)
-	_text(Vector2(94, 332), _settlement_footer, 15, MUTED)
+	_text(Vector2(92, 229), detail, 17, MUTED)
+	var next_text := _settlement_footer.replace("下一项已解锁：", "下一关 · ").replace("可选支线已解锁：", "可选支线 · ")
+	_text(Vector2(92, 267), "转场失败 · 进度已保存" if _advance_error else
+		("进度已保存" if _settlement_footer == SAVED_SETTLEMENT_FOOTER else next_text), 15, MUTED)
 
 func _describe_settlement_successor(mission_id: String) -> String:
 	if mission_id.is_empty(): return SAVED_SETTLEMENT_FOOTER
