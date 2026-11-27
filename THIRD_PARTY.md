@@ -111,3 +111,8 @@ Standard 包（UBC、UAL1 Standard、UAL2 Standard）的结论不变：CC0，直
 本轮实际下载、解析并试放了作者官方的Quaternius UAL1/UAL2 Standard和KayKit Character Animations Free1.1。原包许可证都为CC0。`assets/animations/melee_cc0.res` 是UAL旋转片段在UBC65骨上的60Hz重采样；`kaykit_melee_cc0.res` 是KayKit23骨到UBC65骨的显式映射重定向。原许可证与带SHA256的来源记录保留于 `assets/licenses/`，详情见 `MELEE_MOTION_REPORT.md`。
 
 只认可本次已核验原包的CC0文本及对应二进制，不延伸到Quaternius后续QAL内容、付费Source/Pro经未知来源重分发的版本，亦未引入Kevin/Mixamo动画。两手短柄修正、10关键帧武器曲线和握持/身体代理修正为本项目原创代码。
+
+## 发行包使用的地景与声音
+
+- **Pine Forest（Poly Haven）**：采用其 CC0 森林地景，游戏内不包含网站示例图。见 [作品页](https://polyhaven.com/collections/pine_forest)、[许可](https://polyhaven.com/license)及 [源归档收据](docs/validation/pine-integration/SOURCE_RECEIPT.json)。发行包把收据放在 `licenses/Pine-Forest-SOURCE_RECEIPT.json`。
+- **Rifle Gun Shot 02（LilMati）**：采用作者提供的 CC0 公开音频预览转换的 WAV。见 [原音频](https://freesound.org/people/LilMati/sounds/484036/)和 [来源记录](assets/licenses/rifle-gun-shot-02-PROVENANCE.md)。发行包把来源记录放在 `licenses/rifle-gun-shot-02-PROVENANCE.md`。
