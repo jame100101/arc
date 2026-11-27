@@ -144,6 +144,8 @@ func _character_can_act() -> bool:
 
 func cancel_interaction() -> void:
 	_request_release = Input.is_action_pressed("interact")
+	# Sample the current level; menus suspend the normal physics history.
+	_pressed_last = _request_release
 	_hold = 0.0
 	_active_id = ""
 	if is_instance_valid(melee): melee.cancel_pickup_motion()
