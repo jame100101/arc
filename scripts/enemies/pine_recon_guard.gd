@@ -15,17 +15,24 @@ var _recover := 0.0
 var _winding := false
 var _body_visual: Node3D
 var _lens: StandardMaterial3D
+var _visual_clips: AnimationPlayer
+var _ground_sample: Callable
+var _shell: Node3D
+const CONTACT_CELL := 0.15
+const CONTACT_CLEARANCE := 0.018
 var _last_rifle := -1
 var _last_melee := -1
 var accepted_hits := 0
 var landed_pulses := 0
 
-func setup(target: Node3D, points: PackedVector3Array, field_combat: Node) -> Error:
+func setup(target: Node3D, points: PackedVector3Array, field_combat: Node,
+		ground_sample: Callable = Callable()) -> Error:
 	if not is_instance_valid(field_combat) or not field_combat.has_method("receive_attack"):
 		return ERR_INVALID_PARAMETER
 	var error := configure(target, points)
 	if error != OK: return error
 	_field_combat = field_combat
+	_ground_sample = ground_sample
 	_health = GUARD_HP
 	_make_body()
 	state_changed.connect(func(_old: int, state: int):
@@ -57,6 +64,7 @@ func _accept_hit(amount: int, point: Vector3) -> bool:
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if _health <= 0.0 or not is_instance_valid(_lens): return
+	_update_visual_motion()
 	var can_strike := current_state() == Brain.State.FOLLOW and _has_strike_contact()
 	_recover = maxf(0.0, _recover - delta)
 	if not can_strike:
@@ -106,6 +114,67 @@ func _make_body() -> void:
 	_make_visual()
 
 func _make_visual() -> void:
+	if _ground_sample.is_valid() and _try_recon_shell():
+		return
+	_make_block_fallback()
+
+func _try_recon_shell() -> bool:
+	var rig := preload("res://assets/characters/ubc_male/ubc_male.scn").instantiate() as Node3D
+	rig.name = "ReconPresentationRig"
+	rig.rotation.y = PI
+	# The source shell is 1.845 m; keep the head near the original 1.65 m capsule.
+	rig.scale = Vector3.ONE * 0.89
+	_body_visual.add_child(rig)
+	var skeleton := rig.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skeleton == null:
+		rig.free()
+		return false
+	var shell := preload("res://scripts/player/endoskeleton_shell.gd").new()
+	rig.add_child(shell)
+	shell.setup(skeleton)
+	var head := shell.find_child("Shell_Head", true, false) as MeshInstance3D
+	if head == null:
+		rig.free()
+		return false
+	# The shell already makes each StandardMaterial override instance-local.
+	# A subdued slate finish distinguishes Recon from the selectable player shell.
+	for part in shell.parts:
+		var piece := part.node as MeshInstance3D
+		for surface in piece.mesh.get_surface_count():
+			var finish := piece.get_surface_override_material(surface) as StandardMaterial3D
+			if finish != null:
+				finish.albedo_color *= Color(0.65, 0.75, 0.73, 1.0)
+
+	_lens = _material(Color("b8dcd1"), 0.1, 0.28)
+	_lens.emission_enabled = true
+	var visor := MeshInstance3D.new()
+	visor.name = "ReconFaceLight"
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.016
+	mesh.height = 0.132
+	visor.mesh = mesh
+	visor.material_override = _lens
+	head.add_child(visor)
+	var cue := _body_visual.global_transform * Transform3D(
+		Basis(Vector3.BACK, PI * 0.5), Vector3(0.0, 1.72, -0.112) * 0.89)
+	visor.global_transform = cue
+
+	_shell = shell
+	_visual_clips = AnimationPlayer.new()
+	rig.add_child(_visual_clips)
+	_visual_clips.add_animation_library("", preload("res://assets/animations/ual_clips.res"))
+	_visual_clips.play("idle")
+	return true
+
+func _update_visual_motion() -> void:
+	if not is_instance_valid(_visual_clips): return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var clip := "idle" if speed < 0.15 else "walk"
+	if _visual_clips.current_animation != clip:
+		_visual_clips.play(clip, 0.12)
+	_visual_clips.speed_scale = 1.0 if clip == "idle" else clampf(speed / WALK_SPEED, 0.7, 1.55)
+
+func _make_block_fallback() -> void:
 	var shell := _material(Color("5b6659"), 0.48, 0.61)
 	var dark := _material(Color("272f2b"), 0.24, 0.74)
 	_lens = _material(Color("b8dcd1"), 0.1, 0.28)
@@ -135,7 +204,36 @@ func _box(size: Vector3, offset: Vector3, mat: StandardMaterial3D) -> void:
 	_body_visual.add_child(instance)
 
 func _fall_dark() -> void:
+	if is_instance_valid(_visual_clips):
+		_visual_clips.pause()
 	_lens.emission_enabled = false
 	_lens.albedo_color = Color("423b33")
 	_body_visual.rotation.x = -1.25
 	_body_visual.position = Vector3(0, 0.25, 0.72)
+	if is_instance_valid(_shell) and _ground_sample.is_valid():
+		_ground_defeated_shell()
+
+func _ground_defeated_shell() -> void:
+	# A one-time visual offset. Retain the lowest real rigid-shell vertex in
+	# each small X/Z cell and query the map's terrain-only sampler at that X/Z.
+	# The actor root, capsule and interaction queries do not move.
+	var lowest: Dictionary = {}
+	var origin := _body_visual.global_position
+	for part in _shell.parts:
+		var node := part.node as MeshInstance3D
+		for i in node.mesh.get_surface_count():
+			var vertices: PackedVector3Array = node.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var xf := node.global_transform
+			for v in vertices:
+				var world := xf * v
+				var key := Vector2i(floori((world.x-origin.x)/CONTACT_CELL), floori((world.z-origin.z)/CONTACT_CELL))
+				if not lowest.has(key) or world.y < lowest[key].y:
+					lowest[key] = world
+	var correction := -INF
+	for world: Vector3 in lowest.values():
+		var result: Dictionary = _ground_sample.call(world)
+		if not result.is_empty():
+			correction = maxf(correction, result.position.y + CONTACT_CLEARANCE - world.y)
+	if is_finite(correction):
+		_body_visual.global_position += Vector3.UP * clampf(correction, -0.32, 0.18)
+

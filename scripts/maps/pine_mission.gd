@@ -124,7 +124,7 @@ func _spawn_recon_guard() -> void:
 	guard.name = "PineReconGuard"
 	add_child(guard)
 	guard.global_position = points[0] + Vector3.UP * 0.04
-	if guard.setup(player, points, melee) != OK:
+	if guard.setup(player, points, melee, stage.sample_ground) != OK:
 		guard.queue_free()
 		return
 	recon_guard = guard
