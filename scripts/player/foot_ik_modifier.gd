@@ -99,6 +99,7 @@ var _lift: Array[float] = [0.0, 0.0]
 var settle: Array[bool] = [false, false]
 var debug := {}
 var _tread_preview: Array[float] = [0.0, 0.0]
+var _heel_pitch: Array[float] = [0.0, 0.0]
 
 var _b := {}
 
@@ -142,6 +143,7 @@ func reset() -> void:
 		_clip_v[i] = 0.0
 		_lift[i] = 0.0
 		_tread_preview[i] = 0.0
+		_heel_pitch[i] = 0.0
 	_root_v = 0.0
 	pelvis_off = 0.0
 	_rifle_body_valid = false
@@ -163,6 +165,7 @@ func _process_modification() -> void:
 			settle[i] = false
 			_clip_v[i] = 0.0
 			_tread_preview[i] = 0.0
+			_heel_pitch[i] = 0.0
 		pelvis_off = 0.0
 		_rifle_body_valid = false
 		_rifle_transition = 0.0
@@ -187,6 +190,7 @@ func _process_modification() -> void:
 	var gnd_n: Array[Vector3] = [Vector3.UP, Vector3.UP]
 	var gball: Array[float] = [0.0, 0.0]
 	var gank: Array[float] = [0.0, 0.0]
+	var level_pair: Array[bool] = [false, false]
 	var anim_ank: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	var dg: Array[float] = [0.0, 0.0]
 	var previews: Array[float] = [0.0, 0.0]
@@ -274,6 +278,7 @@ func _process_modification() -> void:
 			ground_s[i] = lerpf(ground_s[i], support, k_rise if (support > ground_s[i] or planted[i]) else k_ground)
 		gank[i] = ga
 		gball[i] = gb
+		level_pair[i] = not hit_a.is_empty() and not hit_b.is_empty() and (hit_a["normal"] as Vector3).y > 0.985 and (hit_b["normal"] as Vector3).y > 0.985
 		gnd_n[i] = nrm
 		# ---- final foot orientation: animated, tilted to the ground when
 		# planted, then pitched up just enough to keep the ball above the sole
@@ -418,6 +423,10 @@ func _process_modification() -> void:
 		_knee_out(sk, th, ca, ft, i, w)
 		if w > 0.05:
 			_post_clamp(sk, space, xf, inv, ft, ba, 1.0 if landing_contact else w)
+		if level_pair[i]:
+			_release_heel(sk, th, ca, ft, ba, i, gank[i], gball[i], w)
+		else:
+			_heel_pitch[i] = 0.0
 		pl[i] = planted[i]
 		var bf := xf * _gp(sk, ba).origin
 		var af := xf * _gp(sk, ft).origin
@@ -457,6 +466,45 @@ func _post_clamp(sk: Skeleton3D, space: PhysicsDirectSpaceState3D, xf: Transform
 			if ax.length() > 1e-4:
 				var q := Quaternion(ax.normalized(), (e1 - e0) * w)
 				_set_global_basis(sk, ft, Basis(q) * _gp(sk, ft).basis.orthonormalized())
+
+
+## The forefoot may already be over the next lower step while the rear
+## sole still overlaps the higher tread. Rock about the held forefoot
+## rather than lifting the whole leg or changing the stance lock.
+func _release_heel(sk: Skeleton3D, th: int, ca: int, ft: int, ba: int, i: int, upper: float, lower: float, w: float) -> void:
+	var A := _gp(sk, ft).origin
+	var B := _gp(sk, ba).origin
+	var f := B - A
+	f.y = 0.0
+	var span := f.length()
+	var desired := 0.0
+	var split := upper - lower
+	if _root_v > 0.55 and split >= 0.12 and split <= 0.34:
+		var near_lip := 1.0 - smoothstep(-0.026, 0.048, B.y - upper)
+		desired = deg_to_rad(24.0) * smoothstep(0.060, 0.110, span) * near_lip * w
+	_heel_pitch[i] = lerpf(_heel_pitch[i], desired, 1.0 - exp(-42.0 * dt))
+	var pitch := _heel_pitch[i] * smoothstep(0.056, 0.090, span)
+	if pitch < 0.008 or span < 0.04 or w < 0.90 or landing_contact:
+		return
+	var turn := Quaternion(f.normalized().cross(Vector3.DOWN), pitch)
+	var at := B + turn * (A - B)
+	var T := _gp(sk, th).origin
+	var K := _gp(sk, ca).origin
+	var thigh := T.distance_to(K)
+	var calf := K.distance_to(A)
+	var reach := T.distance_to(at)
+	if reach > thigh + calf - 0.002 or reach < absf(thigh - calf) + 0.002:
+		return
+	var before_th := sk.get_bone_pose_rotation(th)
+	var before_ca := sk.get_bone_pose_rotation(ca)
+	var before_ft := sk.get_bone_pose_rotation(ft)
+	var fb := _gp(sk, ft).basis.orthonormalized()
+	_solve_leg(sk, th, ca, ft, at)
+	_set_global_basis(sk, ft, Basis(turn) * fb)
+	if _gp(sk, ba).origin.distance_to(B) > 0.002:
+		sk.set_bone_pose_rotation(th, before_th)
+		sk.set_bone_pose_rotation(ca, before_ca)
+		sk.set_bone_pose_rotation(ft, before_ft)
 
 
 ## Knee tracking: the jog clip (plus the hip warp) lets the knee drift up to
