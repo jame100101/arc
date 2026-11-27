@@ -192,6 +192,9 @@ var _aim_stride_f := 2.0   # stride/cycle of aim_fwd, aim_bwd (m)
 var _aim_stride_b := 2.0
 const BWD_ARC := 0.4
 var has_aim_set := false
+# Presentation only, for the initial ray-validated spawn on a known floor.
+var _supported_spawn_time := 0.0
+var _supported_spawn_origin := Vector3.ZERO
 var _land_t := 99.0
 var _land_peak := 0.0
 var _land_rate := 1.0
@@ -346,7 +349,7 @@ func _ready() -> void:
 	if _pc:
 		# Stair smoothing observes the rendered root, not the future physics step.
 		_pc.landed.connect(_on_landed)
-		_pc.jumped.connect(func(_k: String) -> void: _travel("jump"))
+		_pc.jumped.connect(_on_jumped)
 		_yaw = _pc.facing_yaw
 		_prev_yaw = _yaw
 		rotation.y = _yaw
@@ -642,7 +645,26 @@ func _p(path: String, v: Variant) -> void:
 	anim_tree.set("parameters/" + path, v)
 
 
+func begin_supported_spawn() -> void:
+	_supported_spawn_time = 0.15
+	_supported_spawn_origin = _pc.global_position
+
+
+func _on_jumped(_kind: String) -> void:
+	_supported_spawn_time = 0.0
+	_travel("jump")
+
+
+func _is_supported_spawn() -> bool:
+	return _supported_spawn_time > 0.0 and _pc.velocity.y <= 0.01 \
+		and _pc.velocity.y >= -2.1 and _pc.global_position.distance_to(_supported_spawn_origin) <= 0.12
+
+
 func _on_landed(impact: float, severity: int) -> void:
+	var initial_settle := _is_supported_spawn() and severity == 0 and impact <= 2.0
+	_supported_spawn_time = 0.0
+	if initial_settle:
+		return
 	p_land_severity = severity
 	_land_t = 0.0
 	match severity:
@@ -700,6 +722,7 @@ func _process(dt: float) -> void:
 ## Reads the controller and drives the tree. Separate from _process so tests
 ## can call it deterministically.
 func update_presentation(dt: float) -> void:
+	_supported_spawn_time = maxf(0.0, _supported_spawn_time - dt) if _is_supported_spawn() else 0.0
 	_state_t += dt
 	var st := _pc.get_state_name()
 	if _pc.global_position.distance_to(_last_pos) > 2.0 and foot_ik:
@@ -775,6 +798,11 @@ func update_presentation(dt: float) -> void:
 
 
 func _update_state_machine(st: String) -> void:
+	if st == "AIR" and _is_supported_spawn():
+		# The capsule still falls and lands normally. Only the air pose is
+		# unnecessary during the tiny, supported deployment settle.
+		_travel("ground")
+		return
 	match st:
 		"GROUND":
 			if _prev_ctrl_state == "SLIDE" and not _pc.is_crouched and anim_state == "slide":

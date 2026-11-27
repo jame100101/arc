@@ -79,6 +79,8 @@ func _ready() -> void:
 		_reject_map()
 		return
 	player.teleport(spawn_point, 0.0)
+	var model := player.get_node("Model") as CharacterAnimator
+	model.begin_supported_spawn()
 	player._spawn = player.global_transform
 	armor = preload("res://scripts/game/armor_system.gd").new()
 	armor.name = "FieldArmor"; add_child(armor)
