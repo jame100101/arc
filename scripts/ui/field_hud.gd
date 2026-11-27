@@ -565,7 +565,7 @@ func _paint() -> void:
 func _draw_mission(cargo: int, battery: bool, step: int) -> void:
 	var y := 44.0
 	_scene_text(Vector2(40,y),_objective(),14)
-	if _toast_remaining > 0.0:
+	if _toast_remaining > 0.0 and not bool(_state.get("objective_detail_priority", false)):
 		_draw_toast()
 	else:
 		var battery_status := "已接入" if step >= 2 else ("1/1" if battery else "0/1")

@@ -348,6 +348,7 @@ func _publish(target: Dictionary) -> void:
 	var action := str(target.get("action", target.get("label", "")))
 	_cached_state = {
 		"step":step, "objective_zh":objectives[step], "objective_detail":detail,
+		"objective_detail_priority": phase == "rising" and not crossed and not completed,
 		"cargo":{"supplies":0, "battery":0}, "supplies":0, "battery":false,
 		"powered":crossed, "phase":phase, "phase_remaining":phase_remaining, "crossed":crossed, "route_kind":route_kind, "route_stage":route_stage, "extraction":extraction, "extraction_seconds":EXTRACT_SECONDS, "completed":completed,
 		"interaction_kind":kind, "interaction_id":str(target.get("id", "")), "interaction_name":action,
