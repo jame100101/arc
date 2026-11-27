@@ -125,7 +125,13 @@ func _add_field_gear() -> void:
 	for i in armor.targets.size():
 		_place_item(armor.targets[i], Vector3(2.8 + i * 1.1, 0, 12.1))
 	for i in melee.targets.size():
-		_place_item(melee.targets[i], Vector3(-4.4 + i * 1.03, 0, 13.0))
+		var item: Dictionary = melee.targets[i]
+		_place_item(item, Vector3(-4.4 + i * 1.03, 0, 13.0))
+		if item.id == "weapon_shield":
+			# Keep the field HUD's existing prompt instead of the duplicate
+			# range billboard that cuts into the left edge at Floodway spawn.
+			for child in item.body.get_children():
+				if child is Label3D: child.queue_free()
 
 func _place_item(item: Dictionary, point: Vector3) -> void:
 	var old: Vector3 = item.body.global_position
