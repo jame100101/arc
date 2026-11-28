@@ -127,9 +127,9 @@ func _add_field_gear() -> void:
 	for i in melee.targets.size():
 		var item: Dictionary = melee.targets[i]
 		_place_item(item, Vector3(-4.4 + i * 1.03, 0, 13.0))
-		if item.id == "weapon_shield":
-			# Keep the field HUD's existing prompt instead of the duplicate
-			# range billboard that cuts into the left edge at Floodway spawn.
+		if item.id in ["weapon_sword", "weapon_axe", "weapon_spear", "weapon_shield"]:
+			# Use the normal field prompt, not the duplicated training-range
+			# billboards that grow into the frame on the Floodway approach.
 			for child in item.body.get_children():
 				if child is Label3D: child.queue_free()
 
