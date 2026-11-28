@@ -64,7 +64,9 @@ func _ready() -> void:
 	stage = preload("res://scripts/maps/pine_forest_stage.gd").new()
 	stage.name = "SourceForest"
 	add_child(stage)
-	stage.camera = player.get_node("CameraRig").get_viewport().get_camera_3d()
+	var pine_rig := player.get_node("CameraRig") as CameraRig
+	pine_rig.pine_orbit_clearance = true
+	stage.camera = pine_rig.get_viewport().get_camera_3d()
 	await get_tree().physics_frame
 	if not is_inside_tree() or not is_instance_valid(player): return
 	await get_tree().physics_frame

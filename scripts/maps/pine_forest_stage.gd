@@ -13,6 +13,11 @@ const ENTRY_SAPLING_CLEARANCE := Vector3(1.129699, -0.227825, 0.0)
 # Keep the original placement, trunk, collisions, materials and far silhouette.
 const SUPPLY_FIR_ORIGIN := Vector3(16.156351, -0.175902, 35.406116)
 const SUPPLY_FIR_BRANCH_LIFT := 1.35
+const NEEDLE_SHADER := preload("res://scripts/maps/pine_fir_near_needle.gdshader")
+var _needle_materials: Array[ShaderMaterial] = []
+var _needle_clearance := 0.0
+var _needle_rig: CameraRig
+var _needle_actor: PlayerController
 var camera: Camera3D
 var placements: Array[Transform3D] = []
 var source_kinds: Array[String] = []
@@ -70,8 +75,42 @@ func _add_tree_species(species:String)->void:
    for shape in shapes:
     var collision=CollisionShape3D.new();collision.shape=shape;body.add_child(collision)
    collision_tree_count+=1
+ if species=="fir":
+  for i in tree_mesh.get_surface_count():
+   var original := tree_mesh.surface_get_material(i) as StandardMaterial3D
+   if original==null or original.albedo_texture==null:continue
+   var name_key := original.resource_name
+   if not (name_key.begins_with("tip_bake_") or name_key.begins_with("main_bake_")):continue
+   var m := ShaderMaterial.new()
+   m.shader=NEEDLE_SHADER
+   m.set_shader_parameter("needle_atlas",original.albedo_texture)
+   m.set_shader_parameter("tint",original.albedo_color)
+   m.set_shader_parameter("roughness_value",original.roughness)
+   tree_mesh.surface_set_material(i,m)
+   if batch.branch_draw!=null:batch.branch_draw.set_surface_override_material(i,m)
+   _needle_materials.append(m)
  tree_batches.append(batch)
  scene.free()
+func _process(delta:float)->void:
+ if _needle_materials.is_empty() or not is_instance_valid(camera):return
+ if not is_instance_valid(_needle_actor):
+  _needle_actor=get_parent().get_node_or_null("Player") as PlayerController
+ if not is_instance_valid(_needle_rig) or _needle_rig.get_camera()!=camera:
+  _needle_rig=camera.get_parent() as CameraRig
+ if _needle_actor==null or _needle_rig==null:return
+ var pc:=_needle_actor
+ var rig:=_needle_rig
+ var eye:=camera.global_position
+ var torso:=pc.get_global_transform_interpolated().origin+Vector3.UP*1.22
+ var enabled:=not rig.is_focusing() and rig.pitch<deg_to_rad(-62.0) and rig._orbit_tuck_time>0.0 \
+  and eye.distance_squared_to(torso)<6.25
+ var weight:=move_toward(_needle_clearance,1.0 if enabled else 0.0,delta*(10.0 if enabled else 7.0))
+ if weight==0.0 and _needle_clearance==0.0:return
+ _needle_clearance=weight
+ for m in _needle_materials:
+  m.set_shader_parameter("lens_world",eye)
+  m.set_shader_parameter("torso_world",torso)
+  m.set_shader_parameter("clearance_strength",weight)
 func _physics_process(delta:float)->void:
  _clock+=delta
  if camera!=null and _clock>=.2:

@@ -85,6 +85,11 @@ var _roof_recovery_height := INF
 var _sphere := SphereShape3D.new()
 var last_obstructed := false
 var _orbit_prev_yaw := INF
+# Opt-in at the authored Pine mission. Other maps keep their existing rig behavior.
+var pine_orbit_clearance := false
+var _orbit_tuck_time := 0.0
+var _orbit_tuck_weight := 1.0
+var _tuck_previous_pivot := Vector3.INF
 
 
 func _ready() -> void:
@@ -114,6 +119,9 @@ func get_camera() -> Camera3D:
 func snap_to_target(new_yaw: float) -> void:
 	yaw = new_yaw
 	_orbit_prev_yaw = INF
+	_orbit_tuck_time = 0.0
+	_orbit_tuck_weight = 1.0
+	_tuck_previous_pivot = Vector3.INF
 	_initialized = false
 	_roof_recovery_height = INF
 	_fy_velocity = 0.0
@@ -312,6 +320,50 @@ func update_rig(dt: float) -> void:
 	global_transform = Transform3D(Basis(Vector3.UP, yaw), pivot)
 	last_obstructed = allowed < boom - 0.01 or absf(sh - shoulder) > 0.01
 	var predicted := allowed
+	var travelled := Vector3.ZERO
+	if pine_orbit_clearance:
+		if _tuck_previous_pivot.is_finite() and dt > 0.0:
+			travelled = (pivot - _tuck_previous_pivot) / dt
+			travelled.y = 0.0
+			travelled = travelled.limit_length(4.5)
+		_tuck_previous_pivot = pivot
+	var tuck_eligible := pine_orbit_clearance and field_camera_enabled and firearm_equipped and input_enabled and on_floor \
+		and not roof_capped and not is_finite(_roof_recovery_height) and pivot_max_y == INF \
+		and not is_focusing() and pitch < deg_to_rad(-62.0) and absf(_shoulder_blend) > 0.92
+	if tuck_eligible:
+		# The interpolated pivot follows real travel, including tight movement
+		# against other bodies, where the controller's desired velocity can differ.
+		var planar := travelled
+		_orbit_tuck_time = maxf(0.0,_orbit_tuck_time-dt)
+		if _focus_blend > 0.025 and planar.length_squared() > 0.20 and absf(orbit_delta) > 1.15 * dt:
+			for i in 6:
+				var horizon := 0.050 * float(i + 1)
+				var forecast := Basis.from_euler(Vector3(pitch, yaw + clampf(orbit_delta/dt,-6.0,6.0)*horizon, 0.0))
+				for falloff in [0.0,0.65,1.0]:
+					var future := _checked_lens_path(space,q,pivot+planar*horizon*falloff,forecast.x,shoulder,forecast.z,boom,dt)
+					if future.y < minf(boom*0.74,1.50):
+						_orbit_tuck_time = 0.18
+						break
+				if _orbit_tuck_time == 0.18: break
+		if _orbit_tuck_time > 0.0 or _orbit_tuck_weight < 0.999:
+			var goal_weight := 0.55 if _orbit_tuck_time > 0.0 else 1.0
+			if _cur_dist > 1.12: goal_weight = 1.0
+			var weight := move_toward(_orbit_tuck_weight,goal_weight,(9.0 if goal_weight < 1.0 else 5.0)*dt)
+			var target := move_toward(_cur_dist, minf(boom,0.98), 13.0*dt) if _orbit_tuck_time > 0.0 else lerpf(_cur_dist,boom,1.0-exp(-pull_out_rate*dt))
+			var route := _checked_lens_path(space,q,pivot,right,shoulder*weight,back,boom,dt)
+			target = minf(target,route.y)
+			if target >= min_distance and absf(route.x) > 0.10:
+				var pose := pivot+right*route.x+back*target
+				if _can_move_lens(space,q,_cam.global_position,pose):
+					_orbit_tuck_weight = weight
+					_cur_dist = target
+					_cam.global_transform = Transform3D(basis,pose)
+					var visible_model := _target.get_node_or_null("Model") as Node3D
+					if visible_model: visible_model.visible = _cur_dist >= min_distance
+					return
+	else:
+		_orbit_tuck_time = 0.0
+		_orbit_tuck_weight = 1.0
 	if field_camera_enabled and input_enabled and on_floor and not roof_capped \
 		and not is_finite(_roof_recovery_height) and _focus_blend < 0.01 and absf(orbit_delta) > 0.36 * dt:
 		for i in 5:
@@ -334,6 +386,18 @@ func update_rig(dt: float) -> void:
 	var model := _target.get_node_or_null("Model") as Node3D
 	if model:
 		model.visible = _cur_dist >= min_distance
+
+
+func _can_move_lens(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, from: Vector3, to: Vector3) -> bool:
+	q.transform = Transform3D(Basis.IDENTITY,from)
+	q.motion = Vector3.ZERO
+	if not space.intersect_shape(q,1).is_empty(): return false
+	q.motion = to-from
+	var sweep := space.cast_motion(q)
+	if sweep.size()!=2 or sweep[0]<1.0: return false
+	q.transform.origin = to
+	q.motion = Vector3.ZERO
+	return space.intersect_shape(q,1).is_empty()
 
 
 func _checked_lens_path(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D,

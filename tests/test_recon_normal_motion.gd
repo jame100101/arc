@@ -8,6 +8,9 @@ var previous_boom := -1.0
 var first_heading := 0.0
 var previous_floor_pos := Vector3.ZERO
 var max_motion := 0.0
+var prior_lens := Vector3.ZERO
+var overlap_count := 0
+var active_needle_frames := 0
 
 func _relative(offset: Vector2) -> void:
 	var e := InputEventMouseMotion.new()
@@ -65,7 +68,7 @@ func _observe(rig: CameraRig, model: Node3D, phase: String, px: Vector2) -> void
 	max_motion = maxf(max_motion, Vector2(position.x-previous_floor_pos.x,position.z-previous_floor_pos.z).length())
 	if not model.visible: hidden += 1
 	var file := ""
-	if n % 13 == 0 or (not model.visible and (hidden == 1 or hidden % 7 == 0)) or delta > 0.40:
+	if (n >= 56 and n <= 67) or n % 13 == 0 or (not model.visible and (hidden == 1 or hidden % 7 == 0)) or delta > 0.40:
 		if images < 24:
 			RenderingServer.force_draw()
 			var im := root.get_texture().get_image()
@@ -73,7 +76,21 @@ func _observe(rig: CameraRig, model: Node3D, phase: String, px: Vector2) -> void
 			if im == null or im.get_size() != Vector2i(1280,720) or im.save_jpg(stills.path_join(file),0.94) != OK:
 				check(false,"actual rendering failed")
 			images += 1
-	trace.append({"sample":n,"phase":phase,"pitch":rad_to_deg(rig.pitch),"yaw":rad_to_deg(rig.yaw),
+	var lens := rig.get_camera().global_position
+	var moved := lens.distance_to(prior_lens) if n > 0 else 0.0
+	prior_lens = lens
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape=rig.get("_sphere")
+	q.margin=0.01
+	q.collision_mask=rig.collision_mask
+	q.exclude=[player.get_rid()]
+	q.transform=Transform3D(Basis.IDENTITY,lens)
+	var clear := rig.get_world_3d().direct_space_state.intersect_shape(q,1).is_empty()
+	var stage := mission.get_node("SourceForest")
+	var needle_strength: float = float(stage.get("_needle_clearance") if "_needle_clearance" in stage else 0.0)
+	overlap_count += int(not clear)
+	active_needle_frames += int(needle_strength > 0.5)
+	trace.append({"lens":str(lens),"lens_step":moved,"lens_clear":clear,"needle_strength":needle_strength,"sample":n,"phase":phase,"pitch":rad_to_deg(rig.pitch),"yaw":rad_to_deg(rig.yaw),
 		"blend":rig.get("_focus_blend"),"boom":current,"boom_delta":delta,"hidden":not model.visible,
 		"obstructed":rig.last_obstructed,"floor":player.is_on_floor(),"pos":str(position),"key_a":bool(keys.get(KEY_A,false)),
 		"key_d":bool(keys.get(KEY_D,false)),"guard_distance":position.distance_to(mission.recon_guard.global_position),
@@ -126,5 +143,10 @@ func _mouse_path_checks() -> bool:
 	f.store_string(JSON.stringify({"samples":trace,"hidden":hidden,"max_boom_step_m":peak_boom_step,
 		"total_images":images,"max_ground_movement_m":max_motion},"  "))
 	f.close()
+	if "--require-clearance" in OS.get_cmdline_user_args():
+		check(hidden == 0 and overlap_count == 0 and active_needle_frames > 5
+			and float(trace[0].needle_strength) == 0.0 and float(trace[-1].needle_strength) < 0.001,
+			"Pine clears the matched camera route and restores normal needle visibility",
+			{"hidden":hidden,"overlap":overlap_count,"needle_window":active_needle_frames})
 	return check(n == 107 and images >= 7 and max_motion > 0.20 and not rig.is_focusing() and not paused,
 		"complete live normal input sequence with movement and no pause", {"hidden":hidden,"peak_boom_step":peak_boom_step,"motion":max_motion})
