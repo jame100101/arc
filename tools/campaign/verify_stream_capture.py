@@ -41,6 +41,27 @@ def timings(r, s, fps=30):
         require(error < 0.001, "video packet timeline gap or duplicate timestamp")
 
 
+def accepted_shots(data, route):
+    require(data["failures"] == [], "game route not accepted")
+    shots = data["shots"]
+    require(isinstance(shots, list) and bool(shots), "no ammunition decrement evidence")
+    require(all(type(shot["frame"]) is int and shot["frame"] >= 0 for shot in shots),
+            "invalid movie frame marker")
+    require(all(a["frame"] < b["frame"] for a, b in zip(shots, shots[1:])),
+            "shot markers must be distinct and ordered")
+    require(all(type(shot["ammo"]) is int and shot["ammo"] >= 0 for shot in shots),
+            "invalid loaded ammo trace")
+    if route == "preflight":
+        require([s["ammo"] for s in shots] == [23, 22], "two-shot preflight not accepted")
+    else:
+        before, after = data["ammo_start"], data["ammo_end"]
+        require(type(before) is int and type(after) is int and 0 <= after < before,
+                "invalid capture magazine endpoints")
+        require([s["ammo"] for s in shots] == list(range(before - 1, after - 1, -1)),
+                "noncontiguous magazine trace; no-reload sortie or marker count mismatch")
+    return shots
+
+
 def stereo(path, source, shots, start_relative):
     raw = subprocess.check_output(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i",
                                    path, "-map", "0:a:0", "-c:a", "pcm_s16le", "-f", "s16le", "-"])
@@ -49,7 +70,8 @@ def stereo(path, source, shots, start_relative):
     power = fftconvolve(mono * mono, np.ones(len(source)), mode="valid")
     corr = fftconvolve(mono, source[::-1], mode="valid") / (np.sqrt(np.maximum(power, 1e-8)) * np.linalg.norm(source))
     peaks, _ = find_peaks(np.where(power > 0.45, corr, 0), height=0.55, distance=1680)
-    require(len(peaks) == 2, f"{Path(path).name}: expected exactly two sourced sounds, found {len(peaks)}")
+    require(len(peaks) == len(shots),
+            f"{Path(path).name}: expected {len(shots)} sourced sounds, found {len(peaks)}")
     out = []
     for shot, at in zip(shots, peaks):
         rms = np.sqrt(np.mean(x[at:at + len(source)] ** 2, axis=0))
@@ -69,11 +91,12 @@ def main():
     p.add_argument("encoded", type=Path)
     p.add_argument("game_events", type=Path)
     p.add_argument("reference_wav", type=Path)
+    p.add_argument("--route", choices=("preflight", "sortie"), default="preflight",
+                   help="sortie accepts all observed no-reload magazine decrements; old preflight stays strict")
     args = p.parse_args()
 
     data = json.loads(args.game_events.read_text())
-    shots = data["shots"]
-    require(not data["failures"] and [s["ammo"] for s in shots] == [23, 22], "game route not accepted")
+    shots = accepted_shots(data, args.route)
     sr, wave = wavfile.read(args.reference_wav)
     require(sr == 44100 and wave.shape[1] == 2, "unexpected authored audio format")
     source = resample_poly(wave.astype(float), 160, 147, axis=0).mean(axis=1)[:3840] / 32768.0
@@ -86,6 +109,8 @@ def main():
         a, _ = ffprobe(path, "a:0")
         require(v["codec_name"] == vcodec and a["codec_name"] == acodec, "capture codec mismatch")
         require(a["sample_rate"] == "48000" and int(a["channels"]) == 2, "expected 48 kHz stereo")
+        require(len(pts) >= 30 and all(shot["frame"] < len(pts) for shot in shots),
+                "shot outside the recorded video timeline")
         timestamps.append(pts)
         report[name] = {"frames": len(pts), "resolution": [v["width"], v["height"]],
                         "seconds": round(len(pts)/30, 6), "bytes": path.stat().st_size,
@@ -104,5 +129,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, KeyError, IndexError, subprocess.CalledProcessError) as exc:
+    except (ValueError, OSError, KeyError, IndexError, TypeError, subprocess.CalledProcessError) as exc:
         raise SystemExit(f"CAPTURE NOT VERIFIED: {exc}") from None
