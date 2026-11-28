@@ -1052,8 +1052,8 @@ func _show_weapon_details() -> void:
 	if id < 0:
 		selection_mark.hide()
 		weapon_action.disabled = true
-		weapon_action.text = "当前武器槽为空"
-		selected_info.text = "实际武器槽 · 空\n\n剑 / 斧 / 矛使用主手。\n盾牌使用副手。\n\n1 剑 · 2 斧 · 3 矛 · 4 盾\nF 收起"
+		weapon_action.text = "空槽"
+		selected_info.text = "主手：剑 / 斧 / 矛 · 副手：盾\n1 剑 · 2 斧 · 3 矛 · 4 盾\nF 收起"
 		return
 	var item: Dictionary = items[id]
 	selected = id
@@ -1067,8 +1067,14 @@ func _show_weapon_details() -> void:
 	if selection_mark.visible:
 		selection_mark.position = grids[int(item.grid)].origin + Vector2(item.cell) * CELL
 		selection_mark.size = Vector2(item.span) * CELL
-	var note := "单次照射消耗一枚能量单元；近距离扇区内仍受遮挡。" if kind==FirearmItem.PRISM_ID else "持续蓄力只发射一次；松开后可再次蓄力。" if kind==FirearmItem.PULSE_ID else FirearmItem.INVENTORY_NOTE if kind==FirearmItem.ID else "副手盾牌用于格挡。" if kind=="shield" else "保持单手握持，可搭配盾牌。"
-	selected_info.text = "%s · %s\n%d × %d · %d 格 · %s\n\n%s\n双击 / 右键：装备或收起\n拖放：移动 / 装备 / 收起\n%s" % [str(item.name),"已装备" if equipped else "武器背包",int(item.span.x),int(item.span.y),int(item.span.x)*int(item.span.y),grip,FirearmItem.PRISM_CONTROLS if kind==FirearmItem.PRISM_ID else FirearmItem.PULSE_CONTROLS if kind==FirearmItem.PULSE_ID else FirearmItem.CONTROLS if kind==FirearmItem.ID else "左键连击 · 右键格挡",note]
+	var note := ""
+	match kind:
+		FirearmItem.PRISM_ID: note = "每次耗 1 枚 · 受遮挡"
+		FirearmItem.PULSE_ID: note = "每次蓄力一发 · 松开后再蓄力"
+		FirearmItem.ID: note = "切换武器不补弹"
+		"shield": pass
+		_: note = "可搭配盾牌" if kind != "sword_off" else ""
+	selected_info.text = "%s · %s\n%d × %d · %s\n\n%s\n双击 / 右键：装备 / 收起\n拖放：移动 / 装备 / 收起%s" % [str(item.name),"已装备" if equipped else "武器背包",int(item.span.x),int(item.span.y),grip,FirearmItem.PRISM_CONTROLS if kind==FirearmItem.PRISM_ID else FirearmItem.PULSE_CONTROLS if kind==FirearmItem.PULSE_ID else FirearmItem.CONTROLS if kind==FirearmItem.ID else ("右键格挡" if kind=="shield" else "左键连击 · 右键格挡"),("\n" + note if not note.is_empty() else "")]
 
 func _weapon_icon(kind: String, rect: Rect2, parent: Control = null) -> Control:
 	var art := Control.new()
