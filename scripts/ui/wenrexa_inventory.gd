@@ -1017,6 +1017,20 @@ func _refresh_action_visibility() -> void:
 	armor_drop.visible = not _weapon_details_visible
 	weapon_action.visible = _weapon_details_visible
 	weapon_grip.visible = false
+	_sync_stow_focus()
+
+func _sync_stow_focus() -> void:
+	# Keep the normal geometric focus graph unless a selected hand can stow.
+	for slot: Button in weapon_slots.values():
+		slot.focus_neighbor_right = NodePath()
+	weapon_action.focus_neighbor_left = NodePath()
+	if not weapon_action.visible or weapon_action.disabled or not _weapon_details_visible:
+		return
+	var slot: Button = weapon_slots.get(selected_weapon_hand)
+	var index := weapon_index_for_hand(selected_weapon_hand) if slot != null else -1
+	if index >= 0 and str(items[index].weapon_id) == selected_weapon:
+		slot.focus_neighbor_right = slot.get_path_to(weapon_action)
+		weapon_action.focus_neighbor_left = weapon_action.get_path_to(slot)
 
 func select_weapon_slot(hand: String) -> void:
 	_armor_details_visible = false
@@ -1052,6 +1066,7 @@ func _show_weapon_details() -> void:
 	if id < 0:
 		selection_mark.hide()
 		weapon_action.disabled = true
+		_sync_stow_focus()
 		weapon_action.text = "空槽"
 		selected_info.text = "主手：剑 / 斧 / 矛 · 副手：盾\n1 剑 · 2 斧 · 3 矛 · 4 盾\nF 收起"
 		return
@@ -1061,6 +1076,7 @@ func _show_weapon_details() -> void:
 	var kind := str(item.kind)
 	var grip := "双手折光器" if kind==FirearmItem.PRISM_ID else "双手脉冲器" if kind==FirearmItem.PULSE_ID else FirearmItem.GRIP if kind==FirearmItem.ID else "独立左手剑" if kind=="sword_off" else ("副手格挡" if kind=="shield" else "单手武器")
 	weapon_action.disabled = false
+	_sync_stow_focus()
 	weapon_action.text = ("收起 %s · STOW" if equipped else "装备 %s · EQUIP") % str(item.name)
 	weapon_action.tooltip_text = "收起至武器背包的连续空格。" if equipped else "替换武器会收纳原武器；空间不足则保留当前装备。"
 	selection_mark.visible = not equipped and int(item.grid) >= 0
