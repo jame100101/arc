@@ -824,14 +824,14 @@ func _show_armor_details() -> void:
 	var equipped := bool(record.get("equipped", false))
 	var item_name := str(record.get("name", ARMOR_SLOT_NAMES[selected_armor_slot]))
 	if not equipped:
-		selected_info.text = "%s · 实际护甲槽\n\n未装备。\n对应地面拾取点按住 E 拾取并穿戴。\n点击其他护甲槽可切换卸下对象。\n\n当前只接入跌落伤害，非分部位命中" % item_name
+		selected_info.text = "%s · 未装备\n\n拾取时自动穿戴。\n仅防跌落。" % item_name
 		return
 	var current := int(record.get("durability", 0))
 	var capacity := int(record.get("max_durability", 0))
 	var broken := bool(record.get("broken", current <= 0))
 	var reduction := float(record.get("absorption", 0.0))
 	var total := float(armor.get("total_absorption", reduction if not broken else 0.0))
-	selected_info.text = "%s · %s\n部位：%s\n耐久 %d / %d\n本件跌落减伤系数 %.1f%%\n全套当前跌落减伤 %.1f%%\n%s\n当前只接入跌落伤害，非分部位命中" % [item_name, "已损坏" if broken else "已装备", ARMOR_SLOT_NAMES[selected_armor_slot], current, capacity, reduction*100.0, total*100.0, "耐久耗尽，本件不再减伤。" if broken else "吸收伤害时消耗耐久。"]
+	selected_info.text = "%s · %s\n耐久 %d / %d\n跌落减伤：本件 %.1f%% · 全套 %.1f%%" % [item_name, "已损坏" if broken else "已装备", current, capacity, (0.0 if broken else reduction)*100.0, total*100.0]
 
 func _show_abilities() -> void:
 	_armor_details_visible = false
