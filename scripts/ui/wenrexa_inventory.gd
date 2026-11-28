@@ -153,7 +153,8 @@ func _ready() -> void:
 	selection_mark.add_theme_stylebox_override("panel", style(Color(0.2, 0.4, 0.34, 0.10), Color("94bcb0"), 2))
 	overlay_layer.add_child(selection_mark)
 	selection_mark.hide()
-	selected_info = label("", Rect2(2072, 1000, 393, 234), 19, MUTED, false, overlay_layer)
+	selected_info = label("", Rect2(2072, 1000, 393, 234), 20, FOOTER_TEXT, false, overlay_layer)
+	selected_info.add_theme_constant_override("line_spacing", 0)
 	selected_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_line = label("", Rect2(202, 1360, 2264, 34), 22, FOOTER_TEXT, false, overlay_layer)
 	status_line.add_theme_color_override("font_outline_color", Color("253139"))
