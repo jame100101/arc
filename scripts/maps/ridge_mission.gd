@@ -452,9 +452,9 @@ func minimap_markers() -> Array[Dictionary]:
 
 func _publish(target: Dictionary) -> void:
 	var step := 3 if completed else 2 if defended else 1 if defense.started else 0
-	var objectives := ["进入中继区，开始传输", "守住中继区，清除两波巡逻机器人", "传输完成，前往北侧撤离点", "撤离完成"]
+	var objectives := ["进入中继区即开始传输", "守住中继区，清除两波巡逻机器人", "传输完成，前往北侧撤离点", "撤离完成"]
 	var remaining := maxi(0, ceili(Defense.RELAY_SECONDS - defense.relay_seconds))
-	var details := ["进入平台后自动开始", "第 %d 波 / 2 · 剩余 %d · 传输还需 %d 秒" % [defense.wave, defense.remaining_enemies(), remaining], "在北侧撤离点停留三秒", "撤离完成"]
+	var details := ["", "第 %d 波 / 2 · 剩余 %d · 传输还需 %d 秒" % [defense.wave, defense.remaining_enemies(), remaining], "在北侧撤离点停留三秒", "撤离完成"]
 	if _setup_failed: details[1] = "遭遇未能启动，请暂停并重新部署"
 	var marker: Vector3 = EXIT_CENTER + Vector3.UP if step >= 2 else relay_center + Vector3.UP
 	var label := "北侧撤离点" if step >= 2 else "山脊中继区"
