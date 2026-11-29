@@ -39,6 +39,48 @@ func collect(id: String) -> bool:
 	await ticks(5)
 	return check(contacts.count(id)==1,"one normal hold commits "+id)
 
+func push_pad(code: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = code
+	event.device = 0
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+func tap_pad(code: JoyButton) -> void:
+	push_pad(code,true)
+	await frames(2)
+	push_pad(code,false)
+	await frames(2)
+
+func focus_text() -> String:
+	var owner := root.gui_get_focus_owner() as Button
+	return owner.text if is_instance_valid(owner) else ""
+
+func pad_restart() -> bool:
+	var hud := mission.get_node("HUD")
+	await tap_pad(JOY_BUTTON_START)
+	if not check(paused and hud.get("_menu")=="pause" and bool(hud.get("_using_pad"))
+		and focus_text()=="继续行动","Start opens pause at Continue"):
+		return false
+	await tap_pad(JOY_BUTTON_DPAD_DOWN)
+	if not check(focus_text()=="重新部署","one Down reaches Redeploy",{"focus":focus_text()}):
+		return false
+	if not await snap("05-pad-redeploy-focused"):return false
+	await tap_pad(JOY_BUTTON_B)
+	await ticks(4)
+	if not check(not paused and mission.completed and clears==1,
+		"B closes pause without redeploy or a duplicate completion"):return false
+	await tap_pad(JOY_BUTTON_START)
+	if not check(paused and focus_text()=="继续行动","reopening pause reselects Continue"):
+		return false
+	await tap_pad(JOY_BUTTON_DPAD_DOWN)
+	push_pad(JOY_BUTTON_A,true)
+	await frames(8)
+	push_pad(JOY_BUTTON_A,false)
+	await ticks(4)
+	return check(not paused and not mission.completed and is_zero_approx(player.jump_buffer)
+		and player.is_on_floor(),"A redeploys with no jump from held confirm",{"y":player.global_position.y})
+
 func route() -> bool:
 	if not await near(-5.3,5.5,"first supply") or not await collect("supply_a"):return false
 	if not await near(0,2,"central lane") or not await near(5.4,1,"stair foot"):return false
@@ -70,11 +112,14 @@ func route() -> bool:
 	if not check(mission.completed and clears==1 and is_equal_approx(mission.extraction,1.0),
 		"actual full 4s dwell ends Training once"):return false
 	if not await snap("04-cleared"):return false
-	await tap_key(KEY_ENTER)
+	if mode=="training-pad":
+		if not await pad_restart():return false
+	else:
+		await tap_key(KEY_ENTER)
 	await ticks(12)
 	if not check(not mission.completed and mission.cargo==0 and not mission.battery and not mission.powered
 		and mission.extraction==0.0 and player.global_position.distance_to(Vector3(0,0.04,12))<0.1,
-		"normal Enter returns to fresh training state",{"position":str(player.global_position)}):return false
+		"normal redeploy returns to fresh training state",{"position":str(player.global_position)}):return false
 	if not await snap("05-restart"):return false
 	return check(not FileAccess.file_exists(SAVE) and not FileAccess.file_exists(SAVE+".bak"),
 		"Training did not write campaign progress")
