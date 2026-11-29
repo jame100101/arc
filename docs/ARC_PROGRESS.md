@@ -1172,3 +1172,13 @@ not target-system timing or video.
 - 对 `f26a554` 的 270 个运行与固定源文件逐项核对。从真实大厅点训练与开始，默认人类由原出生点用合成 W+Shift、单次 C、单次空格、落地后 W。没有直接切状态、移角色、改镜头或碰撞；滑铲降到 1 米，空格只产生一次 `slide_jump`，实测升高约 0.394 米，恢复站立后继续行进 1.25 米。
 - 云 Linux Godot 4.6.3 X11/OpenGL Compatibility/llvmpipe 1280×720 和独立无窗各 11/11，两次路径关键数据一致。46 张实际连续采样原帧，每两步一张，源 30 fps；交付以 15 fps 播放（0.5 倍，3.067 秒、无音轨、无插帧、完整解码）。抽查冲刺、滑铲、起跳、着地和续跑。视频 SHA-256 `741f0541828fc19bacf54a2d73841c2d9b1c7c5321f5a5eb12a1fd6aca4f0787`，窗口回执 SHA-256 `5dfee42fce5947a84c85b38d168a5650d75a28e6927c927358ff4b9a5cb13bdb`。
 - 可选 `tools/campaign/qa_training_slide_jump.gd`；独立 HOME/XDG、`ARC_TRAIN_SLIDE_ISOLATED=1`、`--fixed-fps 60`，可用 `ARC_TRAIN_SLIDE_FRAMES` 指定已存在原帧目录及 `ARC_TRAIN_SLIDE_RECEIPT` 输出。仅本路线实际动作实画，不是坡地、负重、原生设备或发行验收。没有玩法、UI、主分支、旧包或发行修改。
+
+
+### 2026-11-29 · 实际桌面候选包：首次打出三个可执行归档
+- 固定 `e678f3eb9eea20e2c68786918f685bb99b4d45d7`，逐个核验 274 项源码、素材、预设和工具，以及单独固定的松林来源回执；Godot 4.6.3 官方 Linux 编辑器和完整模板按发布 SHA-256 核验。没有改项目名、预设、签名策略或生产代码。
+- 真实 release 导出 Linux x86_64（ELF）、Windows x64（PE32+ GUI）、macOS Universal（Mach-O x86_64 + arm64）。三个 ZIP 均通过 CRC 与 22 项署名逐字节核对，实际内置 PCK 各 66,420,844 B、逐字节相同，SHA-256 `fb641acf0ce32fd5ba8a313868410c86dfa81f950fbc3c0b5e17501c65b4b80e`。以下为内部候选，不是已经发布的作品：
+  - Linux 91,927,411 B：`191df1830329ba81833c3cc367cd1e201b6e484c1ad6edabbb3032da959eed53`
+  - Windows 100,766,397 B：`dc18d91feb5d51ec19633361d085240a22a929ccd749747d39717156742f2586`
+  - macOS 127,248,392 B：`1a8cbb261fca56840f5df9ff26d27c6412417bda1fde124f4236a933bae73af0`
+- 从 Linux ZIP 解出后，不用编辑器或源码，空档实际启动到菜单（训练场、松林溪谷、默认人类），未产生战役回执。另一个隔离配置用实得六关主备档副本，正常启动显示「主线 6/6 已完成」及后续任务入口，退出后主备文件 SHA 均不变。实际画面为纯云 X11/OpenGL Compatibility/llvmpipe 1280×720；空档试验使用的外部脚本没有产生回执，不能算脚本断言通过，首启窗口有 ALSA 回退；旧档普通启动使用 Dummy 音频，只有 VSync 警告。未验听审、旧视角设置、局内连续游戏或目标平台表现。
+- Windows 未签名，macOS 预设是临时签名且未公证；两者只核归档和二进制结构，没有在原生平台安装、启动、出击和结算。全战役连续实录及两平台真实验收仍开放，未公开上传或改动 main、v0.0 和任何发行资产。
