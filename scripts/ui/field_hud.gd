@@ -158,7 +158,6 @@ func _on_interaction_committed(id: String) -> void:
 		messages["console"] = "中继已启动 / 沿原路取回记录"
 		messages["relay_cache"] = "记录已收纳 / 返回南侧营地"
 	if id == "ridge_jammer_disabled": messages[id] = "干扰已停止 · 读取中继样本"
-	if id == "ridge_signal_sampled": messages[id] = "样本已下载 · 从北侧撤离"
 	if id == "depot_power": messages[id] = "供电已恢复 · 等待闸门开启"
 	if id == "depot_transmitted": messages[id] = "清单已传送 · 从北环出口撤离"
 	if id in ["survey_north", "survey_south"]: messages[id] = "北观测点已记录" if id == "survey_north" else "南观测点已记录"
