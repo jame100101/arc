@@ -12,6 +12,23 @@ GODOT = {
     "Godot-COPYRIGHT.txt": "b07aaa42be2ad34862c8196f642381845f8d58ec",
 }
 LIMIT = 2 * 1024 * 1024
+ASSET_NOTICES = (
+    "DejaVu-Font.txt",
+    "Noto-CJK.txt",
+    "Noto-subset-verification.json",
+    "KayKit_1.1_CC0.txt",
+    "KayKit_Character_Animations_1.1_License.txt",
+    "KayKit_Rifle_Reference_Provenance.json",
+    "Quaternius_Assault_Rifle_CC0.txt",
+    "Quaternius_Assault_Rifle_Provenance.json",
+    "Quaternius_Melee_UAL1_Standard_License.txt",
+    "Quaternius_Melee_UAL2_Standard_License.txt",
+    "Quaternius_UAL1_License.txt",
+    "Quaternius_UAL2_License.txt",
+    "Quaternius_UBC_License.txt",
+    "melee_asset_provenance.json",
+    "rifle-gun-shot-02-PROVENANCE.md",
+)
 
 
 def checked_read(path):
@@ -28,15 +45,8 @@ def source_notices(source, godot):
         "licenses/Wenrexa-field-reference.md": "assets/ui/wenrexa/field-reference/README.md",
         "licenses/Pine-Forest-SOURCE_RECEIPT.json":
             "docs/validation/pine-integration/SOURCE_RECEIPT.json",
-        "licenses/rifle-gun-shot-02-PROVENANCE.md":
-            "assets/licenses/rifle-gun-shot-02-PROVENANCE.md",
     }
-    for path in sorted((source / "assets/licenses").glob("*.txt")):
-        paths[f"licenses/{path.name}"] = path.relative_to(source)
-    for name in ("Noto-CJK.txt", "DejaVu-Font.txt", "Quaternius_UBC_License.txt",
-                 "Quaternius_UAL1_License.txt", "Quaternius_UAL2_License.txt"):
-        if f"licenses/{name}" not in paths:
-            raise ValueError(f"missing required source notice: {name}")
+    paths.update({f"licenses/{name}": f"assets/licenses/{name}" for name in ASSET_NOTICES})
     expected = {name: checked_read(source / path) for name, path in paths.items()}
     for name, digest in GODOT.items():
         value = checked_read(godot / name)
