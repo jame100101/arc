@@ -1166,3 +1166,9 @@ not target-system timing or video.
 - 固定 `1f93160` 的 269 个运行输入。正常大厅点训练与开始，合成 Start 暂停。实际焦点依次为「继续行动」→右：「反转垂直视角」→上：灵敏度滑杆；A 切换一次，滑杆右四格 2.2→2.6，下、左回「继续行动」，Esc 回同一训练局。没有调用设置 setter、强制焦点、直设镜头角度或打包。重开独立同档确认界面值与相机，未产生战役存档。
 - Godot 4.6.3 云 Linux X11/OpenGL Compatibility/llvmpipe 1280×720，实际渲染两进程 19/19、12/12；无窗独立 15/15、9/9。相同 6 步右摇杆脉冲的 pitch −0.078703→+0.078703 rad，重开 +0.078703；相同相对鼠标 Y=30 在窗口 −0.066→+0.078 rad，重开 +0.078。无窗不测鼠标捕获。重开暂停原图 SHA-256 `fb014641ed279217f5a1fe7af57b4a0de4e9181807aedbc32ac82bfd8494bab5`。
 - 可选 `tools/campaign/qa_pause_camera_controls.gd`：独立空 HOME/XDG，显式 `ARC_CAMERA_QA_ISOLATED=1`，Godot `--fixed-fps 60 --script res://tools/campaign/qa_pause_camera_controls.gd`；第二进程用同一隔离目录并加 `ARC_CAMERA_QA_RESTART=1`，可设置独立回执与窗口截图路径。只新增复验，不改 UI、摄像机或发布包。非实体外设、可执行发行包或 Windows/macOS 原生验收。
+
+
+### 2026-11-29 · 训练场：冲刺、滑铲接跳和落地恢复
+- 对 `f26a554` 的 270 个运行与固定源文件逐项核对。从真实大厅点训练与开始，默认人类由原出生点用合成 W+Shift、单次 C、单次空格、落地后 W。没有直接切状态、移角色、改镜头或碰撞；滑铲降到 1 米，空格只产生一次 `slide_jump`，实测升高约 0.394 米，恢复站立后继续行进 1.25 米。
+- 云 Linux Godot 4.6.3 X11/OpenGL Compatibility/llvmpipe 1280×720 和独立无窗各 11/11，两次路径关键数据一致。46 张实际连续采样原帧，每两步一张，源 30 fps；交付以 15 fps 播放（0.5 倍，3.067 秒、无音轨、无插帧、完整解码）。抽查冲刺、滑铲、起跳、着地和续跑。视频 SHA-256 `741f0541828fc19bacf54a2d73841c2d9b1c7c5321f5a5eb12a1fd6aca4f0787`，窗口回执 SHA-256 `5dfee42fce5947a84c85b38d168a5650d75a28e6927c927358ff4b9a5cb13bdb`。
+- 可选 `tools/campaign/qa_training_slide_jump.gd`；独立 HOME/XDG、`ARC_TRAIN_SLIDE_ISOLATED=1`、`--fixed-fps 60`，可用 `ARC_TRAIN_SLIDE_FRAMES` 指定已存在原帧目录及 `ARC_TRAIN_SLIDE_RECEIPT` 输出。仅本路线实际动作实画，不是坡地、负重、原生设备或发行验收。没有玩法、UI、主分支、旧包或发行修改。
