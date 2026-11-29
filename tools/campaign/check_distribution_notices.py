@@ -37,7 +37,7 @@ def checked_read(path):
     return path.read_bytes()
 
 
-def source_notices(source, godot):
+def source_notices(source, godot, *, upstream_names=False):
     paths = {
         "THIRD_PARTY.md": "THIRD_PARTY.md",
         "licenses/Play-OFL.txt": "assets/ui/wenrexa/Play-OFL.txt",
@@ -49,7 +49,8 @@ def source_notices(source, godot):
     paths.update({f"licenses/{name}": f"assets/licenses/{name}" for name in ASSET_NOTICES})
     expected = {name: checked_read(source / path) for name, path in paths.items()}
     for name, digest in GODOT.items():
-        value = checked_read(godot / name)
+        filename = name.removeprefix("Godot-") if upstream_names else name
+        value = checked_read(godot / filename)
         encoded = f"blob {len(value)}\0".encode() + value
         if hashlib.sha1(encoded).hexdigest() != digest:
             raise ValueError(f"{name}: expected Godot 4.6.3 notice")
