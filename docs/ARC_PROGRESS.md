@@ -1194,3 +1194,10 @@ not target-system timing or video.
 - 固定 `336f8fb` 的 270 项源码/素材和继承测试输入。各自独立档，从正常大厅进原训练场，第一组默认人类，第二组点选机械骨骼。正常合成 W 和一次持续 V，超过冷却仍只进入一次 ROLL；两者各 36 步，胶囊最低 1.00 m，向前约 2.952 m，角色物理全程触地，恢复站立后再走约 0.858 m。没有设置姿势、角色位置、镜头或其他生产数据。
 - 云 Linux Godot 4.6.3 X11/OpenGL Compatibility/llvmpipe 实际 1280×720，人类 12/12、机械 13/13，独立无窗各同，窗口两份回执 SHA-256 `fe4edff8e322f6efe0431367f87d9d230b732afce60a294323bad017463beceb`、`40e31a2c5677a2dd1eff460ac2359357f5815d4fdf7dba2e6826649de3162c0a`。各 56 张每两步采样同机位真实图；左右以 15 fps 半速并排 3.733 秒、无插帧无声、完整解码。视频 SHA-256 `8fb5259ec856da97f7f9dbf6977b8de8e8249d9a99702f6803f90122bc1778a0`。仅本平地操作和起身实画，不对手脚穿模或动作观感作全面验收，也非实体外设、完整战役或原生发行。
 - 可选 `tools/campaign/qa_training_ground_roll.gd`；独立 HOME/XDG、`ARC_TRAIN_ROLL_ISOLATED=1`、`--fixed-fps 60`；`ARC_TRAIN_ROLL_MECHANICAL=1` 用实际按钮换机械，可选 `ARC_TRAIN_ROLL_RECEIPT` 和已存在目录 `ARC_TRAIN_ROLL_FRAMES`。不改生产、主分支、v0.0 或包。
+
+
+### 2026-11-29 · 山脊：暂停打断换弹，回场只接收新按
+- 固定 `242578b` 的 270 项运行输入及四项原测试源码；独立真实五关档，从正常大厅第六关入口、WASD、单 E 拾取、5 装备和单 LMB。实测 24/96→23/96；R 到 24.5% 进度时 Esc 暂停，不转弹；实际点击「继续行动」，仍按住 R 不补弹。松手再按 R，完整一次换弹至 24/95，HUD 与枪一致，无第二发或结算，出击后的主备档均不改。
+- 仅修测试中已过期的 `RESUME` 检索，改用真实可见「继续行动」，不改运行 UI、按键、动画或枪械。原测试 20 项仅在过期检索处失败；候选暂停/跳跃/收起模式独立无窗分别 25/25、25/25、27/27。云 Linux Godot 4.6.3 X11 / OpenGL Compatibility / llvmpipe 1280×720 窗口 27/27，只见 VSync 警告；不是实体输入或原生硬件。
+- 本段 204 个游戏画面样本（186 不同），30 fps、6.800 秒无声、无插帧、全解码；恢复按钮输入送达期间有短采样间隔，非完整战役录像或手部穿模验收。MP4 SHA-256 `6face870b39300993f69c98d1e09f02d3560baf790423388625b7a7aa86537ee`；窗口回执 `ac0e7554f0b41b1ca43dbdd7d428191368801a30292bd0fdc76a42fe0e32a9b3`；样本时序 `9aafa7858c1333ede5ed563019925b8bc2475aa8934ca49230f7311af0f850e6`。
+- 可选实画复验：独立 HOME/XDG、`ARC_RIDGE_RELOAD_ISOLATED=1`、`ARC_RIDGE_RELOAD_FRAMES` 指向空目录，固定 60 步运行 `tests/test_ridge_reload_input.gd -- --mode=reload-pause`。未修改 main、v0.0、现有发行包或工作流。
