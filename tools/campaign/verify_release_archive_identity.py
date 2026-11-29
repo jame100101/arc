@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Bind a downloaded ARC ZIP and its detached PCK to the pinned build record."""
+import argparse
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import struct
+import sys
+from zipfile import BadZipFile, ZipFile
+
+MAX_ZIP = 512 * 1024 * 1024
+MAX_PCK = 256 * 1024 * 1024
+
+
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+def digest(stream, first=b""):
+    sha = hashlib.sha256(first)
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        sha.update(chunk)
+    return sha.hexdigest()
+
+
+def hex_id(value, size, label):
+    require(re.fullmatch(f"[0-9a-f]{{{size}}}", value),
+            f"{label} must be {size} lowercase hex digits")
+    return value
+
+
+def verify(archive, platform, revision, expected_zip, expected_pck):
+    hex_id(revision, 40, "expected revision")
+    hex_id(expected_zip, 64, "expected ZIP SHA-256")
+    hex_id(expected_pck, 64, "expected PCK SHA-256")
+    require(platform in ("windows", "macos"), "unsupported ARC release platform")
+    # Hash and inspect the same open file. Never extract or run an archive member.
+    with archive.open("rb") as stream:
+        stream.seek(0, 2)
+        zip_size = stream.tell()
+        require(0 < zip_size <= MAX_ZIP, "ZIP size outside ARC release bounds")
+        stream.seek(0)
+        actual_zip = digest(stream)
+        require(actual_zip == expected_zip, "downloaded ZIP SHA-256 differs from pinned build")
+        stream.seek(0)
+        with ZipFile(stream) as z:
+            files = {}
+            seen = set()
+            for item in z.infolist():
+                path = item.orig_filename.removesuffix("/")
+                require(item.orig_filename == item.filename and path
+                        and all(p not in {"", ".", ".."} and not p.endswith((" ", "."))
+                                for p in path.split("/"))
+                        and not any(c in path for c in ("\\", ":", "\0")),
+                        "invalid or ambiguous ZIP path")
+                key = path.casefold()
+                require(key not in seen, "duplicate ZIP path")
+                seen.add(key)
+                if not item.is_dir():
+                    files[path] = item
+            packs = [p for p in files if p.lower().endswith(".pck")]
+            require(len(packs) == 1, "expected exactly one detached runtime PCK")
+            path = PurePosixPath(packs[0])
+            if platform == "windows":
+                require(str(path.with_suffix(".exe")) in files,
+                        "expected same-stem Windows EXE next to its PCK")
+            else:
+                require(len(path.parts) >= 4 and path.parts[-4].endswith(".app")
+                        and path.parts[-3:-1] == ("Contents", "Resources"),
+                        "expected macOS app Contents/Resources PCK")
+                app = path.parent.parent
+                require(any(PurePosixPath(name).parent == app / "MacOS" for name in files),
+                        "expected macOS executable location")
+            item = files[str(path)]
+            require(20 <= item.file_size <= MAX_PCK
+                    and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG)
+                    and not (item.flag_bits & 1), "invalid detached pack member")
+            with z.open(item) as body:
+                first = body.read(20)
+                require(len(first) == 20 and first[:4] == b"GDPC"
+                        and struct.unpack("<4I", first[4:]) in (
+                            (2, 4, 6, 3), (3, 4, 6, 3)), "unexpected Godot PCK header")
+                actual_pck = digest(body, first)
+            require(actual_pck == expected_pck, "packed PCK SHA-256 differs from pinned build")
+    return {
+        "scope": "download identity only; does not establish source, signature or gameplay",
+        "expected_build_revision": revision, "platform": platform,
+        "filename": archive.name, "zip_size": zip_size, "zip_sha256": actual_zip,
+        "pck_path": str(path), "pck_size": item.file_size, "pck_sha256": actual_pck,
+    }
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("platform", choices=("windows", "macos"))
+    p.add_argument("archive", type=Path)
+    p.add_argument("--revision", required=True, help="40-digit revision from pinned build record")
+    p.add_argument("--zip-sha256", required=True, help="final signed/staged ZIP hash from that build")
+    p.add_argument("--pack-sha256", required=True, help="runtime PCK hash from that build")
+    a = p.parse_args()
+    try:
+        print(json.dumps(verify(a.archive, a.platform, a.revision,
+                                a.zip_sha256, a.pack_sha256), sort_keys=True))
+    except (OSError, ValueError, BadZipFile, RuntimeError, NotImplementedError) as exc:
+        print(f"archive identity: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
