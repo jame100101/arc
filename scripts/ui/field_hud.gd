@@ -477,14 +477,14 @@ func _text(pos: Vector2, content: String, size: int = 16, color: Color = PAPER, 
 	_surface.draw_string(f, pixel_pos, content, HORIZONTAL_ALIGNMENT_LEFT, -1, pixel_size, color)
 	_surface.draw_set_transform(_draw_origin, 0, Vector2.ONE * _draw_scale)
 
-func _scene_text(pos: Vector2, content: String, size: int = 13, color: Color = FIELD_WHITE, latin := false) -> void:
+func _scene_text(pos: Vector2, content: String, size: int = 13, color: Color = FIELD_WHITE, latin := false, edge_pixels: int = 1) -> void:
 	# Filled semibold glyphs with a one-pixel contrast edge remain readable on
 	# the whitebox without putting a panel over the world. Menus are untouched.
 	if is_instance_valid(_surface) and is_instance_valid(_field_font):
 		var pixel_pos := (_draw_origin + pos * _draw_scale).round()
 		var pixel_size := maxi(1,roundi(size*_draw_scale))
 		_surface.draw_set_transform(Vector2.ZERO)
-		_surface.draw_string_outline(_field_font,pixel_pos,content,HORIZONTAL_ALIGNMENT_LEFT,-1,pixel_size,1,Color(0.025,0.035,0.035,0.92))
+		_surface.draw_string_outline(_field_font,pixel_pos,content,HORIZONTAL_ALIGNMENT_LEFT,-1,pixel_size,edge_pixels,Color(0.025,0.035,0.035,0.92))
 		_surface.draw_set_transform(_draw_origin,0,Vector2.ONE*_draw_scale)
 	_scene_type = true
 	_text(pos,content,size,color,latin)
@@ -734,6 +734,12 @@ func _draw_guide() -> void:
 		_scene_text(Vector2(1044,y+12),rows[i][1],11,FIELD_MUTED)
 
 func _draw_completed() -> void:
+	# Training's exit faces a bright wall. Strengthen the existing glyph edge
+	# at this step only; no backing plate or other HUD styling.
+	if is_instance_valid(_mission) and _mission.scene_file_path == "res://scenes/field_run.tscn":
+		_scene_text(Vector2(575,180),"撤离成功",21,FIELD_WHITE,false,2)
+		_scene_text(Vector2(539,205),"Start 菜单 → 重新部署" if _using_pad else "Enter 重新部署",13,FIELD_WHITE,false,2)
+		return
 	_scene_text(Vector2(575,180),"撤离成功",21)
 	_scene_text(Vector2(539,205),"Start 菜单 → 重新部署" if _using_pad else "物资已回收 · Enter 重新部署",11,FIELD_MUTED)
 
