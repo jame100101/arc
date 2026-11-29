@@ -1213,3 +1213,10 @@ not target-system timing or video.
 - 新增只读 `tools/campaign/verify_release_archive_identity.py`。对 Windows 和 macOS 各自从同一冻结构建记录取完整提交、最终 ZIP SHA-256 与内置 PCK SHA-256：`python3 tools/campaign/verify_release_archive_identity.py <windows|macos> <下载ZIP> --revision <40位提交> --zip-sha256 <ZIP哈希> --pack-sha256 <PCK哈希>`。校验同一打开文件中的 ZIP 和唯一指定结构 PCK，不提取或执行任何文件。预期源提交是由冻结构建记录提供，不由 ZIP 哈希反推。
 - 在纯云 Linux 用固定官方 Godot 4.6.3，逐项核对 `391adc3` 的 275 个输入，实际从三个预设各导出 66,420,828 B 资源包，306 条目逐字节同，SHA-256 `6857b56359e3d5f2d069fe987b99e113374da0e32ef1bb8f69007e281032c221`。已有资源检查全部通过；Linux PCK 在无源码的独立目录用原引擎无窗启动并正常退出，非可执行包。只换回旧发行候选所用源脚本后在同一工作区单独导出的旧文案对照包，在所有成员中仅 `scripts/maps/ridge_mission.gdc` 的原始内容散列改变；该对照不是上轮发行 ZIP 或其 PCK 的字节复制。
 - 两个仅作测试、无可运行程序的 ZIP 容器装真实新资源各验证通过；八个拒绝项通过，包括下载 ZIP 哈希错、旧源码对照 PCK 被装进结构正确的容器、两种错误 OS 结构、重复 PCK、路径大小写冲突、父路径成员和符号链接。签名、公证、22项材料声明、默认安装启动和原生仓库首通结算/重开仍需对最终下载包另外复测。本次没有重打可执行包、触发 CI、改玩法或发布。
+
+
+### 2026-11-29 · 训练场：实打格挡与放下盾牌后受击
+- 固定 `c0c07d2` 的 270 项运行素材与原测试依赖，共 271 项。独立空档从普通大厅进训练场，默认人类用 WASD 到原盾架、长按 E 捡起并实际装备盾；走到真实训练器、右键举盾，T 启用原挥击循环。只用现有镜头对准测试接点辅助转镜，不设置人物位置、姿态、伤害或出击进度。
+- 同一局、同一位置，第一棒盾挡吸收 100，生命仍 1350，扣体力；松开右键后下一棒实际扣 100 生命至 1250，未产生第二次格挡。原 HUD 分别显示「格挡 · 吸收 100 / 100」与「训练命中 · -100」；按 T 关闭训练器，未写战役存档。
+- 云端 Linux Godot 4.6.3 X11/OpenGL Compatibility/llvmpipe 1280×720 和独立无窗各 16/16，同一序列状态一致。两个接触之间连续采样，共 51 真实帧，15 fps、3.400 s、无声、无插帧、完整解码和关键画面审看。视频 SHA-256 `6f61106af4a8421c9476ef5c3e741949a8e835171c6581435c9a12eafd8c640d`；窗口 `4713dddbb3a347a47ad134c541cbffac6b15cb8cd5b3b5a2d2db5243a7f8ff8e`；无窗口 `39c9388f3bff64280ebf344eb0cb740038f7ab6a1a4c42cdd471d81e20403fb2`。仅正面单次格挡与放下对照，不代表整个动画、实体设备、完整战役或发行包验收。
+- 可选 `tools/campaign/qa_training_shield_contact.gd` 使用隔离 HOME/XDG、`ARC_TRAIN_SHIELD_ISOLATED=1`、固定 60 步。窗口可用 `ARC_TRAIN_SHIELD_FRAMES` 指向已存在空目录；`-- --evidence=<回执路径>` 保存观察。无生产、主分支、v0.0 或发行变更。
