@@ -1220,3 +1220,10 @@ not target-system timing or video.
 - 同一局、同一位置，第一棒盾挡吸收 100，生命仍 1350，扣体力；松开右键后下一棒实际扣 100 生命至 1250，未产生第二次格挡。原 HUD 分别显示「格挡 · 吸收 100 / 100」与「训练命中 · -100」；按 T 关闭训练器，未写战役存档。
 - 云端 Linux Godot 4.6.3 X11/OpenGL Compatibility/llvmpipe 1280×720 和独立无窗各 16/16，同一序列状态一致。两个接触之间连续采样，共 51 真实帧，15 fps、3.400 s、无声、无插帧、完整解码和关键画面审看。视频 SHA-256 `6f61106af4a8421c9476ef5c3e741949a8e835171c6581435c9a12eafd8c640d`；窗口 `4713dddbb3a347a47ad134c541cbffac6b15cb8cd5b3b5a2d2db5243a7f8ff8e`；无窗口 `39c9388f3bff64280ebf344eb0cb740038f7ab6a1a4c42cdd471d81e20403fb2`。仅正面单次格挡与放下对照，不代表整个动画、实体设备、完整战役或发行包验收。
 - 可选 `tools/campaign/qa_training_shield_contact.gd` 使用隔离 HOME/XDG、`ARC_TRAIN_SHIELD_ISOLATED=1`、固定 60 步。窗口可用 `ARC_TRAIN_SHIELD_FRAMES` 指向已存在空目录；`-- --evidence=<回执路径>` 保存观察。无生产、主分支、v0.0 或发行变更。
+
+
+### 2026-11-29 · 训练场任务：取物资、开闸、撤离并重新部署
+- 固定 `dedb835` 的 270 项运行输入和一项旧测试依赖。隔离空档从真实大厅进训练场，正常 WASD 走楼梯取到高台第二箱；两个物资箱、电池、控制台的合成 E 均验证长按中断归零，新按住各只提交一次。实际闸门抬起后步行穿过，无传送、没有改任务或存档状态。
+- 同一局第一次在撤离区计到 23.75%，走出时归零且不完成；回到区域实际停满 4 秒，只触发一次撤离成功。普通 Enter 重新部署，回出生点且物资、电池、闸门和撤离状态重置，不写战役进度。
+- Godot 4.6.3 云 Linux X11/Compatibility/llvmpipe 1280×720 实际画面，50/50；独立无窗 45/45（同一序列，窗口多五项原图）。窗口按需渲染五个真实游戏状态：穿门、倒计时、离开、成功、重新部署；帧间未录，不是连续录像。截图对照 SHA-256 `5fad03d85f45937d3636d1a20bb251574766addd08727d9d3e563cda003cece9`，窗口回执 `15c13b775565828cfeb96d5e4c487f1b0b4f2393afad95618e55f6d52c9ae25e`，无窗口 `05920c8a43e9fbb52c72022ce0cf462d9e779fdef84064e548bc4c42df97bd6a`。浅墙前成功文字对比有限，不把这张图当全面 UI 可读性验收。
+- 可选 `tools/campaign/qa_training_extraction.gd` 使用隔离 HOME/XDG、`ARC_TRAIN_EXTRACT_ISOLATED=1`、固定 60 步，窗口可用 `ARC_TRAIN_EXTRACT_FRAMES` 指向已有空目录。无生产、主分支、v0.0 或发行改动，不代替完整战役或原生平台验收。
