@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bind a downloaded ARC ZIP and its detached PCK to the pinned build record."""
+"""Check a downloaded ARC ZIP or the desktop pair against the pinned build record."""
 import argparse
 import hashlib
 import json
@@ -10,8 +10,11 @@ import struct
 import sys
 from zipfile import BadZipFile, ZipFile
 
+from check_distribution_notices import source_notices, verify_open_archive
+
 MAX_ZIP = 512 * 1024 * 1024
 MAX_PCK = 256 * 1024 * 1024
+ARCHIVE_ERRORS = (OSError, ValueError, BadZipFile, RuntimeError, NotImplementedError)
 
 
 def require(value, message):
@@ -32,7 +35,7 @@ def hex_id(value, size, label):
     return value
 
 
-def verify(archive, platform, revision, expected_zip, expected_pck):
+def verify(archive, platform, revision, expected_zip, expected_pck, notices=None):
     hex_id(revision, 40, "expected revision")
     hex_id(expected_zip, 64, "expected ZIP SHA-256")
     hex_id(expected_pck, 64, "expected PCK SHA-256")
@@ -85,11 +88,33 @@ def verify(archive, platform, revision, expected_zip, expected_pck):
                             (2, 4, 6, 3), (3, 4, 6, 3)), "unexpected Godot PCK header")
                 actual_pck = digest(body, first)
             require(actual_pck == expected_pck, "packed PCK SHA-256 differs from pinned build")
+            if notices is not None:
+                verify_open_archive(z, notices)
     return {
         "scope": "download identity only; does not establish source, signature or gameplay",
         "expected_build_revision": revision, "platform": platform,
         "filename": archive.name, "zip_size": zip_size, "zip_sha256": actual_zip,
         "pck_path": str(path), "pck_size": item.file_size, "pck_sha256": actual_pck,
+        **({"exact_notice_count": len(notices)} if notices is not None else {}),
+    }
+
+
+def verify_pair(platform, archive, zip_sha, other_archive, other_sha, revision, pck_sha, notices):
+    require(archive.resolve() != other_archive.resolve(), "desktop pair must use two download files")
+    alternate = {"windows": "macos", "macos": "windows"}[platform]
+    results = {}
+    for target, path, checksum in ((platform, archive, zip_sha),
+                                   (alternate, other_archive, other_sha)):
+        try:
+            results[target] = verify(path, target, revision, checksum, pck_sha, notices)
+        except ARCHIVE_ERRORS as exc:
+            raise ValueError(f"{target} download {path.name}: {exc}") from exc
+    return {
+        "scope": "archive identity and notice bytes only; native launch, signatures and gameplay not verified",
+        "expected_build_revision": revision,
+        "shared_pck_sha256": pck_sha,
+        "exact_notice_count_per_archive": len(notices),
+        "archives": results,
     }
 
 
@@ -100,11 +125,27 @@ def main():
     p.add_argument("--revision", required=True, help="40-digit revision from pinned build record")
     p.add_argument("--zip-sha256", required=True, help="final signed/staged ZIP hash from that build")
     p.add_argument("--pack-sha256", required=True, help="runtime PCK hash from that build")
+    p.add_argument("--peer", type=Path, help="other platform's downloaded ZIP from the same build")
+    p.add_argument("--peer-zip-sha256", help="other platform's pinned ZIP hash")
+    p.add_argument("--project", type=Path, help="exact build checkout, required for a desktop pair")
+    p.add_argument("--godot-notices", type=Path, help="pinned official Godot-*.txt directory")
     a = p.parse_args()
+    if (a.peer is None) != (a.peer_zip_sha256 is None):
+        p.error("--peer and --peer-zip-sha256 must be supplied together")
+    if (a.project is None) != (a.godot_notices is None):
+        p.error("--project and --godot-notices must be supplied together")
+    if a.peer is not None and a.project is None:
+        p.error("the desktop pair also requires --project and --godot-notices")
     try:
-        print(json.dumps(verify(a.archive, a.platform, a.revision,
-                                a.zip_sha256, a.pack_sha256), sort_keys=True))
-    except (OSError, ValueError, BadZipFile, RuntimeError, NotImplementedError) as exc:
+        notices = source_notices(a.project, a.godot_notices) if a.project is not None else None
+        if a.peer is None:
+            result = verify(a.archive, a.platform, a.revision,
+                            a.zip_sha256, a.pack_sha256, notices)
+        else:
+            result = verify_pair(a.platform, a.archive, a.zip_sha256, a.peer,
+                                 a.peer_zip_sha256, a.revision, a.pack_sha256, notices)
+        print(json.dumps(result, sort_keys=True))
+    except ARCHIVE_ERRORS as exc:
         print(f"archive identity: {exc}", file=sys.stderr)
         return 1
     return 0

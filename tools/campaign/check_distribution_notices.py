@@ -76,26 +76,30 @@ def stage(root, expected):
                 output.write(value)
 
 
+def verify_open_archive(z, expected):
+    entries = {}
+    for info in z.infolist():
+        name = info.filename.rstrip("/")
+        parts = name.split("/")
+        if not name or any(p in {"", ".", ".."} for p in parts) or "\\" in name or ":" in name:
+            raise ValueError(f"ambiguous ZIP member path: {info.filename}")
+        key = str(PurePosixPath(name)).casefold()
+        if key in entries:
+            raise ValueError(f"duplicate ZIP path: {name}")
+        entries[key] = info
+    for name, value in expected.items():
+        info = entries.get(name.casefold())
+        if info is None or info.filename != name or info.is_dir():
+            raise ValueError(f"missing notice at ZIP root: {name}")
+        if stat.S_IFMT(info.external_attr >> 16) not in (0, stat.S_IFREG):
+            raise ValueError(f"notice is not a regular file: {name}")
+        if info.file_size != len(value) or z.read(info) != value:
+            raise ValueError(f"notice bytes differ from source: {name}")
+
+
 def verify(archive, expected):
     with ZipFile(archive) as z:
-        entries = {}
-        for info in z.infolist():
-            name = info.filename.rstrip("/")
-            parts = name.split("/")
-            if not name or any(p in {"", ".", ".."} for p in parts) or "\\" in name or ":" in name:
-                raise ValueError(f"ambiguous ZIP member path: {info.filename}")
-            key = str(PurePosixPath(name)).casefold()
-            if key in entries:
-                raise ValueError(f"duplicate ZIP path: {name}")
-            entries[key] = info
-        for name, value in expected.items():
-            info = entries.get(name.casefold())
-            if info is None or info.filename != name or info.is_dir():
-                raise ValueError(f"missing notice at ZIP root: {name}")
-            if stat.S_IFMT(info.external_attr >> 16) not in (0, stat.S_IFREG):
-                raise ValueError(f"notice is not a regular file: {name}")
-            if info.file_size != len(value) or z.read(info) != value:
-                raise ValueError(f"notice bytes differ from source: {name}")
+        verify_open_archive(z, expected)
 
 
 def main():
