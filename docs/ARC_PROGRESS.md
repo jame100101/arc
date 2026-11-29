@@ -1160,3 +1160,9 @@ not target-system timing or video.
 - 复用现有 `desktop_notices.py` 的 15 项素材名单，在新校验器统一为明确的 22 项（加入 Noto 子集、KayKit 枪姿参考、Quaternius 枪械及近战来源 JSON；保留两份参考说明），不改旧工作流。实际归档的每份声明与固定来源逐字节一致；四个 JSON 分别漏带的对照均按对应路径拒绝。
 - 核对 `6e95020` 的 275 项运行、导出和 QA 源文件，固定官方 Godot 4.6.3 云 Linux。实际执行 Linux x64、Windows x64、macOS Universal 三预设的资源导出，各 66,420,844 B、306 项，逐字节相同（SHA-256 `5ed050bad136c7edf6abf8ec70c083c0b4477c1cbe07f20ee37de9c4b41a91c0`）。三套各查齐八个必要资源路径，七项仅供参考的预览及其导入文件不入包。
 - 单份内部资源核验 ZIP（无可执行文件）CRC、22 项声明、解出 PCK 身份与内容均通过，ZIP SHA-256 `319e4cbf2f15fc18c24cf769317934a67c026cc50586a582246042e6a0df50b3`。用独立空配置、无源码工作目录，从解出的资源包通过 Godot 无窗主菜单启动并正常退出；未实际出击或验证 Windows/macOS 可执行文件、签名和原生游玩。未上传资源包或发布，不改 main/v0.0。
+
+
+### 2026-11-29 · 暂停菜单：正常输入、镜头反馈与重开
+- 固定 `1f93160` 的 269 个运行输入。正常大厅点训练与开始，合成 Start 暂停。实际焦点依次为「继续行动」→右：「反转垂直视角」→上：灵敏度滑杆；A 切换一次，滑杆右四格 2.2→2.6，下、左回「继续行动」，Esc 回同一训练局。没有调用设置 setter、强制焦点、直设镜头角度或打包。重开独立同档确认界面值与相机，未产生战役存档。
+- Godot 4.6.3 云 Linux X11/OpenGL Compatibility/llvmpipe 1280×720，实际渲染两进程 19/19、12/12；无窗独立 15/15、9/9。相同 6 步右摇杆脉冲的 pitch −0.078703→+0.078703 rad，重开 +0.078703；相同相对鼠标 Y=30 在窗口 −0.066→+0.078 rad，重开 +0.078。无窗不测鼠标捕获。重开暂停原图 SHA-256 `fb014641ed279217f5a1fe7af57b4a0de4e9181807aedbc32ac82bfd8494bab5`。
+- 可选 `tools/campaign/qa_pause_camera_controls.gd`：独立空 HOME/XDG，显式 `ARC_CAMERA_QA_ISOLATED=1`，Godot `--fixed-fps 60 --script res://tools/campaign/qa_pause_camera_controls.gd`；第二进程用同一隔离目录并加 `ARC_CAMERA_QA_RESTART=1`，可设置独立回执与窗口截图路径。只新增复验，不改 UI、摄像机或发布包。非实体外设、可执行发行包或 Windows/macOS 原生验收。
