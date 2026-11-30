@@ -118,6 +118,46 @@ def verify_preview_pack(data):
     return len(entries)
 
 
+# Godot mounts an independent in-memory copy of IDBFS in each runtime.
+# Serialize cooperating ARC pages before startGame can populate that copy.
+# Keep the same origin-wide name across preview releases, including cache paths.
+SESSION_GUARD = r"""function arcStartExclusive(start) {
+    return new Promise((resolve, reject) => {
+        if (!navigator.locks || typeof navigator.locks.request !== 'function') {
+            reject('浏览器不支持存档保护。请用支持 Web Locks 的浏览器通过 HTTPS 打开。');
+            return;
+        }
+        navigator.locks.request('arc-web-userfs-v1', {mode: 'exclusive', ifAvailable: true}, async (lock) => {
+            if (!lock) {
+                reject('ARC 已在另一个标签页运行。关闭它后，再刷新此页。');
+                return;
+            }
+            try {
+                await start();
+                resolve();
+            } catch (error) {
+                reject(error);
+            }
+            // The document owns the lock even after initialization. Destroying
+            // the document releases it; never release while the FS may be live.
+            await new Promise(() => {});
+        }).catch(reject);
+    });
+}
+"""
+
+
+def guard_web_session(html):
+    engine = "const engine = new Engine(GODOT_CONFIG);"
+    start = "\t\tengine.startGame({"
+    callbacks = "\t\t}).then(() => {\n\t\t\tsetStatusMode('hidden');"
+    if [html.count(x) for x in (engine, start, callbacks)] != [1, 1, 1] or "arcStartExclusive" in html:
+        raise ValueError("unexpected Godot Web shell; cannot protect the browser save")
+    return (html.replace(engine, engine + "\n\n" + SESSION_GUARD)
+            .replace(start, "\t\tarcStartExclusive(() => engine.startGame({")
+            .replace(callbacks, "\t\t})).then(() => {\n\t\t\tsetStatusMode('hidden');"))
+
+
 def build(engine, source, engine_notices, output):
     version = subprocess.check_output([str(engine), "--version"], text=True).strip()
     if version != "4.6.3.stable.official.7d41c59c4":
@@ -148,6 +188,7 @@ def build(engine, source, engine_notices, output):
     html = (output / "index.html").read_text()
     if "const GODOT_THREADS_ENABLED = false;" not in html:
         raise ValueError("export requires cross-origin isolation; use the single-thread preset")
+    (output / "index.html").write_text(guard_web_session(html), encoding="utf-8")
     with (output / "index.wasm").open("rb") as fp:
         if fp.read(8) != b"\0asm\1\0\0\0":
             raise ValueError("invalid WebAssembly file")
