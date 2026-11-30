@@ -10,12 +10,14 @@ var _title: Label
 var _path := ""
 var _next := ""
 var _previous: Node
+var _pause_on_arrival := false
 
 func _ready() -> void:
 	layer = 200
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(false)
 	set_process_input(false)
+	get_window().focus_exited.connect(_remember_focus_loss)
 	_shade = ColorRect.new()
 	_shade.color = Ink
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -40,6 +42,7 @@ func advance(world: Node, title: String) -> bool:
 	if path.is_empty() or ResourceLoader.load_threaded_request(path, "PackedScene") != OK:
 		return false
 	busy = true
+	_pause_on_arrival = false
 	_previous = world
 	_next = next
 	_path = path
@@ -51,6 +54,12 @@ func advance(world: Node, title: String) -> bool:
 	from.tween_property(_shade, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
 	from.tween_callback(func(): set_process(true))
 	return true
+
+func _remember_focus_loss() -> void:
+	# The outgoing settlement is already paused: retain focus loss until
+	# the next scene takes over the existing explicit resume menu.
+	if busy:
+		_pause_on_arrival = true
 
 func _input(_event: InputEvent) -> void:
 	if busy:
@@ -107,12 +116,17 @@ func _reveal(load_failed: bool, destination: Node = null) -> void:
 	into.tween_property(_shade, "modulate:a", 0.0, 0.34).set_trans(Tween.TRANS_SINE)
 	await into.finished
 	_shade.hide()
+	var pause_on_arrival := _pause_on_arrival
+	_pause_on_arrival = false
 	busy = false
 	set_process_input(false)
 	if is_instance_valid(destination) and get_tree().current_scene == destination:
 		var controls := destination.get_node_or_null("FieldControls")
 		if is_instance_valid(controls) and not controls.menu_open:
 			destination.cancel_interaction()
+			if pause_on_arrival:
+				controls.set_menu_open(true)
+				return
 			# Synchronize held inputs before physics resumes, as on pause resume.
 			var actor = controls.player
 			if is_instance_valid(actor):
