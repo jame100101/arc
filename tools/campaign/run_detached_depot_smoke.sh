@@ -2,13 +2,13 @@
 # Test trusted ARC resources with Godot, not a platform release executable.
 set -euo pipefail
 if [[ $# != 5 ]]; then
-  echo "Usage: bash $0 GODOT_4_6_3_LINUX ARC.pck PCK_SHA256 EARNED_THREE_CLEAR_DIR NEW_OUTPUT_DIR" >&2
+  echo "Usage: bash $0 GODOT_4_6_3_LINUX ARC.pck PCK_SHA256 EARNED_THREE_CLEAR_DIR_OR_DASH NEW_OUTPUT_DIR" >&2
   exit 2
 fi
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 engine="$(realpath -e -- "$1")"
 pack="$(realpath -e -- "$2")"
-seed="$(realpath -e -- "$4")"
+seed_arg="$4"
 pck_hash="$3"
 [[ "$pck_hash" =~ ^[0-9a-f]{64}$ ]] || { echo 'Expected a lowercase PCK SHA-256' >&2; exit 2; }
 actual_hash="$(sha256sum -- "$pack" | cut -d' ' -f1)"
@@ -29,8 +29,17 @@ case "$route" in
     [[ "${ARC_DEPOT_SCREEN:-headless}" == headless ]] || { echo 'Late route supports headless here; use the dedicated movie runner for video' >&2; exit 2; }
     entry=tools/campaign/qa_late_campaign_movie.gd; start=late
     reader=tests/test_campaign_main_six.gd; reread=main-six-read; fps=30;;
-  *) echo 'ARC_DETACHED_ROUTE must be depot or late' >&2; exit 2;;
+  six)
+    [[ "${ARC_DEPOT_SCREEN:-headless}" == headless ]] || { echo 'Six-sortie route supports headless here; this is not the continuous video runner' >&2; exit 2; }
+    entry=tests/test_campaign_main_six.gd; start=main-six
+    reader="$entry"; reread=main-six-read; fps=60;;
+  *) echo 'ARC_DETACHED_ROUTE must be depot, late or six' >&2; exit 2;;
 esac
+if [[ "$route" == six ]]; then
+  [[ "$seed_arg" == - ]] || { echo 'Six-sortie smoke requires an empty profile (pass - as argument 4)' >&2; exit 2; }
+else
+  seed="$(realpath -e -- "$seed_arg")"
+fi
 mkdir -- "$5"
 out="$(cd -- "$5" && pwd -P)"
 mkdir -- "$out"/{harness,run-cwd,home,data,config,cache,before,settled,reopened}
@@ -71,8 +80,10 @@ copy_profile() {
     cp -- "$1/$name" "$2/$name"
   done
 }
-copy_profile "$seed" "$out/before"
-copy_profile "$out/before" "$profile"
+if [[ "$route" != six ]]; then
+  copy_profile "$seed" "$out/before"
+  copy_profile "$out/before" "$profile"
+fi
 printf 'PCK SHA-256: %s\nEngine SHA-256: %s\nMode: %s\nRoute: %s\n' "$pck_hash" "$engine_hash" "${ARC_DEPOT_SCREEN:-headless}" "$route" >"$out/runtime.txt"
 run() {
   local script="$1" mode="$2"; shift 2
@@ -92,7 +103,14 @@ if [[ "$route" == depot ]]; then
   done
   python3 "$repo/tools/campaign/verify_depot_first_clear.py" "$out/before" "$out/settled" "$out/reopened" >"$out/first-clear.json"
 else
-  grep -E '^LATE_MOVIE_RESULT\|13\|[1-9][0-9]*\|0\|[1-9][0-9]*$' "$out/late.log"
+  if [[ "$route" == late ]]; then
+    grep -E '^LATE_MOVIE_RESULT\|13\|[1-9][0-9]*\|0\|[1-9][0-9]*$' "$out/late.log"
+  else
+    for step in main-six main-six-read; do
+      test -s "$out/$step.json"
+      grep -E '^PINE_RELAY_RESULT\|[1-9][0-9]* steps\|0 failures$' "$out/$step.log"
+    done
+  fi
   test -s "$out/main-six-read.json"
   for name in arc_campaign_v1.json arc_campaign_v1.json.bak; do
     cmp -- "$out/settled/$name" "$out/reopened/$name"
