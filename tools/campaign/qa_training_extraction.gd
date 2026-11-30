@@ -25,6 +25,17 @@ func collect(id: String) -> bool:
 	if not check(current.interaction_id==id and current.interaction_ready,
 		"authored interaction prompt "+id,{"id":current.interaction_id,"position":str(player.global_position)}):
 		return false
+	if id != "console":
+		if id == "supply_a" and not await snap("00-tap-prompt"): return false
+		var pad := mode == "training-pad"
+		if pad: push_pad(JOY_BUTTON_X,true)
+		else: push_key(KEY_E,true)
+		await ticks(5)
+		if pad: push_pad(JOY_BUTTON_X,false)
+		else: push_key(KEY_E,false)
+		await ticks(8)
+		return check(contacts.count(id)==1 and bool(current.get("interaction_tap", false)),
+			"one normal tap commits "+id, {"events":contacts.duplicate()})
 	push_key(KEY_E,true)
 	await ticks(12)
 	if not check(mission.get_ui_state().interaction_progress>0.08

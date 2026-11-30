@@ -41,7 +41,7 @@ func scenario(pad: bool):
  check(not mission._require_interact_release and mission._hold == 0.0, label + " release clears latch without progress")
  await interact(true, pad)
  await frames(12)
- check(mission._hold > 0.0 and mission.cargo == 0, label + " fresh press begins normal pickup")
+ check(mission._hold == 0.0 and mission.cargo == 1, label + " fresh press collects exactly one supply")
  await interact(false, pad)
  await frames(2)
 func run():

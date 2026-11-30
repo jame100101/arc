@@ -27,6 +27,7 @@ var _exit_ring: MeshInstance3D
 var _push_crate: RigidBody3D
 var _status := "RECOVER THE MANIFEST"
 var _require_interact_release := false
+var _press_down := false
 @onready var player: CharacterBody3D = $Player
 
 func _ready() -> void:
@@ -61,7 +62,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	var held := Input.is_action_pressed("interact")
 	if not held: _require_interact_release = false
-	advance_mission(delta, held and not _require_interact_release and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"))
+	var active: bool = player.input_enabled and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
+	if not active:
+		if held: _require_interact_release = true
+		if _hold > 0.0: cancel_interaction()
+	advance_mission(delta, held and not _require_interact_release and active)
 
 func cancel_interaction() -> void:
 	_hold = 0.0
@@ -80,14 +85,27 @@ func advance_mission(delta: float, held: bool) -> void:
 		_door.position.y = _door_y
 	var target := _nearest_target()
 	var id := str(target.get("id", ""))
-	if id != _active_id or not held or not _can_use(target) or completed:
+	var pressed := held and not _press_down
+	_press_down = held
+	var usable := _can_use(target) and not completed
+	# Consumables and gear that have no contact animation use a fresh press.
+	# The console and animated melee pickup keep their existing hold behavior.
+	var kind := str(target.get("kind", ""))
+	var hold_action := kind == "console" or kind == "weapon"
+	if not held or not usable or not hold_action or id != _active_id:
 		_hold = 0.0
 		if is_instance_valid(melee): melee.cancel_pickup_motion()
-	_active_id = id
-	if held and _can_use(target) and not completed:
+		_active_id = ""
+	if pressed and usable:
+		if hold_action:
+			_active_id = id
+		else:
+			_commit(target)
+	if not _active_id.is_empty():
 		_hold += delta
-		if target.get("kind","")=="weapon": melee.preview_pickup(target,clampf(_hold/HOLD_SECONDS,0.0,1.0))
-		if _hold >= HOLD_SECONDS and (target.get("kind","")!="weapon" or melee.pickup_contact_ready()):
+		if kind == "weapon":
+			melee.preview_pickup(target, clampf(_hold / HOLD_SECONDS, 0.0, 1.0))
+		if _hold >= HOLD_SECONDS and (kind != "weapon" or melee.pickup_contact_ready()):
 			_commit(target)
 			_hold = 0.0
 			_active_id = ""
@@ -197,10 +215,13 @@ func get_ui_state() -> Dictionary:
 	if target.get("kind","") == "armor" and not armor.can_equip(target): label = "当前部位耐久不低于此件 · 在背包中选择部位卸下"
 	if not target.is_empty() and target["kind"] == "console" and not _can_use(target):
 		label = "Requires 2 supplies + power cell"
+	var target_id := str(target.get("id", ""))
+	var held_without_target := _press_down and _can_use(target) and not completed and target_id != _active_id
 	return {"objective": objectives[step], "step": step, "cargo": {"supplies": cargo, "battery": int(battery)}, "cargo_capacity": 2, "supplies": cargo, "battery": battery,
 		"interaction_name": label, "interaction_progress": clampf(_hold / HOLD_SECONDS, 0, 1),
 		"interaction_id": str(target.get("id", "")), "interaction_kind": str(target.get("kind", "")), "interaction_hold_seconds": HOLD_SECONDS,
-		"interaction_requires_release": _require_interact_release,
+		"interaction_requires_release": _require_interact_release or held_without_target,
+		"interaction_tap": not target.is_empty() and target.get("kind", "") not in ["console", "weapon"],
 		"interaction_ready": _can_use(target) and not completed, "target_world": marker,
 		"target_label": marker_label, "target_visible": not completed, "extraction": extraction, "completed": completed,
 		"distance": player.global_position.distance_to(marker) if is_instance_valid(player) else 0.0,
@@ -245,6 +266,7 @@ func restart_run() -> void:
 	extraction = 0.0
 	_hold = 0.0
 	_active_id = ""
+	_press_down = false
 	# Restart must not turn a held menu input into a new pickup press.
 	_require_interact_release = Input.is_action_pressed("interact")
 	_door_y = 1.9

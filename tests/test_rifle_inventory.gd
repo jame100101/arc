@@ -18,10 +18,9 @@ func run():
  mission.player.global_position=Vector3(1,0.05,16.3);mission.player.velocity=Vector3.ZERO
  await ticks(15)
  check(mission._nearest_target()==target,'nearest target uses rifle actual body')
- mission.advance_mission(0.5,true);check(not rifle.owns_rifle(),'partial hold cannot grant')
- mission.cancel_interaction();check(not rifle.owns_rifle(),'cancel hold preserves ground item')
- mission.advance_mission(1.3,true)
- check(rifle.owns_rifle() and target.taken and not target.visual.visible,'hold atomically grants unique inventory item')
+ check(mission.get_ui_state().interaction_tap, 'rifle shows one press')
+ mission.advance_mission(1.0/60.0,true)
+ check(rifle.owns_rifle() and target.taken and not target.visual.visible,'one press atomically grants unique inventory item')
  check(not rifle.pickup_from(target) and melee.items.size()==1,'repeat pickup rejected')
  check(rifle.equip(true) and melee.get_state().main_hand=='rifle','inventory equips actual rifle')
  rifle.ammo=7;rifle.reserve=12
