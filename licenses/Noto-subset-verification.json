@@ -1,0 +1,25 @@
+{
+  "purpose": "Basic CJK subset; unchanged supported glyph outlines/metrics for current v5 project; OFL retained.",
+  "fonts": [
+    {
+      "file": "NotoSansSC.otf",
+      "original_sha256": "592df9333e625ad215791d74647c3805ed369ff3d5eaf3ee534927766e981a75",
+      "subset_sha256": "33c8a0845b8f3acfdc7d6f7aaa698d8fbaddc3196688ef91d54640c77eb4f1b0",
+      "subset_bytes": 11119628,
+      "supported_current_project_characters": 347,
+      "current_project_missing_codepoints": [],
+      "changed_current_glyph_outlines_or_metrics": [],
+      "unicode_map_entries": 21554
+    },
+    {
+      "file": "NotoSansSC-Bold.otf",
+      "original_sha256": "68129558a3ced3d8f6301f70e7db38cc5e73b88ddeb7b28b5d6ff71ea4d51829",
+      "subset_sha256": "eddfd69810394020d21a1a0a6f5c4305e8a22bf5314d90d89b020d5fd278c42d",
+      "subset_bytes": 11466220,
+      "supported_current_project_characters": 347,
+      "current_project_missing_codepoints": [],
+      "changed_current_glyph_outlines_or_metrics": [],
+      "unicode_map_entries": 21554
+    }
+  ]
+}

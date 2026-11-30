@@ -1,0 +1,71 @@
+{
+  "source_url": "https://poly.pizza/m/Bgvuu4CUMV",
+  "download_url": "https://static.poly.pizza/9a0e478c-de82-4773-9b70-a0219bb0057c.glb",
+  "author": "Quaternius",
+  "source_asset_name": "AssaultRifle2_1",
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "official_pack": "https://quaternius.com/packs/ultimategun.html",
+  "source_bytes": 133980,
+  "source_sha256": "a6b90047927c65d0026bb19b5d4625b5ed3270e4ea5e39619cc50f0770aa6259",
+  "output_bytes": 135644,
+  "output_sha256": "22fddc850097c363efe265661df390bb055ac9943e13bd5a524c958eefc9328c",
+  "total_triangles": 1930,
+  "body_triangles": 1806,
+  "magazine_triangles": 124,
+  "disconnected_components": 18,
+  "changes": [
+    "Original source preserved unchanged.",
+    "Source triangle positions, normals, UVs, winding, materials preserved under a rigid cyclic axis remapping, uniform scale, and translation.",
+    "Existing disconnected 124-triangle magazine split into separate node. No replacement or invented model geometry.",
+    "Source raw +X barrel-forward/+Z up converted to +Z forward/+Y up with p_out=(18*y,18*(z-0.00065),18*(x+0.0003)). This is 0.18x the original scene world dimensions.",
+    "Added named grip/muzzle/stock marker nodes, approximated for animation alignment. These are virtual game attachment points, not physical firearm instructions."
+  ],
+  "bounds_m": [
+    [
+      -0.03147582965902984,
+      0.03087708307430148
+    ],
+    [
+      -0.14102458519935607,
+      0.18126224042773248
+    ],
+    [
+      -0.2753352505624294,
+      0.6550516093611718
+    ]
+  ],
+  "markers_m": {
+    "RightGrip": [
+      0,
+      0,
+      0
+    ],
+    "LeftGrip": [
+      0.0,
+      0.07289999999999999,
+      0.3204000000000001
+    ],
+    "Muzzle": [
+      -0.00029934,
+      0.103158,
+      0.6550516080000001
+    ],
+    "MagazineGrip": [
+      0.0,
+      -0.058499999999999996,
+      0.1728
+    ],
+    "StockContact": [
+      0.0,
+      0.0531,
+      -0.2718
+    ]
+  },
+  "magazine_node_position_m": [
+    0.0,
+    -0.058499999999999996,
+    0.1728
+  ],
+  "animations": []
+}
