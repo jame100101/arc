@@ -12,11 +12,12 @@ func run():
  await process_frame
  var labels: Array[String] = []
  for node in inventory.find_children("*", "Label", true, false): labels.append(node.text)
- check(labels.has("示例等级 70"), "Reference level explicitly labeled")
- check(labels.has("示例属性"), "Reference properties explicitly labeled")
- check(not labels.has("Level 70") and not labels.has("Properties"), "Unqualified reference headings removed")
- check(labels.count("示例") >= 4, "Each currency row labeled as reference")
- check(not labels.has("1,000,000") and not labels.has("10,000"), "Unbound currency amounts not shown as player balance")
+ for label in labels:
+  if label.contains("示例") or label.to_lower().contains("example"):
+   check(false, "Unexpected sample label: "+label)
+ check(inventory.items.is_empty(), "No fake items at startup")
+ check(inventory.find_child("CurrencyCounter_*",true,false) == null, "No unbound currency balance")
+ check(inventory.find_child("Equipment_Ruby_ring",true,false) == null and inventory.find_child("Equipment_Aqua_ring",true,false) == null, "No example ring slots")
  inventory._show_abilities()
  check(not inventory.selected_info.text.contains("X 握法"), "Disabled X grip command removed")
  check(inventory.selected_info.text.contains("I / O 检查武器 / 盾牌"), "Existing inspect bindings documented")
@@ -25,8 +26,8 @@ func run():
  var grid_count: int = inventory.grids.size()
  inventory.set_field_state({"supplies": 1, "battery": true, "player_stats": {"health": 127, "max_health": 1350, "energy": 42.1, "max_energy": 275}})
  check(inventory.status_line.text.contains("实际物资 1/2") and inventory.status_line.text.contains("1/1"), "Real mission counts retained")
- check(inventory.status_line.text.contains("生命 127/1350") and inventory.status_line.text.contains("体力 43/275"), "Real player values unchanged")
- check(inventory.items.size() == item_count and inventory.grids.size() == grid_count, "Reference items and grid topology unchanged")
+ check(inventory.details_value.text.contains("生命 127 / 1350") and inventory.details_value.text.contains("体力 43 / 275"), "Real player values unchanged")
+ check(inventory.items.size() == item_count and inventory.grids.size() == grid_count, "No fake items from live stats and grid topology unchanged")
  var footer: Label = inventory.status_line
  inventory.set_field_state({})
  check(not footer.text.contains("实际物资") and not footer.text.contains("电池"), "Standalone inventory never presents an invented sortie")
@@ -46,7 +47,7 @@ func run():
   var line := footer.text
   var measured := footer.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1,
    footer.get_theme_font_size("font_size")).x
-  check(line.contains(pair[1]) and line.contains("生命 1350/1350") and line.contains("体力 275/275")
+  check(line.contains(pair[1]) and inventory.details_value.text.contains("生命 1350 / 1350") and inventory.details_value.text.contains("体力 275 / 275")
    and (not sample.has("objective_detail") or (not line.contains("实际物资") and not line.contains("电池")))
    and measured <= footer.size.x, "Truthful footer and measured width for " + str(pair[1]))
  inventory.show_weapon_feedback("换装验证")

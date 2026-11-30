@@ -18,6 +18,7 @@ var _save_warning_emitted := false
 @export_range(0.9, 1.8, 0.01) var camera_standing_height := 1.48
 @export_range(-25.0, 15.0, 0.5) var camera_start_pitch_deg := -12.0
 var menu_open := false
+var _interact_pressed := false
 var _player_was_enabled := true
 var player: PlayerController
 var camera: CameraRig
@@ -63,15 +64,25 @@ func _on_focus_exited() -> void:
 
 func _input(event: InputEvent) -> void:
 	if ArcMissionTransition.busy: return
+	if not menu_open and player and player.input_enabled and not get_tree().paused and not event.is_echo() and event.is_action_pressed("interact"):
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless":
+			_interact_pressed = true
 	if not menu_open and not event.is_echo() and event.is_action_pressed("switch_shoulder"):
 		if camera:
 			camera.swap_shoulder()
 		get_viewport().set_input_as_handled()
 
+# Preserve E/X when both browser input events arrive before the next physics tick.
+func take_interact_press() -> bool:
+	var pressed := _interact_pressed
+	_interact_pressed = false
+	return pressed
+
 func set_menu_open(open: bool) -> void:
 	if menu_open == open:
 		return
 	menu_open = open
+	_interact_pressed = false
 	if player:
 		if open:
 			_player_was_enabled = player.input_enabled

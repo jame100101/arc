@@ -1,6 +1,5 @@
 extends Control
-## Editable, interactive reference reconstruction. All geometry and text are native UI.
-## Sample inventory illustrations are original vectors; real equipment stays separate.
+## Native inventory UI for actual equipment and mission items.
 signal armor_slot_selected(slot: String)
 signal armor_drop_requested(slot: String)
 signal close_requested
@@ -31,7 +30,6 @@ const ARMOR_SLOT_NAMES := {"helmet":"头盔", "shoulder_l":"左肩", "shoulder_r
 var regular: Font = preload("res://assets/ui/wenrexa/Play-Regular.ttf")
 var bold: Font = preload("res://assets/ui/wenrexa/Play-Bold.ttf")
 var chinese: Font = preload("res://assets/ui/NotoSansSC.otf")
-var _sample_art := preload("res://scripts/ui/sample_inventory_art.gd").new()
 var canvas: Control
 var item_layer: Control
 var overlay_layer: Control
@@ -43,7 +41,7 @@ var details_open := true
 var selected_info: Label
 var status_line: Label
 var details_panel: Control
-var details_scroll: ScrollContainer
+var details_value: Label
 var close_button: Button
 var field_state: Dictionary = {}
 var art_nodes: Array[Control] = []
@@ -74,7 +72,6 @@ var _weapon_details_visible := false
 var _melee_signature := ""
 var _weapon_feedback := ""
 var _weapon_feedback_until := 0
-var _next_sample_drag_id := 0
 
 class WeaponSlot extends Button:
 	var host: Control
@@ -115,12 +112,7 @@ class GridCell extends Button:
 			field_preview.modulate.a = 0.82
 			set_drag_preview(field_preview)
 			return host.drag_payload(id)
-		var size_px := Vector2(item.span) * 45.0
-		var preview: Control = host.sample_item_art(item, Rect2(Vector2.ZERO,size_px))
-		preview.custom_minimum_size = size_px
-		preview.modulate.a = 0.82
-		set_drag_preview(preview)
-		return host.drag_payload(id)
+		return null
 	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
 		return host.can_place(host.resolve_drag_payload(data), grid_id, cell)
 	func _drop_data(_at: Vector2, data: Variant) -> void:
@@ -161,7 +153,6 @@ func _ready() -> void:
 	status_line.add_theme_constant_override("outline_size", 2)
 	close_button = button("×", Rect2(2420, 134, 44, 42), func(): close_requested.emit(), canvas, 30)
 	close_button.tooltip_text = "返回行动 / Tab / Esc"
-	_seed_items()
 	_refresh_art()
 	_update_scale()
 	get_viewport().size_changed.connect(_update_scale)
@@ -240,18 +231,6 @@ func header(text: String, rect: Rect2) -> void:
 	# Plain section text: no local backing, border, or top stripe.
 	label(text, Rect2(rect.position + Vector2(18, 12), rect.size - Vector2(36, 16)), 30)
 
-func sample_item_art(item: Dictionary, rect: Rect2) -> Control:
-	var art: TextureRect = _sample_art.make(str(item.sample_art), rect)
-	if int(item.amount) > 1:
-		var px := 22 if minf(rect.size.x, rect.size.y) >= CELL else 16
-		var count := label(str(item.amount), Rect2(Vector2(2,rect.size.y-38),Vector2(rect.size.x-5,36)), px, PAPER, true, art)
-		count.name = "SampleCount"
-		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		count.add_theme_color_override("font_outline_color", Color("253139"))
-		count.add_theme_constant_override("outline_size", 2)
-	return art
-
 func _build_backdrop() -> void:
 	var bg := ColorRect.new()
 	bg.name = "SceneDimmer"
@@ -274,65 +253,21 @@ void fragment() {
 	add_child(bg)
 
 func _build_details() -> void:
-	header("DETAILS · 示例", Rect2(202, 193, 372, 65))
+	header("状态", Rect2(202,193,372,65))
 	details_panel = Control.new()
 	details_panel.name = "DetailsContent"
-	details_panel.position = Vector2(202, 261)
-	details_panel.size = Vector2(372, 920)
+	details_panel.position = Vector2(202,261)
+	details_panel.size = Vector2(372,360)
 	details_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(details_panel)
-	var groups := [
-		["STATUS", 276, [["Maximum Life", "447.650"], ["Current Life", "152.410"], ["Maximum Mana", "1.200.140"], ["Current Mana", "1.000.000"], ["Life Steal", "1.12%"], ["Life per Second", "0.00%"], ["Total Life Bonus", "+78.99%"]]],
-		["STATUS ARMOR", 459, [["Armor", "7.455"], ["Block Amount", "0.00%"], ["Cold Resistance", "400"], ["Fire Resistance", "98.77%"], ["Life Steal", "1.12%"], ["Life per Second", "0.00%"], ["Total Life Bonus", "+78.99%"], ["Winter Resistance", "1200"], ["Fire Resistance", "42.77%"], ["Life Steal", "1.12%"], ["Life per Second", "1.00%"], ["Total Life Damage", "+208.99%"]]],
-		["MAGIC STATS", 740, [["Winter Resistance", "1200"], ["Fire Resistance", "24.77%"], ["Life Steal", "10.12%"], ["Life per Second", "12.00%"], ["Total Life Damage", "+248.99%"], ["Fire Resistance", "18.77%"], ["Life Steal", "10.12%"], ["Life per Second", "45.00%"], ["Total Life Bonus", "+28.99%"], ["Armor", "70.455"], ["Block Amount", "10.00%"], ["Cold Resistance", "2700"]]]
-	]
-	var scroll := ScrollContainer.new()
-	details_scroll = scroll
-	scroll.position = Vector2(17, 14)
-	scroll.size = Vector2(319, 832)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	scroll.tooltip_text = "鼠标滚轮查看属性 / Scroll to inspect"
-	details_panel.add_child(scroll)
-	var content := Control.new()
-	content.custom_minimum_size = Vector2(319, 924)
-	scroll.add_child(content)
-	for g in groups:
-		var top := float(g[1]) - 275.0
-		label(g[0], Rect2(0, top, 306, 22), 16, PAPER, true, content)
-		for i in g[2].size():
-			var row: Array = g[2][i]
-			label(row[0], Rect2(0, top + 26 + i * 19.5, 225, 21), 16, PAPER, false, content)
-			var value := label(row[1], Rect2(203, top + 26 + i * 19.5, 99, 21), 16, PAPER, true, content)
-			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var bar := scroll.get_v_scroll_bar()
-	bar.custom_minimum_size.x = 17
-	bar.add_theme_stylebox_override("scroll", style(Color("17161b"), Color("414143")))
-	bar.add_theme_stylebox_override("grabber", style(Color("606060"), Color("797979")))
-	bar.add_theme_stylebox_override("grabber_highlight", style(Color("7b8480"), Color("a4b5ad")))
-	bar.add_theme_stylebox_override("grabber_pressed", style(Color("8a9a92"), ACCENT))
-	var empty := ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBA8))
-	for slot in ["increment", "decrement", "increment_highlight", "decrement_highlight", "increment_pressed", "decrement_pressed"]:
-		bar.add_theme_icon_override(slot, empty)
+	details_value = label("", Rect2(18,19,332,266), 24, PAPER, false, details_panel)
+	details_value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details_value.add_theme_constant_override("line_spacing", 12)
 
 func _build_inventory() -> void:
 	header("INVENTORY · 护甲 / 武器", Rect2(590, 193, 634, 65))
-	var level := label("示例等级 70", Rect2(622, 286, 180, 31), 20)
-	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var attrs := [["Strength:", "+710"], ["Dexterity:", "+200"], ["Intelligence:", "+147"], ["Vitality:", "+3500"]]
-	for i in attrs.size():
-		label(attrs[i][0], Rect2(622, 330 + i * 24, 130, 27), 18, MUTED)
-		var value := label(attrs[i][1], Rect2(744, 330 + i * 24, 58, 27), 18, PAPER, true)
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var props := label("示例属性", Rect2(622, 462, 180, 29), 20)
-	props.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label("Damage:", Rect2(622, 508, 111, 24), 16, MUTED)
-	var damage := label("+680.412", Rect2(722, 508, 80, 24), 16, Color("38ec40"))
-	damage.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label("Speed Attack", Rect2(622, 532, 180, 24), 16, MUTED)
-	label("+180.78/sec.", Rect2(622, 556, 180, 24), 16, PAPER, true)
-	button("ABILITIES", Rect2(618, 670, 188, 39), _show_abilities).add_theme_stylebox_override("normal", style(GLASS_BUTTON, GLASS_EDGE, 1, 5))
-	button("DETAILS", Rect2(618, 714, 188, 39), _toggle_details)
+	button("操作", Rect2(618, 670, 188, 39), _show_abilities).add_theme_stylebox_override("normal", style(GLASS_BUTTON, GLASS_EDGE, 1, 5))
+	button("状态", Rect2(618, 714, 188, 39), _toggle_details)
 	var silhouette := Control.new()
 	silhouette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	silhouette.draw.connect(func():
@@ -346,7 +281,7 @@ func _build_inventory() -> void:
 			points = rounded
 		silhouette.draw_colored_polygon(points, Color("020403")))
 	canvas.add_child(silhouette)
-	var slots := [["Helmet", Rect2(980,275,81,81), true], ["Shoulder L",Rect2(897,333,63,66),false], ["Shoulder R",Rect2(1080,333,63,66),false], ["Chest",Rect2(969,362,102,136),true], ["Glove L",Rect2(851,426,81,105),false], ["Glove R",Rect2(1108,426,81,105),false], ["Belt",Rect2(973,505,95,40),false], ["Trousers",Rect2(980,552,81,103),false], ["Boots",Rect2(980,662,81,103),false], ["Ruby ring",Rect2(867,547,50,51),true], ["Aqua ring",Rect2(1124,549,50,51),true], ["Flame sword",Rect2(851,612,81,153),true], ["Steel sword",Rect2(1108,612,81,153),true]]
+	var slots := [["Helmet", Rect2(980,275,81,81), true], ["Shoulder L",Rect2(897,333,63,66),false], ["Shoulder R",Rect2(1080,333,63,66),false], ["Chest",Rect2(969,362,102,136),true], ["Glove L",Rect2(851,426,81,105),false], ["Glove R",Rect2(1108,426,81,105),false], ["Belt",Rect2(973,505,95,40),false], ["Trousers",Rect2(980,552,81,103),false], ["Boots",Rect2(980,662,81,103),false], ["Flame sword",Rect2(851,612,81,153),true], ["Steel sword",Rect2(1108,612,81,153),true]]
 	for entry in slots:
 		var rect: Rect2 = entry[1]
 		var name_text: String = entry[0]
@@ -410,13 +345,6 @@ func _build_inventory() -> void:
 			state_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			state_label.size = Vector2(rect.size.x-4,21)
 			weapon_slot_labels[hand] = state_label
-		else:
-			b.tooltip_text = name_text + " · 示例装备，不计入实际护甲"
-			if name_text in ["Ruby ring", "Aqua ring"]:
-				_sample_ring_art(Rect2(Vector2.ZERO,rect.size), Color("d75263") if name_text=="Ruby ring" else Color("43bfc0"), b)
-			var sample := label("示例",Rect2(1,rect.size.y-18,rect.size.x-2,17),11,MUTED,false,b)
-			sample.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			sample.size = Vector2(rect.size.x-2,17)
 	armor_drop = button("胸甲 · 空槽",Rect2(2069,1260,393,45),_request_armor_drop,canvas,20)
 	armor_drop.disabled = true
 	weapon_action = button("装备武器",Rect2(2069,1260,393,45),_request_weapon_action,canvas,20)
@@ -424,40 +352,9 @@ func _build_inventory() -> void:
 	weapon_grip = button("装备 / 收起副手剑",Rect2(2069,1312,393,34),func(): weapon_grip_requested.emit(),canvas,17)
 	weapon_grip.hide()
 	_add_grid("Inventory", Vector2(606,779), Vector2i(10,6))
-	_currency(Rect2(606,1145,602,30), true)
 	armor_summary = label("",Rect2(590,1196,634,28),18,Color("94bcb0"),true)
 	label("9 个实际护甲槽 · 2 个实际武器槽\n护甲当前只接入跌落伤害，非分部位命中",Rect2(590,1230,634,58),17,MUTED)
 
-## Original decorative ring, shared with future sample item illustrations.
-func _sample_ring_art(rect: Rect2, gem: Color, parent: Control) -> Control:
-	var art := Control.new()
-	art.name = "OriginalSampleRing"
-	art.position = rect.position
-	art.size = rect.size
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.draw.connect(func():
-		var u := art.size / 50.0
-		var center := Vector2(24,24)*u
-		var outline := PackedVector2Array()
-		for step in 29:
-			var phase := TAU*float(step)/28.0
-			var radial := Vector2(13.9*cos(phase),8.9*sin(phase)).rotated(-0.48)
-			outline.append(center+radial*u)
-		var px := minf(u.x,u.y)
-		art.draw_polyline(outline,Color("654321"),5.3*px,true)
-		art.draw_polyline(outline,Color("c29a50"),3.3*px,true)
-		var light := PackedVector2Array()
-		for step in range(7,18): light.append(outline[step]-Vector2(0,0.7)*u)
-		art.draw_polyline(light,Color("f7d793"),1.3*px,true)
-		var frame := PackedVector2Array([Vector2(19,12)*u,Vector2(23,8)*u,Vector2(31,7)*u,Vector2(36,11)*u,Vector2(34,18)*u,Vector2(29,21)*u,Vector2(22,20)*u,Vector2(18,16)*u])
-		art.draw_colored_polygon(frame,Color("d1a75f"))
-		var stone := PackedVector2Array([Vector2(21,13)*u,Vector2(24,10)*u,Vector2(30,9)*u,Vector2(33,12)*u,Vector2(31,17)*u,Vector2(27,19)*u,Vector2(22,17)*u])
-		art.draw_colored_polygon(stone,gem)
-		art.draw_colored_polygon(PackedVector2Array([stone[0],stone[1],stone[2],Vector2(27,14)*u]),gem.lightened(0.5))
-		art.draw_colored_polygon(PackedVector2Array([stone[2],stone[3],stone[4],stone[5],Vector2(27,14)*u]),gem.darkened(0.27))
-	)
-	parent.add_child(art)
-	return art
 
 func _armor_icon(slot_id: String, rect: Rect2, parent: Control) -> Control:
 	var art := Control.new()
@@ -533,7 +430,6 @@ func _build_backpacks() -> void:
 			field_pack_label = label("实际拾取 0 件 · 可拖放",pack[5],18,Color("94bcb0"))
 		elif index == 2:
 			weapon_pack_label = label("10 × 6 · 真实占格 · 双击装备",pack[5],17,Color("a3d6d3"))
-		else: _currency(pack[5])
 
 func _add_grid(title: String, origin: Vector2, dim: Vector2i) -> void:
 	var gid := grids.size()
@@ -569,61 +465,6 @@ func _add_grid(title: String, origin: Vector2, dim: Vector2i) -> void:
 			canvas.add_child(cell)
 			cells.append(cell)
 
-func _currency(rect: Rect2, large := false) -> void:
-	var widths := 347.0 if large else 273.0
-	var left := rect.position.x + (rect.size.x - widths) * 0.5
-	var values := ["示例", "—", "—"] # No live currency system is bound to this reference row.
-	var advance := [146.0,107.0,94.0] if large else [114.0,90.0,72.0]
-	for i in 3:
-		var text_width: float = advance[i] - 32.0
-		var l := label(values[i], Rect2(left,rect.position.y+2,text_width,27), 20)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_currency_symbol(Vector2(left+text_width+7,rect.position.y+3),i)
-		left += advance[i]
-
-
-func _currency_symbol(origin: Vector2, tier: int) -> void:
-	# Original small stacked counters. Geometry, not a crop of the sample artwork.
-	var icon := Control.new()
-	icon.name = "CurrencyCounter_%d_%d" % [roundi(origin.x),roundi(origin.y)]
-	icon.position = origin
-	icon.size = Vector2(24,23)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var face: Color = [Color("d9e4e7"), Color("f1a754"), Color("ebcf52")][tier]
-	icon.draw.connect(func():
-		_draw_counter_stack(icon,Vector2(15.5,6),Vector2(5.4,2.6),6,face)
-		_draw_counter_stack(icon,Vector2(8,12),Vector2(5.0,2.4),3,face)
-	)
-	canvas.add_child(icon)
-
-func _draw_counter_stack(icon: Control, center: Vector2, radii: Vector2, height: int, face: Color) -> void:
-	for layer in range(height,-1,-1):
-		var points := PackedVector2Array()
-		for step in 21:
-			var phase := TAU*float(step)/20.0
-			points.append(center+Vector2(cos(phase)*radii.x,sin(phase)*radii.y+float(layer)))
-		icon.draw_colored_polygon(points,face if layer==0 else face.darkened(0.54 if layer%2 else 0.36))
-		if layer==0:
-			icon.draw_polyline(points,face.lightened(0.33),0.8,true)
-
-func _seed_items() -> void:
-	var names := ["Amber tonic","Golden tonic","Azure vial","Blue elixir","Emerald tonic","Venom flask","Ember stone","Moonflower","Moonflower","Moonflower","Blue draught","Azure potion","Spirit essence","Arcane tincture","Ruby extract","Crimson vial"]
-	var art_ids := ["amber","gold","azure","blue","emerald","venom","ember","moon_ivory","moon_iris","moon_frost","draught","potion","spirit","arcane","ruby","crimson"]
-	for i in 16:
-		var pos := Vector2i(i,0) if i < 10 else Vector2i(i-10,1)
-		var count := 42 if i == 6 else (10 if i == 11 else (100 if i == 13 else (1000 if i == 15 else 1)))
-		_add_item(names[i], art_ids[i], pos, Vector2i.ONE, count)
-	_add_item("Pumpkin", "pumpkin", Vector2i(0,2), Vector2i(2,2),35)
-	_add_item("Citrine ring", "citrine", Vector2i(2,2), Vector2i.ONE)
-	_add_item("Golden ring", "gold_ring", Vector2i(3,2), Vector2i.ONE)
-	_add_item("Ironwood axe", "axe", Vector2i(4,2), Vector2i(2,3))
-	_add_item("Leather armor", "leather", Vector2i(8,1), Vector2i(2,4))
-	_add_item("Ancient wood", "wood", Vector2i(0,4), Vector2i(2,2))
-	_add_item("Gold ingots", "ingots", Vector2i(2,4), Vector2i(2,2),2)
-
-func _add_item(title: String, art_id: String, pos: Vector2i, span: Vector2i, amount := 1) -> void:
-	items.append({"name":title,"grid":0,"cell":pos,"span":span,"amount":amount,"sample_art":art_id})
-
 func _cancel_owned_drag() -> void:
 	var viewport := get_viewport()
 	if not viewport.gui_is_dragging(): return
@@ -634,12 +475,8 @@ func _cancel_owned_drag() -> void:
 func drag_payload(index: int) -> Dictionary:
 	if index < 0 or index >= items.size(): return {}
 	var item: Dictionary = items[index]
-	var kind := "sample_drag_id"
-	if item.has("weapon_id"): kind = "weapon_id"
-	elif item.has("field_id"): kind = "field_id"
-	elif not item.has(kind):
-		_next_sample_drag_id += 1
-		item[kind] = str(_next_sample_drag_id)
+	var kind := "weapon_id" if item.has("weapon_id") else "field_id"
+	if not item.has(kind): return {}
 	return {"inventory_source":get_instance_id(), "item_kind":kind, "item_id":str(item[kind])}
 
 func resolve_drag_payload(data: Variant) -> int:
@@ -647,7 +484,7 @@ func resolve_drag_payload(data: Variant) -> int:
 	if not data is Dictionary or data.get("inventory_source") != get_instance_id(): return -1
 	var kind := str(data.get("item_kind", ""))
 	var identity := str(data.get("item_id", ""))
-	if kind not in ["weapon_id", "field_id", "sample_drag_id"] or identity.is_empty(): return -1
+	if kind not in ["weapon_id", "field_id"] or identity.is_empty(): return -1
 	for i in items.size():
 		if items[i].has(kind) and str(items[i][kind]) == identity: return i
 	return -1
@@ -660,7 +497,7 @@ func item_at(grid_id: int, pos: Vector2i) -> int:
 
 func can_place(id: int, grid_id: int, pos: Vector2i) -> bool:
 	if id < 0 or id >= items.size() or grid_id < 0 or grid_id >= grids.size(): return false
-	# Grid 3 is the canonical weapon container; the five sample/cargo grids
+	# Grid 3 is the canonical weapon container; the five cargo grids
 	# retain their original drag behavior and never mutate combat inventory.
 	if items[id].has("weapon_id") != (grid_id == WEAPON_GRID): return false
 	if grid_id == WEAPON_GRID and bool(field_state.get("melee",{}).get("inventory_move_locked",false)): return false
@@ -720,11 +557,9 @@ func select_item(id: int) -> void:
 		return
 	selection_mark.position = grids[int(item.grid)].origin + Vector2(item.cell) * CELL
 	selection_mark.size = Vector2(item.span) * CELL
-	var source := "示例物品，不计入关卡任务。"
-	if item.has("field_id"):
-		source = "任务物品 · 本次实际拾取。"
-		if item.get("kind") == "battery":
-			source += "\n接入供电控制台后消耗。"
+	var source := "任务物品"
+	if item.get("kind") == "battery":
+		source += "\n接入供电控制台后消耗。"
 	selected_info.text = "%s\n\n%d × %d  ·  Quantity %d\n\n拖动：移动物品\n右键 / Shift + 点击：快速转移\n%s" % [item.name,item.span.x,item.span.y,item.amount,source]
 
 func _refresh_art() -> void:
@@ -739,8 +574,7 @@ func _refresh_art() -> void:
 		elif item.has("field_id"):
 			picture = field_item_art(item,Rect2(pos,Vector2(item.span)*CELL),item_layer)
 		else:
-			picture = sample_item_art(item,Rect2(pos,Vector2(item.span)*CELL))
-			item_layer.add_child(picture)
+			continue
 		art_nodes.append(picture)
 	for cell in cells:
 		var id := item_at(cell.grid_id,cell.cell)
@@ -750,13 +584,6 @@ func _equipment_info(item_name: String) -> void:
 	if ARMOR_SLOT_IDS.has(item_name):
 		select_armor_slot(str(ARMOR_SLOT_IDS[item_name]))
 		return
-	_armor_details_visible = false
-	_weapon_details_visible = false
-	_refresh_action_visibility()
-	selected = -1
-	selection_mark.hide()
-	selected_info.text = item_name + "\n\n示例装备展示槽\n不计入 9 个实际护甲槽。\n不参与当前伤害或装备系统。"
-
 func select_armor_slot(slot: String) -> void:
 	if not ARMOR_SLOT_NAMES.has(slot): return
 	selected_armor_slot = slot
@@ -856,8 +683,11 @@ func set_field_state(state: Dictionary) -> void:
 	var progress := _field_footer_progress(state)
 	var mission_copy := "  ·  FIELD 07 " + progress if not progress.is_empty() else ""
 	var stats: Dictionary = state.get("player_stats",{})
-	var live_stats := "  ·  生命 %d/%d  体力 %d/%d" % [int(stats.get("health",0)),int(stats.get("max_health",0)),ceili(float(stats.get("energy",0))),int(stats.get("max_energy",0))] if not stats.is_empty() else ""
-	var text := "Tab / Esc 返回行动  ·  拖放移动  ·  右键：转移物品 / 装备武器%s%s  ·  戒指/属性/货币为示例" % [mission_copy,live_stats]
+	var details := "生命 %d / %d\n体力 %d / %d" % [int(stats.get("health",0)),int(stats.get("max_health",0)),ceili(float(stats.get("energy",0))),int(stats.get("max_energy",0))] if not stats.is_empty() else ""
+	if not progress.is_empty():
+		details += ("\n\n" if not details.is_empty() else "") + progress
+	if details_value.text != details: details_value.text = details
+	var text := "Tab / Esc 返回行动  ·  拖放移动  ·  双击装备武器%s" % mission_copy
 	var has_feedback := not _weapon_feedback.is_empty() and Time.get_ticks_msec() < _weapon_feedback_until
 	if has_feedback: text = _weapon_feedback + "  ·  武器格双击装备 / 装备槽右键收起  ·  Tab / Esc 返回行动"
 	if text != _last_field_text:

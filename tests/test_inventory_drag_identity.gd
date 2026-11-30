@@ -44,11 +44,8 @@ func run():
  check(field_cell._can_drop_data(Vector2.ZERO,cargo_data), "Stable cargo payload remains movable")
  field_cell._drop_data(Vector2.ZERO,cargo_data)
  check(inv.items[inv.field_item_index("supply_a")].cell == Vector2i(2,2), "Only requested cargo moved")
- var sample_data := payload(0)
- var sample_target = inv.canvas.get_node("Cell_2_0_0")
- check(sample_target._can_drop_data(Vector2.ZERO,sample_data), "Sample illustration drag still supported")
- sample_target._drop_data(Vector2.ZERO,sample_data)
- check(inv.items[0].grid == 2 and inv.items[0].cell == Vector2i.ZERO, "Original sample moved without changing identity")
+ check(inv.items.size() == 1 and inv.items[0].has("field_id"), "No sample entries after disposing the weapon")
+ check(inv.resolve_drag_payload({"inventory_source":inv.get_instance_id(),"item_kind":"sample_drag_id","item_id":"1"}) == -1, "Legacy sample payload rejected")
  var foreign := cargo_data.duplicate()
  foreign.inventory_source = -1
  check(not field_cell._can_drop_data(Vector2.ZERO,foreign), "Another inventory source is rejected")

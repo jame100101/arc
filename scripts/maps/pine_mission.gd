@@ -388,6 +388,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not ready_for_play: return
 	var held := Input.is_action_pressed("interact")
+	var controls := get_node_or_null("FieldControls") as FieldControls
+	var tapped := controls.take_interact_press() if controls else false
 	if not held: _require_interact_release = false
 	var active: bool = player.input_enabled and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
 	if not active:
@@ -396,7 +398,7 @@ func _physics_process(delta: float) -> void:
 
 	if _survey_run:
 		_advance_survey(delta, active)
-	advance_mission(delta, held and not _require_interact_release and active)
+	advance_mission(delta, held and not _require_interact_release and active, tapped and not _require_interact_release and active)
 
 func cancel_interaction() -> void:
 	if _survey_run:
@@ -412,13 +414,13 @@ func cancel_interaction() -> void:
 	state_changed.emit(get_ui_state())
 
 ## Kept independent from input sampling for deterministic mission regression tests.
-func advance_mission(delta: float, held: bool) -> void:
+func advance_mission(delta: float, held: bool, tapped := false) -> void:
 	for item in _targets:
 		if is_instance_valid(item.get("lid")):
 			item["lid"].rotation.x = move_toward(item["lid"].rotation.x, deg_to_rad(-75.0) if item["taken"] else 0.0, delta * 4.0)
 	var target := _nearest_target()
 	var id := str(target.get("id", ""))
-	var pressed := held and not _press_down
+	var pressed := (held and not _press_down) or tapped
 	_press_down = held
 	var usable := _can_use(target) and not completed
 	if not _pickup_id.is_empty():
@@ -443,7 +445,7 @@ func advance_mission(delta: float, held: bool) -> void:
 	if not held or not usable or target.get("kind","") != "console" or id != _active_id:
 		_hold = 0.0
 		_active_id = ""
-	if pressed and usable and target.get("kind","") == "console":
+	if pressed and held and usable and target.get("kind","") == "console":
 		_active_id = id
 	if not _active_id.is_empty():
 		_hold += delta

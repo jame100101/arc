@@ -171,7 +171,9 @@ func _physics_process(delta: float) -> void:
 	if not ready_for_play: return
 	var dt := clampf(delta, 0.0, 0.05)
 	var held := Input.is_action_pressed("interact")
-	var pressed := held and not _pressed_last
+	var controls := get_node_or_null("FieldControls") as FieldControls
+	var tapped := controls.take_interact_press() if controls else false
+	var pressed := (held and not _pressed_last) or tapped
 	_pressed_last = held
 	if not held: _request_release = false
 	var enabled: bool = player.input_enabled and _character_can_act() and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless")
@@ -188,7 +190,7 @@ func _physics_process(delta: float) -> void:
 		if target.kind in [FirearmItem.ID, FirearmItem.PULSE_ID, FirearmItem.PRISM_ID, "armor"]:
 			_commit(target)
 			target = {}
-		else:
+		elif held or is_pickup:
 			_active_id = id
 	if not _active_id.is_empty() and target.kind != "ridge_signal":
 		_hold += dt
