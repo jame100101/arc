@@ -15,7 +15,7 @@ func run():
  var render:=DisplayServer.get_name()!='headless'
  if render:DirAccess.make_dir_recursive_absolute('res://.audit/stowed-pickup-fixed')
  for i in 180:
-  m.advance_mission(1.0/60.0,i<115)
+  m.advance_mission(1.0/60.0,i==0)
   await tick(1)
   var b:int=sk.find_bone('spine_03')
   var expected:Transform3D=am._final_pose[b]*sk.get_bone_global_rest(b).affine_inverse()*pose.Stow.dock()

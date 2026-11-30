@@ -130,13 +130,29 @@ func pickup_case(kind: String,z: float,x: float) -> void:
  sample.outcome="acquired" if target.taken else ("rejected" if not reachable else "stalled")
  rows.append(sample.duplicate(true))
  print("METRIC|"+JSON.stringify(sample))
+func capture_tap(label: String) -> void:
+ var directory := OS.get_environment("ARC_TRAIN_MELEE_FRAMES")
+ if directory.is_empty(): return
+ RenderingServer.force_draw()
+ await process_frame
+ RenderingServer.force_draw()
+ var image := root.get_texture().get_image()
+ check(image != null and not image.is_empty() and image.save_png(directory.path_join(label + ".png")) == OK, "real frame " + label)
+
+func tap_pickup() -> void:
+ await capture_tap("before_tap")
+ press(KEY_E,true);await ticks(5);press(KEY_E,false);await ticks(14)
+ check(not target.taken and combat.items.is_empty() and motion.mode=="reach", "Tap release preserves visible reach without early ownership")
+ await capture_tap("reach")
+ await ticks(135)
+ check(target.taken and combat._find("spear")>=0 and commit_count==1 and not motion.is_busy(),
+	"An actual short tap acquires exactly once at contact and settles")
+ await capture_tap("after_contact")
+
 func interruptions() -> void:
  await prepare("spear")
- press(KEY_E,true);await ticks(45);press(KEY_E,false);await ticks(25)
- check(not target.taken and combat.items.is_empty() and not motion.is_busy(),"Release before contact cancels without inventory transfer")
- check(target.has("weapon") and target.has("body") and target.visual.visible,"Cancellation preserves the shared target dictionary")
- press(KEY_E,true);await ticks(145);press(KEY_E,false);await ticks(25)
- check(target.taken and combat._find("spear")>=0 and commit_count==1,"Re-press after cancellation performs one complete pickup")
+ await tap_pickup()
+ check(target.has("weapon") and target.has("body"),"Successful tap preserves the shared target dictionary")
  rows.append(sample.duplicate(true))
  await prepare("axe")
  press(KEY_E,true);await ticks(40);press(KEY_E,false);await ticks(1);press(KEY_E,true)
@@ -236,16 +252,26 @@ func run() -> void:
  mission.interaction_committed.connect(committed)
  await ticks(20)
  var atomic_only := "--atomic-only" in OS.get_cmdline_user_args()
- if not atomic_only:
+ var tap_only := "--tap-only" in OS.get_cmdline_user_args()
+ if tap_only:
+  var directory := OS.get_environment("ARC_TRAIN_MELEE_FRAMES")
+  if not directory.is_empty():
+   if DisplayServer.get_name()=="headless" or not DirAccess.dir_exists_absolute(directory) or not DirAccess.get_files_at(directory).is_empty():
+    quit(2);return
+   root.size=Vector2i(1280,720)
+   RenderingServer.render_loop_enabled=false
+  await prepare("spear")
+  await tap_pickup()
+ elif not atomic_only:
   for kind in ["sword","axe","spear","shield"]:
    for z in [0.45,0.65,0.80]:
     for x in [-0.25,0.0,0.25]:await pickup_case(kind,z,x)
   await interruptions()
- await atomic_pickup_failure()
+ if not tap_only: await atomic_pickup_failure()
  clear_input();measuring=false
  DirAccess.make_dir_recursive_absolute(OUT)
  var report := {"suite":"contact_timed_pickup","engine":Engine.get_version_info(),"checks":checks,"failures":failures,"scope":"Focused new tests only. Real field_run scene, physical E/Tab/mouse events; fixture positions set directly. Not a render or full retained-suite review.","cases":rows,"assertions":check_rows}
- var file := FileAccess.open(OUT+("/contact_pickup_atomic_results.json" if atomic_only else "/contact_pickup_results.json"),FileAccess.WRITE)
+ var file := FileAccess.open(OUT+("/contact_pickup_tap_results.json" if tap_only else ("/contact_pickup_atomic_results.json" if atomic_only else "/contact_pickup_results.json")),FileAccess.WRITE)
  file.store_string(JSON.stringify(report,"  "));file.close()
  print("CONTACT_PICKUP|checks=%d|failures=%d"%[checks,failures])
  quit(1 if failures else 0)

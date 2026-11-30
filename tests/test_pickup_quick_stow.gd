@@ -42,7 +42,8 @@ func run():
  await place("shield");press(KEY_E,true);await ticks(150);press(KEY_E,false);await ticks(25)
  check(combat.off_hand=="shield","actual E seeds independent shield")
  await place("sword")
- watching=true;press(KEY_E,true);await ticks(41);press(KEY_E,false);await ticks(30)
+ watching=true;press(KEY_E,true);await ticks(5);press(KEY_E,false);await ticks(36)
+ press(KEY_W,true);await ticks(4);press(KEY_W,false);await ticks(30)
  check(saw_visible_before_release,"old spear remains visibly held before release")
  check(saw_hidden_after_release and not leaked_visible,"old spear quick-stows at release without visible floating transit")
  check(not early_transfer and not target.taken,"cancelled reach never acquires new sword")
@@ -50,7 +51,7 @@ func run():
  check(not motion.is_busy() and model.melee_pose.weapon.visible,"cancel return restores old main weapon visibility")
  check(model.melee_pose.shield_visual.visible,"retained shield stays visible")
  check(max_cancel_shield_gap<0.00001,"retained shield remains on actual palm throughout cancellation")
- watching=false;await ticks(25);watching=true
+ watching=false;await place("sword");await ticks(25);watching=true
  press(KEY_E,true);await ticks(150);press(KEY_E,false);await ticks(30)
  check(target.taken and combat.main_hand=="sword","re-press performs real sword pickup after cancellation")
  check(combat._find("spear")>=0 and combat.off_hand=="shield","successful swap preserves old spear and independent shield")
