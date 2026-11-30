@@ -11,6 +11,12 @@ const FLOODWAY := {"id":"floodway", "mission_id":"floodway_transit", "title":"�
 const RIDGE := {"id":"ridge_outpost", "mission_id":"ridge_relay_defense", "title":"山脊中继站 · 守线", "menu_title":"山脊守线", "description":"守到中继传完，从北侧撤离", "scene":"res://scenes/maps/ridge_outpost.tscn", "enabled":true}
 const RIDGE_SIDE := {"id":"ridge_signal_cache", "mission_id":"ridge_signal_cache", "preview_id":"ridge_outpost", "title":"山脊中继站 · 干扰源回收（支线）", "menu_title":"干扰源回收 · 支线", "description":"关干扰源，下载档案，北侧撤离", "scene":"res://scenes/maps/ridge_outpost.tscn", "enabled":true}
 static func maps(unlocked: Array = []) -> Array:
+ if OS.has_feature("arc_web_preview"):
+  var preview_entries: Array = [MAPS[0].duplicate(true)]
+  for entry in [DEPOT, FLOODWAY]:
+   if entry.mission_id in unlocked:
+    preview_entries.append(entry.duplicate(true))
+  return preview_entries
  var entries := MAPS.duplicate(true)
  if RELAY.mission_id in unlocked:
   entries.append(RELAY.duplicate(true))

@@ -3,6 +3,7 @@ extends Node
 ## sandboxed from the player profile; training never calls into this adapter.
 signal settlement_changed
 const Service = preload("res://scripts/campaign/sortie_service.gd")
+const ProfileStore = preload("res://scripts/campaign/profile_store.gd")
 const Catalog = preload("res://scripts/campaign/mission_catalog.gd")
 const MISSION := Catalog.MISSION_ID
 const FOREST_SCENE := Catalog.FOREST_SCENE
@@ -25,7 +26,8 @@ var recovered_backup := false
 func open_profile() -> Error:
 	if _opened:
 		return OK
-	var error: Error = _service.open()
+	var path := ProfileStore.WEB_PREVIEW_PATH if OS.has_feature("arc_web_preview") else ProfileStore.DEFAULT_PATH
+	var error: Error = _service.open(path)
 	if error != OK:
 		return error
 	recovered_backup = _service.recovery_source == "backup"
@@ -94,6 +96,8 @@ static func committed_successor(result: Dictionary, profile: Dictionary) -> Stri
 	if unlocked.size() != 1 or id not in completed:
 		return ""
 	var next := str(unlocked[0])
+	if OS.has_feature("arc_web_preview") and next != "floodway_transit":
+		return ""
 	if Catalog.scene_for(next).is_empty() or next not in profile.get("unlocked_missions", []) or next in completed:
 		return ""
 	var earned: Dictionary = result.get("rewards", {})

@@ -5,6 +5,7 @@ const SCHEMA := 1
 const MAX_BYTES := 4 * 1024 * 1024
 const LIMIT := 2147483647
 const DEFAULT_PATH := "user://arc_campaign_v1.json"
+const WEB_PREVIEW_PATH := "user://arc_web_preview_v1.json"
 
 var _path: String
 var _baseline: Dictionary
@@ -14,10 +15,11 @@ func _init(path: String = DEFAULT_PATH) -> void:
 	_path = ProjectSettings.globalize_path(path)
 
 static func new_profile() -> Dictionary:
+	var starting_mission := "depot_dispatch" if OS.has_feature("arc_web_preview") else "pine_recovery"
 	return {
 		"schema": SCHEMA, "generation": 0, "next_sortie": 1,
 		"active": {}, "receipts": {}, "completed_missions": [],
-		"unlocked_missions": ["pine_recovery"], "stash": {},
+		"unlocked_missions": [starting_mission], "stash": {},
 		"loadout": {}, "growth": {}, "character_id": "human", "settings": {},
 	}
 

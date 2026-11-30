@@ -119,6 +119,8 @@ void fragment() {
  _style_primary(start_button)
  back_button=_button("取消",Rect2(892,755,148,54),cancel_loading);back_button.name="Cancel";back_button.hide()
  quit_button=_button("退出",Rect2(92,755,116,54),func():get_tree().quit());quit_button.name="Quit"
+ if OS.has_feature("arc_web_preview"):
+  quit_button.hide()
  selection_summary=_text("",Rect2(92,827,410,30),20,Color("f2f0e8"))
  selection_summary.hide()
  get_viewport().size_changed.connect(_resize)
@@ -399,7 +401,8 @@ func _wire_focus()->void:
  order.append_array(character_buttons)
  if is_instance_valid(ridge_loadout_button) and ridge_loadout_button.visible:
   order.append(ridge_loadout_button)
- order.append(start_button);order.append(quit_button)
+ order.append(start_button)
+ if quit_button.visible:order.append(quit_button)
  for i in order.size():
   order[i].focus_next=order[i].get_path_to(order[(i+1)%order.size()])
   order[i].focus_previous=order[i].get_path_to(order[(i-1+order.size())%order.size()])
