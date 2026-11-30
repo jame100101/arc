@@ -266,7 +266,11 @@ func _open_menu(kind: String) -> void:
 		_previous_progress = 0.0
 	_menu = kind
 	if _controls != null and _controls.has_method("set_menu_open"):
+		var was_open := bool(_controls.menu_open)
 		_controls.set_menu_open(not kind.is_empty())
+		if was_open != bool(_controls.menu_open):
+			# The synchronous menu_changed handler already rebuilt the controls.
+			return
 	else:
 		get_tree().paused = not kind.is_empty()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if kind.is_empty() else Input.MOUSE_MODE_VISIBLE
