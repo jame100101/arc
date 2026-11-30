@@ -4,10 +4,26 @@ const PATH := "user://arc_camera_preferences.cfg"
 const SECTION := "camera"
 const DISTANCE_MIN := 1.8
 const DISTANCE_MAX := 4.2
+# Scope the browser preference to this preview's directory, not the shared Pages origin.
+# Unlike IDBFS, this small UI preference can commit synchronously before a refresh.
+const WEB_DISTANCE_KEY := """'arc.camera-distance.v1:' + new URL('.', location.href).pathname"""
+const WEB_READ_DISTANCE := """(() => {
+	try {
+		const raw = localStorage.getItem(%s);
+		if (raw === null || raw.trim() === '') return null;
+		const value = Number(raw);
+		return Number.isFinite(value) ? value : null;
+	} catch (_) { return null; }
+})()"""
+const WEB_WRITE_DISTANCE := """(() => {
+	try { localStorage.setItem(%s, String(%s)); }
+	catch (_) { /* The original user:// preferences remain the fallback. */ }
+})()"""
 
 static func read_values(path:String=PATH) -> Dictionary:
 	var config:=ConfigFile.new()
-	if config.load(path)!=OK:return {}
+	var error := config.load(path)
+	if error!=OK and error!=ERR_FILE_NOT_FOUND:return {}
 	var result:Dictionary={}
 	var sensitivity=config.get_value(SECTION,"mouse_sensitivity") if config.has_section_key(SECTION,"mouse_sensitivity") else null
 	if (sensitivity is float or sensitivity is int) and is_finite(float(sensitivity)):
@@ -17,6 +33,10 @@ static func read_values(path:String=PATH) -> Dictionary:
 	var distance=config.get_value(SECTION,"camera_distance") if config.has_section_key(SECTION,"camera_distance") else null
 	if (distance is float or distance is int) and is_finite(float(distance)):
 		result.camera_distance=clampf(float(distance),DISTANCE_MIN,DISTANCE_MAX)
+	if OS.has_feature("web") and path==PATH:
+		var browser_distance: Variant = JavaScriptBridge.eval(WEB_READ_DISTANCE % WEB_DISTANCE_KEY, true)
+		if (browser_distance is float or browser_distance is int) and is_finite(float(browser_distance)):
+			result.camera_distance=clampf(float(browser_distance),DISTANCE_MIN,DISTANCE_MAX)
 	return result
 
 static func write_values(sensitivity:float,invert:bool,path:String=PATH,distance:Variant=null) -> Error:
@@ -38,6 +58,10 @@ static func write_values(sensitivity:float,invert:bool,path:String=PATH,distance
 	if error!=OK:return error
 	error=DirAccess.rename_absolute(temporary,path)
 	if error!=OK:DirAccess.remove_absolute(temporary)
-	elif OS.has_feature("web") and OS.is_userfs_persistent():
-		JavaScriptBridge.force_fs_sync()
+	elif OS.has_feature("web"):
+		if path==PATH and distance != null:
+			var safe_distance := clampf(float(distance),DISTANCE_MIN,DISTANCE_MAX)
+			JavaScriptBridge.eval(WEB_WRITE_DISTANCE % [WEB_DISTANCE_KEY, str(safe_distance)], true)
+		if OS.is_userfs_persistent():
+			JavaScriptBridge.force_fs_sync()
 	return error
