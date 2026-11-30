@@ -22,6 +22,8 @@ var receipt: Dictionary = {}
 var last_error := OK
 var recovered_open_sortie := false
 var recovered_backup := false
+var web_settlement_pending := false
+var _web_save_barrier = preload("res://scripts/campaign/web_save_barrier.gd").new()
 
 func open_profile() -> Error:
 	if _opened:
@@ -74,7 +76,7 @@ func campaign_conclusion() -> String:
 
 ## Presentation only: never unlocks, selects, or deploys a map.
 func settlement_successor(world: Node) -> String:
-	if not owns(world) or last_error != OK or _outcome != "extracted" or _sortie_id.is_empty():
+	if not owns(world) or last_error != OK or web_settlement_pending or _outcome != "extracted" or _sortie_id.is_empty():
 		return ""
 	if receipt.get("id") != _sortie_id or receipt.get("mission_id") != _bound_mission:
 		return ""
@@ -210,17 +212,42 @@ func _commit_outcome(notify: bool = true) -> Error:
 		if error == OK:
 			receipt = result.get("receipt", {})
 	last_error = error
+	if error == OK and _needs_web_settlement_confirmation():
+		_begin_web_settlement_confirmation()
 	if notify:
 		settlement_changed.emit()
-	return error
+	return last_error
+
+func _needs_web_settlement_confirmation() -> bool:
+	return OS.has_feature("web") and OS.has_feature("arc_web_preview")
+
+func _begin_web_settlement_confirmation() -> void:
+	web_settlement_pending = true
+	last_error = OK
+	var path := ProfileStore.WEB_PREVIEW_PATH
+	var raw := FileAccess.get_file_as_string(path)
+	if not _web_save_barrier.start(path, raw, _finish_web_settlement_confirmation.bind(_sortie_id)):
+		web_settlement_pending = false
+		last_error = ERR_FILE_CANT_WRITE
+
+func _finish_web_settlement_confirmation(confirmed: bool, sortie_id: String) -> void:
+	if not web_settlement_pending or sortie_id != _sortie_id or receipt.get("id") != sortie_id:
+		return
+	web_settlement_pending = false
+	last_error = OK if confirmed else ERR_FILE_CANT_WRITE
+	settlement_changed.emit()
 
 func retry_settlement() -> Error:
 	if not _sortie_id.is_empty() and receipt.get("id") == _sortie_id:
-		# A saved previous result may survive a failed immediate re-deploy.
-		# Return it to the HUD so the player can safely leave to the menu.
-		last_error = OK
+		if web_settlement_pending:
+			return ERR_BUSY
+		# Browser retry only rechecks persistence; an existing receipt never pays twice.
+		if _needs_web_settlement_confirmation() and last_error != OK:
+			_begin_web_settlement_confirmation()
+		else:
+			last_error = OK
 		settlement_changed.emit()
-		return OK
+		return last_error
 	return _commit_outcome()
 
 func leave(world: Node, notify: bool = true) -> Error:
@@ -229,7 +256,9 @@ func leave(world: Node, notify: bool = true) -> Error:
 	if _outcome.is_empty():
 		_outcome = "abandoned"
 	if not receipt.is_empty():
-		return OK
+		if web_settlement_pending:
+			return ERR_BUSY
+		return last_error if _needs_web_settlement_confirmation() else OK
 	return _commit_outcome(notify)
 
 func redeploy(world: Node) -> Error:

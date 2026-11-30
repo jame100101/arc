@@ -349,6 +349,8 @@ func _rebuild_buttons() -> void:
 		return
 	if _menu == "settlement":
 		_settlement_footer = _describe_settlement_successor(ArcCampaign.settlement_successor(_mission))
+		if ArcCampaign.web_settlement_pending:
+			return
 		if ArcCampaign.last_error != OK:
 			_button("重试保存", Vector2(92, 412), func(): ArcCampaign.retry_settlement())
 			_buttons[-1].name = "CampaignRetrySave"
@@ -764,6 +766,9 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 	_text(Vector2(340,648),"背包",13,MUTED)
 
 func _draw_campaign_settlement() -> void:
+	if ArcCampaign.web_settlement_pending:
+		_text(Vector2(92, 173), "正在保存", 30)
+		return
 	if ArcCampaign.last_error != OK:
 		_text(Vector2(92, 173), "结算未保存", 30)
 		_text(Vector2(92, 229), "保存后才发放奖励。", 17, MUTED)
