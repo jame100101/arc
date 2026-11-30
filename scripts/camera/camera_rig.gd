@@ -108,6 +108,16 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+func set_base_distance(value: float, initialize: bool = false) -> void:
+	## Settings change the desired boom, not the collision-limited lens position.
+	## The wheel still provides a temporary zoom within the same limits.
+	distance = clampf(value, zoom_min, zoom_max)
+	_zoom_target = distance
+	if initialize:
+		_zoom = distance
+		_cur_dist = distance
+
+
 func get_yaw() -> float:
 	return yaw
 

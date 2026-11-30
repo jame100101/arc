@@ -312,7 +312,10 @@ func _process_modification() -> void:
 	var right_ref:Vector3=body_layer.reference_sample.get("elbow_r_delta_chest",Vector3.ZERO)
 	gait_offset=sk.get_bone_global_pose(chest).basis*(left_ref+right_ref)*0.06*locomotion_weight*body_layer.reference_pose_weight
 	gait_angles=Vector3.ZERO # Chest and authored elbow trajectory already supply coordinated motion.
-	var handling_pitch:=-aim_pitch+(0.24*(1.0-raised)+0.06*sprint_weight)*(1.0-smoothstep(0.0,1.0,firing_level))
+	var low_carry:float=body_layer.crouch_carry_weight
+	# Bring the low-ready muzzle up from the bent knees without changing
+	# hipfire/ADS bore alignment or the rigid hand contacts.
+	var handling_pitch:=-aim_pitch-0.10*low_carry+(0.24*(1.0-raised)+0.06*sprint_weight)*(1.0-smoothstep(0.0,1.0,firing_level))
 	if reload_progress>=0.0:
 		# Present the magwell to the support hand instead of inheriting a steep
 		# downward carry angle. Keep this work pose until the hand is returning.
@@ -348,7 +351,7 @@ func _process_modification() -> void:
 	origin=right_shoulder-rifle_basis*marker("StockContact")+Vector3(lerpf(-0.025,0.055,raised),lerpf(-0.115,0.025,raised),lerpf(0.125,0.06,raised))+Vector3(0,-0.018*reload_weight,-lerpf(0.016,0.006,supported)*kick)
 	# Seat outboard, preserving rigid reach and actual skin constraints.
 	origin+=Vector3(-0.115,0,0)*compact_ads
-	origin+=gait_offset
+	origin+=gait_offset+Vector3(0.0,0.030,0.016)*low_carry
 	weapon.transform=Transform3D(rifle_basis,origin)
 	# The torso already carries the authoritative gait phase. Do not low-pass
 	# the entire gun in skeleton space again: that delayed the hands 6–7 frames
@@ -374,12 +377,15 @@ func _process_modification() -> void:
 	var head_baseline:=sk.get_bone_pose_rotation(_bone("Head"))
 	# Small rigid shoulder seating correction brings the sights to the eye,
 	# rather than craning the face away from the sight direction.
-	for i in (2 if sight_weight>0.0001 else 0):
+	# The deeper torso lean gets one extra bounded eye-fit pass. Blend
+	# its translation with the crouch so ADS cannot snap during stance changes.
+	var low_sight:float=body_layer.crouch_pose_weight
+	for i in (3 if low_sight>0.0001 else 2) if sight_weight>0.0001 else 0:
 		_align_eye_to_sight(sk,sight_weight,neck_baseline,head_baseline)
 		var eye_local:=sk.global_transform.affine_inverse()*eye_world
 		var rear:=weapon.transform*SIGHT_REAR
 		var sight_direction:=(weapon.transform*SIGHT_FRONT-rear).normalized()
-		weapon.position+=(eye_local-rear).slide(sight_direction).limit_length(0.035)*sight_weight
+		weapon.position+=(eye_local-rear).slide(sight_direction).limit_length(0.035)*sight_weight*(low_sight if i==2 else 1.0)
 		_fit_rigid_grips(sk)
 	_align_eye_to_sight(sk,sight_weight,neck_baseline,head_baseline)
 	var rb:=_hand_basis(sk,"r",weapon.basis,false)

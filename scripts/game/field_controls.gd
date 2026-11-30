@@ -6,6 +6,8 @@ signal menu_changed(open: bool)
 signal settings_changed
 const Preferences = preload("res://scripts/game/field_preferences.gd")
 var _invert_y := false
+var _camera_distance := 2.8
+var _has_camera_distance_preference := false
 var _save_warning_emitted := false
 
 @export var player_path: NodePath = NodePath("../Player")
@@ -33,15 +35,14 @@ func _ready() -> void:
 	var saved:=Preferences.read_values()
 	mouse_sensitivity=float(saved.get("mouse_sensitivity",mouse_sensitivity))
 	_invert_y=bool(saved.get("invert_y",camera.invert_y if camera else false))
+	_has_camera_distance_preference=saved.has("camera_distance")
+	_camera_distance=float(saved.get("camera_distance",camera_start_distance))
 	if camera:
 		camera.field_camera_enabled = true
-		camera.distance = camera_start_distance
-		camera._zoom = camera_start_distance
-		camera._zoom_target = camera_start_distance
-		camera._cur_dist = camera_start_distance
+		camera.zoom_min = Preferences.DISTANCE_MIN
+		camera.zoom_max = Preferences.DISTANCE_MAX
+		camera.set_base_distance(_camera_distance, true)
 		camera.pitch = deg_to_rad(camera_start_pitch_deg)
-		camera.zoom_min = 1.8
-		camera.zoom_max = 4.2
 		camera.shoulder_offset = 0.58
 		camera.height_stand = camera_standing_height
 		camera.fov_base = 70.0
@@ -114,14 +115,24 @@ func set_invert_y(enabled: bool) -> void:
 	_save_preferences()
 	settings_changed.emit()
 
+func set_camera_distance(value: float) -> void:
+	if not is_finite(value):return
+	_camera_distance = clampf(value, Preferences.DISTANCE_MIN, Preferences.DISTANCE_MAX)
+	_has_camera_distance_preference = true
+	if camera:
+		camera.set_base_distance(_camera_distance)
+	_save_preferences()
+	settings_changed.emit()
+
 func _save_preferences() -> void:
-	var error:=Preferences.write_values(mouse_sensitivity,_invert_y)
+	var error:=Preferences.write_values(mouse_sensitivity,_invert_y,Preferences.PATH,
+		_camera_distance if _has_camera_distance_preference else null)
 	if error!=OK and not _save_warning_emitted:
 		_save_warning_emitted=true
 		push_warning("Camera preferences could not be saved; current controls remain active.")
 
 func get_settings() -> Dictionary:
-	return {"mouse_sensitivity": mouse_sensitivity, "invert_y": _invert_y, "move_deadzone": move_deadzone, "look_deadzone": look_deadzone}
+	return {"mouse_sensitivity": mouse_sensitivity, "camera_distance": _camera_distance, "invert_y": _invert_y, "move_deadzone": move_deadzone, "look_deadzone": look_deadzone}
 
 func ensure_actions() -> void:
 	_key("field_menu", KEY_ESCAPE)

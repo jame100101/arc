@@ -17,6 +17,9 @@ var _bones:Dictionary={}
 var gait_swing:=0.0
 var carry_motion:=0.0
 var gait_lift:=0.0
+var crouch_rifle_weight:=0.0
+var crouch_pose_weight:=0.0
+var crouch_carry_weight:=0.0
 var source_torso_preserve:=0.0
 var source_chest_motion:=Basis.IDENTITY
 func _bone(n:String) -> int:
@@ -33,7 +36,13 @@ func _process_modification() -> void:
 	var pose:Node=animator.firearm_pose;var sk:=get_skeleton()
 	var active:bool=pose.equipped and pose.usable
 	weight=move_toward(weight,1.0 if active else 0.0,get_process_delta_time()/0.20)
-	if not active:weight=0.0;debug={};return
+	if not active:
+		weight=0.0
+		crouch_rifle_weight=0.0
+		crouch_pose_weight=0.0
+		crouch_carry_weight=0.0
+		debug={}
+		return
 	if pose.stowing:weight=1.0-smoothstep(0.76,pose.Stow.DURATION,pose.stow_time)
 	var speed:float=animator.p_speed
 	var dt:=minf(get_process_delta_time(),0.05)
@@ -54,6 +63,17 @@ func _process_modification() -> void:
 	# Crouch has an independent authored clock, so fade this standing-run
 	# overlay out instead of driving it from a possibly stopped walk clock.
 	reference_pose_weight=1.0-smoothstep(0.0,1.0,animator._crouch_s)
+	# Ride the controller's existing crouch blend and keep the low gait's
+	# pelvis/feet. Never use the standing-rifle cycle to pose a crouched walker.
+	var crouch_target:=1.0 if pose._selected_shell_id == pose.FirearmItem.ID and animator._pc.is_crouched and animator._pc.is_on_floor() and not pose.stowing else 0.0
+	crouch_rifle_weight=move_toward(crouch_rifle_weight,crouch_target,dt/0.20)
+	crouch_pose_weight=smoothstep(0.0,1.0,crouch_rifle_weight)*smoothstep(0.0,1.0,animator._crouch_s)
+	var hands_working:=smoothstep(0.0,1.0,pose.firing_level)
+	var aim_weight:=maxf(hands_working,smoothstep(0.0,1.0,pose.aim_blend))
+	var handling_weight:=0.0
+	if pose.reload_progress>=0.0:
+		handling_weight=smoothstep(0.0,0.12,pose.reload_progress)*(1.0-smoothstep(0.90,1.0,pose.reload_progress))
+	crouch_carry_weight=crouch_pose_weight*(1.0-aim_weight)*(1.0-handling_weight)
 	reference_weight=lerpf(0.34,0.48,smoothstep(1.8,6.8,speed))*smoothstep(0.1,0.95,carry_motion)*reference_pose_weight
 	var authored:Vector3=reference_sample.get("spine_01_rotvec",Vector3.ZERO)
 	gait_swing=clampf(authored.y/0.26,-1.0,1.0)
@@ -83,6 +103,10 @@ func _process_modification() -> void:
 	if pose.stowing:compact_ads=pose.stow_compact_ads
 	yaw+=0.22*compact_ads
 	lean+=0.25*compact_ads
+	# Less bladed, forward torso in the low stance. Reduce the extra lean
+	# on ADS where the existing eye-to-sight solver already adds support.
+	yaw+=crouch_pose_weight*lerpf(0.13,0.09,aim_weight)
+	lean+=crouch_pose_weight*lerpf(0.19,0.10,aim_weight)
 	var spine1:=_bone("spine_01")
 	var root_motion:=sk.get_bone_global_pose(_bone("root")).basis*sk.get_bone_global_rest(_bone("root")).basis.inverse()
 	var target:=root_motion*Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,lean)*sk.get_bone_global_rest(spine1).basis
@@ -98,4 +122,4 @@ func _process_modification() -> void:
 		var base:=sk.get_bone_rest(b).basis.get_rotation_quaternion()
 		var nod:=Quaternion(Vector3.RIGHT,(0.11*reload+0.065*pocket+0.012*shoulder)*weight)
 		sk.set_bone_pose_rotation(b,sk.get_bone_pose_rotation(b).slerp(base*nod,weight))
-	debug={"reference_ready":reference.ready,"reference_phase":reference_phase,"reference_offset":reference_offset,"reference_weight":reference_weight,"reference_pose_weight":reference_pose_weight,"source_torso_preserve":source_torso_preserve,"source_chest_motion":source_chest_motion.get_euler(),"gait_swing":gait_swing,"carry_motion":carry_motion,"gait_lift":gait_lift,"shoulder_response":shoulder,"chest_response":chest,"pelvis_response":hips,"pelvis_shift":shift,"reload_weight":reload,"pocket_weight":pocket,"seat_impulse":seat,"torso_yaw":yaw,"torso_lean":lean}
+	debug={"reference_ready":reference.ready,"reference_phase":reference_phase,"reference_offset":reference_offset,"reference_weight":reference_weight,"reference_pose_weight":reference_pose_weight,"source_torso_preserve":source_torso_preserve,"source_chest_motion":source_chest_motion.get_euler(),"gait_swing":gait_swing,"carry_motion":carry_motion,"gait_lift":gait_lift,"shoulder_response":shoulder,"chest_response":chest,"pelvis_response":hips,"pelvis_shift":shift,"reload_weight":reload,"pocket_weight":pocket,"seat_impulse":seat,"low_rifle":crouch_pose_weight,"low_carry":crouch_carry_weight,"torso_yaw":yaw,"torso_lean":lean}

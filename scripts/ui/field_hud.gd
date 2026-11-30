@@ -336,6 +336,7 @@ func _rebuild_buttons() -> void:
 		button.queue_free()
 	_buttons.clear()
 	for control in _settings_controls:
+		_surface.remove_child(control)
 		control.queue_free()
 	_settings_controls.clear()
 	_surface.mouse_filter = Control.MOUSE_FILTER_STOP if not _menu.is_empty() else Control.MOUSE_FILTER_IGNORE
@@ -376,33 +377,16 @@ func _rebuild_buttons() -> void:
 func _build_settings() -> void:
 	if _controls == null or not _controls.has_method("get_settings"): return
 	var settings: Dictionary = _controls.get_settings()
-	var slider := HSlider.new()
-	slider.name = "Sensitivity"
-	slider.min_value = 0.0005
-	slider.max_value = 0.005
-	slider.step = 0.0001
-	slider.value = float(settings.get("mouse_sensitivity", 0.0022))
-	slider.custom_minimum_size = Vector2(300, 28)
-	slider.size = Vector2(300, 28)
-	slider.set_meta("design_position", Vector2(802, 221))
-	var track := UI.style(Color("#acc8cf70"), Color.TRANSPARENT, 0, 2)
-	track.content_margin_top = 2
-	track.content_margin_bottom = 2
-	slider.add_theme_stylebox_override("slider", track)
-	slider.add_theme_stylebox_override("focus", UI.style(Color.TRANSPARENT, UI.FOCUS,1))
-	slider.add_theme_stylebox_override("grabber_area", StyleBoxEmpty.new())
-	slider.add_theme_stylebox_override("grabber_area_highlight", StyleBoxEmpty.new())
-	slider.add_theme_icon_override("grabber", UI.slider_thumb())
-	slider.add_theme_icon_override("grabber_highlight", UI.slider_thumb(true))
-	slider.add_theme_icon_override("grabber_disabled", UI.slider_thumb())
-	slider.value_changed.connect(_controls.set_mouse_sensitivity)
-	_surface.add_child(slider)
-	_settings_controls.append(slider)
+	var sensitivity := _add_settings_slider("Sensitivity", Vector2(802, 221), 0.0005, 0.005, 0.0001,
+		float(settings.get("mouse_sensitivity", 0.0022)), _controls.set_mouse_sensitivity)
+	var distance := _add_settings_slider("CameraDistance", Vector2(802, 285),
+		FieldControls.Preferences.DISTANCE_MIN, FieldControls.Preferences.DISTANCE_MAX, 0.1,
+		float(settings.get("camera_distance", 2.8)), _controls.set_camera_distance)
 	var invert := CheckBox.new()
 	invert.name = "InvertY"
 	invert.text = "反转垂直视角"
 	invert.button_pressed = bool(settings.get("invert_y", false))
-	invert.set_meta("design_position", Vector2(796, 263))
+	invert.set_meta("design_position", Vector2(796, 327))
 	invert.size = Vector2(330, 32)
 	invert.add_theme_icon_override("unchecked", _checkbox_icon(false))
 	invert.add_theme_icon_override("checked", _checkbox_icon(true))
@@ -415,6 +399,36 @@ func _build_settings() -> void:
 	invert.toggled.connect(_controls.set_invert_y)
 	_surface.add_child(invert)
 	_settings_controls.append(invert)
+	sensitivity.focus_neighbor_bottom = sensitivity.get_path_to(distance)
+	distance.focus_neighbor_top = distance.get_path_to(sensitivity)
+	distance.focus_neighbor_bottom = distance.get_path_to(invert)
+	invert.focus_neighbor_top = invert.get_path_to(distance)
+
+func _add_settings_slider(control_name: String, pos: Vector2, minimum: float,
+	maximum: float, increment: float, value: float, changed: Callable) -> HSlider:
+	var slider := HSlider.new()
+	slider.name = control_name
+	slider.min_value = minimum
+	slider.max_value = maximum
+	slider.step = increment
+	slider.value = value
+	slider.custom_minimum_size = Vector2(300, 28)
+	slider.size = Vector2(300, 28)
+	slider.set_meta("design_position", pos)
+	var track := UI.style(Color("#acc8cf70"), Color.TRANSPARENT, 0, 2)
+	track.content_margin_top = 2
+	track.content_margin_bottom = 2
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_stylebox_override("focus", UI.style(Color.TRANSPARENT, UI.FOCUS,1))
+	slider.add_theme_stylebox_override("grabber_area", StyleBoxEmpty.new())
+	slider.add_theme_stylebox_override("grabber_area_highlight", StyleBoxEmpty.new())
+	slider.add_theme_icon_override("grabber", UI.slider_thumb())
+	slider.add_theme_icon_override("grabber_highlight", UI.slider_thumb(true))
+	slider.add_theme_icon_override("grabber_disabled", UI.slider_thumb())
+	slider.value_changed.connect(changed)
+	_surface.add_child(slider)
+	_settings_controls.append(slider)
+	return slider
 
 func _checkbox_icon(checked: bool) -> Texture2D:
 	return UI.checkbox(checked)
@@ -759,7 +773,9 @@ func _draw_menu(cargo: int, battery: bool) -> void:
 	_text(Vector2(92,282),("部署失败 · 本次进度保留" if _redeploy_error else "重部署会重置本局"),13,MUTED)
 	_text(Vector2(802,154),"视角",19,PAPER,true)
 	if _controls != null and _controls.has_method("get_settings"):
-		_text(Vector2(802,209),"鼠标灵敏度     %.1f" % (float(_controls.get_settings().get("mouse_sensitivity",0.0022))*1000),13,MUTED)
+		var settings: Dictionary = _controls.get_settings()
+		_text(Vector2(802,209),"鼠标灵敏度     %.1f" % (float(settings.get("mouse_sensitivity",0.0022))*1000),13,MUTED)
+		_text(Vector2(802,273),"镜头距离     %.1f m" % float(settings.get("camera_distance",2.8)),13,MUTED)
 	_key(Vector2(92,628),"START" if _using_pad else "ESC")
 	_text(Vector2(152,648),"返回行动",13,MUTED)
 	_key(Vector2(280,628),"VIEW" if _using_pad else "TAB")

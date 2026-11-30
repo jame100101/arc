@@ -53,7 +53,7 @@ func _key(code: Key) -> void:
 func _focus() -> String:
 	var focus := root.gui_get_focus_owner()
 	if focus is CheckBox: return "InvertY"
-	if focus is Slider: return "Sensitivity"
+	if focus is Slider: return str(focus.name)
 	return (focus as Button).text if focus is Button else ""
 
 func _pulse() -> float:
@@ -144,12 +144,17 @@ func _run() -> void:
 		_finish()
 		return
 	var active: Array = hud.get("_settings_controls")
-	var invert: CheckBox = active[1] if active.size() == 2 else null
-	var sensitivity: HSlider = active[0] if active.size() == 2 else null
-	if not _check("read visible preference values", invert != null and sensitivity != null and invert.button_pressed == restart):
+	metrics["active_settings"] = active.map(func(control: Control) -> String: return str(control.name))
+	var invert := hud.find_child("InvertY", true, false) as CheckBox
+	var sensitivity := hud.find_child("Sensitivity", true, false) as HSlider
+	var distance := hud.find_child("CameraDistance", true, false) as HSlider
+	if not _check("read visible preference values", active.size() == 3 and invert != null and distance != null and sensitivity != null and invert.button_pressed == restart):
 		_finish()
 		return
 	metrics["saved_sensitivity"] = sensitivity.value
+	metrics["saved_camera_distance"] = distance.value
+	_check("saved or authored camera distance is visible", is_equal_approx(distance.value, controls.camera_start_distance + (0.3 if restart else 0.0)))
+	_check("visible base distance is applied to rig", is_equal_approx(distance.value, camera.distance))
 	if restart:
 		await _snapshot()
 		_check("mouse slider survived restart", absf(sensitivity.value - 0.0026) < 0.00001)
@@ -160,24 +165,30 @@ func _run() -> void:
 	route.append(_focus())
 	await _pad(JOY_BUTTON_DPAD_RIGHT)
 	route.append(_focus())
-	if _focus() == "Sensitivity":
-		await _pad(JOY_BUTTON_DPAD_DOWN)
+	# Directional entry from the action column can reach any of the aligned settings.
+	for i in 3:
+		if _focus() == "Sensitivity":
+			break
+		await _pad(JOY_BUTTON_DPAD_UP)
 		route.append(_focus())
-	if not _check("right then optional down reaches inversion", _focus() == "InvertY"):
-		_finish()
-		return
-	await _pad(JOY_BUTTON_A)
-	_check("one normal A toggles inversion", invert.button_pressed and camera.invert_y)
-	await _pad(JOY_BUTTON_DPAD_UP)
-	route.append(_focus())
-	if not _check("D-pad up reaches sensitivity", _focus() == "Sensitivity"):
+	if not _check("D-pad reaches sensitivity from pause actions", _focus() == "Sensitivity"):
 		_finish()
 		return
 	for i in range(4):
 		await _pad(JOY_BUTTON_DPAD_RIGHT)
 	_check("four directions change mouse gain by four steps", absf(sensitivity.value - 0.0026) < 0.00001)
-	await _snapshot()
 	await _pad(JOY_BUTTON_DPAD_DOWN)
+	route.append(_focus())
+	_check("D-pad from sensitivity reaches distance", _focus() == "CameraDistance")
+	for i in 3:
+		await _pad(JOY_BUTTON_DPAD_RIGHT)
+	_check("three steps update distance and rig target", is_equal_approx(distance.value, controls.camera_start_distance + 0.3) and is_equal_approx(camera._zoom_target, distance.value))
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	route.append(_focus())
+	_check("D-pad from distance reaches inversion", _focus() == "InvertY")
+	await _pad(JOY_BUTTON_A)
+	_check("one normal A toggles inversion", invert.button_pressed and camera.invert_y)
+	await _snapshot()
 	await _pad(JOY_BUTTON_DPAD_LEFT)
 	route.append(_focus())
 	_check("D-pad returns to a pause action", _focus() in ["继续行动","重新部署","返回主菜单"])
