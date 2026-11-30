@@ -5,8 +5,9 @@ import hashlib
 from pathlib import Path
 import re
 import shutil
-import tempfile
+import struct
 import subprocess
+import tempfile
 import sys
 
 from check_distribution_notices import source_notices, stage
@@ -20,6 +21,20 @@ FORBIDDEN = ("reference-atlas", "map-terrain-example", "player-stats-example",
              "arc_web_browser_probe")
 
 
+# These are the only authored scenes for the public review. Player is the
+# shared instance used by all three selected levels.
+PREVIEW_SCENES = {
+    "scenes/front_menu.tscn", "scenes/player.tscn", "scenes/field_run.tscn",
+    "scenes/maps/depot_yard.tscn", "scenes/maps/floodway.tscn",
+}
+MAP_ART = {"training.png", "depot_yard.jpg", "floodway.jpg"}
+PINE_SHARED = {"assets/maps/pine_forest/rocky_trail.jpg",
+               "assets/maps/pine_forest/rocky_trail.jpg.import"}
+OFF_SCOPE_PREFIXES = ("scripts/maps/pine_", "scripts/maps/ridge_", "scripts/enemies/pine_",
+                      "scripts/enemies/ridge_", "scripts/campaign/ridge_relay_objective",
+                      "scripts/level/", "scripts/ui/inventory_preview")
+
+
 def _export(engine, workspace, output):
     for name, args in (
         ("import", ("--editor", "--import")),
@@ -31,9 +46,76 @@ def _export(engine, workspace, output):
             raise ValueError(f"{name} failed:\n{result.stdout[-10000:]}")
 
 
-def _ignore(_path, names):
-    return {n for n in names if n in {"local", ".godot", "__pycache__"}
-            or any(marker in n for marker in FORBIDDEN)}
+def _allowed_source(path):
+    name = path.rsplit("/", 1)[-1]
+    if name in {"local", ".godot", "__pycache__"} or any(marker in name for marker in FORBIDDEN):
+        return False
+    if path.startswith(OFF_SCOPE_PREFIXES):
+        return False
+    if path.startswith("scenes/") and name.endswith(".tscn"):
+        return path in PREVIEW_SCENES
+    if path.startswith("assets/maps/pine_forest/"):
+        return path in PINE_SHARED
+    if path.startswith("assets/ui/maps/"):
+        return name.removesuffix(".import") in MAP_ART
+    return True
+
+
+def _pack_entries(data):
+    if len(data) < 40:
+        raise ValueError("truncated PCK header")
+    magic, version, major, minor, patch, flags, base, directory = struct.unpack_from("<4s5I2Q", data)
+    if (magic, version, major, minor, patch, flags) != (b"GDPC", 3, 4, 6, 3, 2):
+        raise ValueError("expected an unpackable Godot 4.6.3 v3 preview pack")
+    if not 40 <= base <= directory <= len(data) - 4:
+        raise ValueError("PCK directory out of range")
+    count, = struct.unpack_from("<I", data, directory)
+    if not 1 <= count <= 2000:
+        raise ValueError("PCK entry count out of range")
+    cursor = directory + 4
+    entries = set()
+    for _ in range(count):
+        if cursor + 4 > len(data):
+            raise ValueError("truncated PCK entry")
+        length, = struct.unpack_from("<I", data, cursor)
+        cursor += 4
+        if not 1 <= length <= 4096 or cursor + length + 36 > len(data):
+            raise ValueError("invalid PCK path length")
+        path = data[cursor:cursor+length].rstrip(b"\0").decode()
+        cursor += length
+        offset, size, digest, entry_flags = struct.unpack_from("<QQ16sI", data, cursor)
+        cursor += 36
+        if (not path or path.startswith("/") or "\\" in path or "\0" in path
+                or any(p in {".", "..", ""} for p in path.split("/"))
+                or path in entries or entry_flags or base+offset+size > directory):
+            raise ValueError(f"invalid PCK entry: {path}")
+        if hashlib.md5(data[base+offset:base+offset+size], usedforsecurity=False).digest() != digest:
+            raise ValueError(f"PCK integrity mismatch: {path}")
+        entries.add(path)
+    return entries
+
+
+def verify_preview_pack(data):
+    # UID cache can retain paths that were imported then excluded. Deny original
+    # references there as well, but scenario path literals in scripts are fine.
+    for marker in FORBIDDEN:
+        if marker.encode() in data:
+            raise ValueError(f"hold: excluded reference or QA asset marker: {marker}")
+    entries = _pack_entries(data)
+    scene_paths = {p.removesuffix(".remap") for p in entries
+                   if p.startswith("scenes/") and p.endswith(".tscn.remap")}
+    if scene_paths != PREVIEW_SCENES:
+        raise ValueError(f"unexpected scene scope: {sorted(scene_paths ^ PREVIEW_SCENES)}")
+    for path in entries:
+        name = path.rsplit("/", 1)[-1]
+        if (path.startswith(OFF_SCOPE_PREFIXES)
+                or path.startswith("assets/maps/pine_forest/") and path not in PINE_SHARED
+                or path.startswith("assets/ui/maps/") and name.removesuffix(".import") not in MAP_ART
+                or path.startswith(".godot/imported/") and
+                any(x in name for x in ("pine_forest.png", "ridge_outpost.png", "pine_near", "fir_near",
+                                        "pine_far", "fir_far", "groundcover", "river_water"))):
+            raise ValueError(f"PCK includes a map outside the preview: {path}")
+    return len(entries)
 
 
 def build(engine, source, engine_notices, output):
@@ -46,11 +128,15 @@ def build(engine, source, engine_notices, output):
     output.mkdir(parents=True, exist_ok=False)
     # Godot's UID cache can retain the names of excluded sources if they
     # were imported first. Import only the clean preview resource subset.
+    def ignore(directory, names):
+        relative = Path(directory).relative_to(source)
+        return {n for n in names if not _allowed_source((relative / n).as_posix())}
+
     with tempfile.TemporaryDirectory(prefix=".arc-web-build-", dir=output.parent) as tmp:
         workspace = Path(tmp)
         for name in ("assets", "scenes", "scripts", "shaders"):
             if (source / name).is_dir():
-                shutil.copytree(source / name, workspace / name, ignore=_ignore)
+                shutil.copytree(source / name, workspace / name, ignore=ignore)
         for name in ("project.godot", "export_presets.cfg", "icon.svg", "icon.svg.import"):
             if (source / name).is_file():
                 shutil.copyfile(source / name, workspace / name)
@@ -65,13 +151,8 @@ def build(engine, source, engine_notices, output):
     with (output / "index.wasm").open("rb") as fp:
         if fp.read(8) != b"\0asm\1\0\0\0":
             raise ValueError("invalid WebAssembly file")
-    with (output / "index.pck").open("rb") as fp:
-        if fp.read(4) != b"GDPC":
-            raise ValueError("invalid PCK header")
-        data = fp.read()
-        for marker in FORBIDDEN:
-            if marker.encode() in data:
-                raise ValueError(f"hold: excluded reference or QA asset marker: {marker}")
+    count = verify_preview_pack((output / "index.pck").read_bytes())
+    print(f"Verified {count} PCK entries and the exact three-level preview scope.")
     stage(output, notices)
     (output / ".nojekyll").touch()
     (output / "SHA256SUMS.txt").write_text("".join(
