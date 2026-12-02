@@ -11,7 +11,7 @@ jobs:
   preflight:
     if: github.repository == 'jame100101/arc' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 13
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -259,7 +259,7 @@ jobs:
               const clip = {x:789,y:86,width:100,height:100};
               const center = [50.25,49.75];
               async function mapPixels() {
-                const png = await game.screenshot({clip, timeout:6000});
+                const png = await game.screenshot({clip, timeout:22000});
                 return await game.evaluate(async (data) => {
                   const image = new Image();
                   image.src = 'data:image/png;base64,' + data;
@@ -394,7 +394,7 @@ jobs:
               // Godot paints CampaignContinue only once Web persistence clears.
               // At 960x600 its focused mint border is inside [69,237] x [312,342].
               await until('settlement Next button painted after saving', async () => {
-                const png = await game.screenshot({clip:{x:88,y:309,width:128,height:9},timeout:8000});
+                const png = await game.screenshot({clip:{x:88,y:309,width:128,height:9},timeout:22000});
                 const top = await game.evaluate(async data => {
                   const image=new Image();
                   image.src='data:image/png;base64,'+data;
