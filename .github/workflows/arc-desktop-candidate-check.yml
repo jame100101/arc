@@ -64,7 +64,8 @@ jobs:
           grep -Fq arm64 <<< "$mac_description"
           notices=https://raw.githubusercontent.com/godotengine/godot/4.6.3-stable
           for name in LICENSE COPYRIGHT; do
-            curl -fsSL --retry 2 "$notices/$name.txt" -o "$work/notices/Godot-$name.txt"
+            curl -fsSL --retry 2 "$notices/$name.txt" -o "$work/notices/$name.txt"
+            cp -- "$work/notices/$name.txt" "$work/notices/Godot-$name.txt"
           done
           tools="$GITHUB_WORKSPACE/tools/campaign"
           for platform in windows macos; do
