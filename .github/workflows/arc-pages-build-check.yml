@@ -36,9 +36,10 @@ jobs:
           done
           # This output is a disposable diagnostic build, never a Pages payload.
           python3 - <<'PY'
+          import os
           from pathlib import Path
           def patch(path, changes):
-              p = Path(path)
+              p = Path(os.environ['GITHUB_WORKSPACE']) / path
               s = p.read_text()
               for old, new in changes:
                   assert s.count(old) == 1, (path, old)
