@@ -387,13 +387,37 @@ jobs:
               console.log('Depot paid exactly one manifest at generation '+paid.profile.generation);
               assert.equal(Object.keys(paid.profile.receipts).length,1);
               await until('settlement pointer released',async()=>!await locked());
-              // Click the real continuation button once the durability barrier exposes it.
-              await game.waitForTimeout(250);
-              await game.mouse.click(111,353);
+              // Godot paints CampaignContinue only once Web persistence clears.
+              // At 960x600 its focused mint border is inside [69,237] x [312,342].
+              await until('settlement Next button painted after saving', async () => {
+                const png = await game.screenshot({clip:{x:88,y:309,width:128,height:9},timeout:8000});
+                const top = await game.evaluate(async data => {
+                  const image=new Image();
+                  image.src='data:image/png;base64,'+data;
+                  await image.decode();
+                  const canvas=document.createElement('canvas');
+                  canvas.width=image.width; canvas.height=image.height;
+                  const ctx=canvas.getContext('2d');
+                  ctx.drawImage(image,0,0);
+                  const p=ctx.getImageData(0,0,image.width,image.height).data;
+                  for(let y=0; y<image.height; y++) {
+                    let mint=0;
+                    for(let x=0; x<image.width; x++) {
+                      const k=(y*image.width+x)*4,r=p[k],g=p[k+1],b=p[k+2];
+                      if(r>=155 && r<=215 && g>=215 && b>=190 && g-r>=22 && b-r>=14 && g-b>=4) mint++;
+                    }
+                    if(mint>image.width*.65) return true;
+                  }
+                  return false;
+                },png.toString('base64'));
+                return top && !await locked();
+              },25000);
+              console.log('Saved settlement displays the focused Next button.');
+              await game.mouse.click(153,327);
               await until('new field visible after the fade',async()=>{
                 const m=await mapPixels();
                 return m.green>=2 && m.n>=4 && Math.abs(m.x-26)<6 && Math.abs(m.y-36)<6 && await locked();
-              });
+              },45000);
               const refreshedAt=Date.now();
               const reloadResponse = await game.reload({waitUntil:'domcontentloaded'});
               assert.equal(hash(await reloadResponse.body()), hash(fs.readFileSync(path.join(newest,'index.html'))));
