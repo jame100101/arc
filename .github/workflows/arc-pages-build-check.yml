@@ -119,3 +119,127 @@ jobs:
           })().catch(e => { console.error(e); process.exitCode = 1; });
           NODE
           node "$smoke/smoke.cjs"
+      - name: Verify a returning ARC profile across the old and new Web bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          old=16c1444e9d0435ad8a59207c5edf2082d6b90921
+          qa="$(mktemp -d "$RUNNER_TEMP/arc-returning.XXXXXX")"
+          mkdir "$qa/old" "$qa/site"
+          git fetch --no-tags --depth=1 origin "$old"
+          test "$(git rev-parse FETCH_HEAD)" = "$old"
+          git archive "$old" | tar -x -C "$qa/old"
+          test "$(git hash-object "$qa/old/index.html")" = 757077327f8db4b04dd86f7e09c88903f4b00990
+          test "$(git hash-object "$qa/old/index.pck")" = 4c9359a21340a3198096d3f44a16d6aa29eef239
+          ln -s "$qa/old" "$qa/site/arc"
+          export ARC_QA="$qa"
+          export ARC_CHROME="$(command -v google-chrome || command -v google-chrome-stable)"
+          export ARC_PLAYWRIGHT="$(find "$RUNNER_TEMP" -maxdepth 5 -type d -path '*/node_modules/playwright-core' -print -quit)"
+          test -n "$ARC_PLAYWRIGHT"
+          python3 -m http.server 8086 --bind 127.0.0.1 --directory "$qa/site" >"$qa/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8086/arc/index.html >/dev/null; then break; fi
+            sleep .25
+          done
+          cat > "$qa/returning.cjs" <<'NODE'
+          const assert = require('node:assert/strict');
+          const crypto = require('node:crypto');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { chromium } = require(process.env.ARC_PLAYWRIGHT);
+          const url = 'http://127.0.0.1:8086/arc/';
+          const qa = process.env.ARC_QA;
+          const newest = path.join(process.env.RUNNER_TEMP, 'arc-web');
+          const hash = data => crypto.createHash('sha256').update(data).digest('hex');
+          async function load(page, folder) {
+            const pck = page.waitForResponse(res => res.url() === url + 'index.pck' && res.ok(), {timeout: 90000});
+            const navigation = await page.goto(url, {waitUntil: 'domcontentloaded'});
+            assert.equal(hash(await navigation.body()), hash(fs.readFileSync(path.join(folder, 'index.html'))));
+            const received = await pck;
+            assert.equal(hash(await received.body()), hash(fs.readFileSync(path.join(folder, 'index.pck'))));
+            await page.waitForSelector('#status', {state:'detached', timeout: 90000});
+          }
+          async function read(page) {
+            return page.evaluate(async () => {
+              if (!(await indexedDB.databases()).some(d => d.name === '/userfs')) return {};
+              return new Promise((resolve, reject) => {
+                const open = indexedDB.open('/userfs');
+                open.onupgradeneeded = () => open.transaction.abort();
+                open.onerror = () => reject(open.error);
+                open.onsuccess = () => {
+                  const db = open.result;
+                  const tx = db.transaction('FILE_DATA', 'readonly');
+                  const cursor = tx.objectStore('FILE_DATA').openCursor();
+                  const found = {};
+                  cursor.onsuccess = () => {
+                    const item = cursor.result;
+                    if (!item) return;
+                    const key = String(item.key);
+                    if (key.endsWith('/arc_web_preview_v1.json') || key.endsWith('/arc_web_preview_v1.json.bak')) {
+                      found[key.endsWith('.bak') ? 'backup' : 'main'] = new TextDecoder().decode(item.value.contents);
+                    }
+                    item.continue();
+                  };
+                  tx.oncomplete = () => { db.close(); resolve(found); };
+                  tx.onerror = () => { db.close(); reject(tx.error); };
+                  tx.onabort = () => { db.close(); reject(tx.error); };
+                };
+              });
+            });
+          }
+          async function awaitProfile(page, predicate) {
+            for (let i=0; i<80; i++) {
+              const raw = await read(page);
+              if (raw.main) {
+                const profile = JSON.parse(raw.main);
+                if (predicate(profile)) return {raw, profile};
+              }
+              await page.waitForTimeout(125);
+            }
+            throw new Error('Expected saved profile was not observed in IndexedDB.');
+          }
+          (async () => {
+            const browser = await chromium.launch({executablePath:process.env.ARC_CHROME,
+              args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try {
+              const ctx = await browser.newContext({viewport:{width:960,height:600}});
+              const errors = [];
+              async function page() {
+                const p = await ctx.newPage();
+                p.on('pageerror', e => errors.push(e.message));
+                return p;
+              }
+              const oldPage = await page();
+              await load(oldPage, path.join(qa,'old'));
+              await oldPage.mouse.click(128,358); // old menu: mechanical skeleton at 960x600
+              const oldSave = await awaitProfile(oldPage, p => p.character_id === 'endoskeleton' && p.generation >= 1);
+              console.log('Old Pages bundle saved a real robot choice at generation ' + oldSave.profile.generation);
+              await oldPage.close();
+
+              fs.symlinkSync(newest, path.join(qa,'site','next'));
+              fs.renameSync(path.join(qa,'site','next'), path.join(qa,'site','arc'));
+              const newPage = await page();
+              await load(newPage, newest);
+              const prior = await awaitProfile(newPage, p => p.character_id === 'endoskeleton');
+              assert.equal(prior.raw.main, oldSave.raw.main, 'old main bytes should survive boot');
+              assert.equal(prior.raw.backup, oldSave.raw.backup, 'old backup bytes should survive boot');
+              await newPage.mouse.click(268,358); // new menu: human at the same resolution
+              const newSave = await awaitProfile(newPage, p => p.character_id === 'human');
+              assert.equal(newSave.profile.generation, oldSave.profile.generation + 1);
+              assert.equal(newSave.raw.backup, oldSave.raw.main, 'new write must preserve old main as backup');
+              for (const [key, value] of Object.entries(oldSave.profile)) {
+                if (!['generation','character_id'].includes(key)) assert.deepEqual(newSave.profile[key],value,key);
+              }
+              await newPage.close();
+              const reopened = await page();
+              await load(reopened, newest);
+              const persisted = await awaitProfile(reopened, p => p.character_id === 'human');
+              assert.deepEqual(persisted.raw, newSave.raw);
+              assert.deepEqual(errors, []);
+              console.log('Returning profile passed: old bundle -> same URL new bundle -> fresh reload, generation ' + newSave.profile.generation + '. No campaign or preferences coverage.');
+            } finally { await browser.close(); }
+          })().catch(e => { console.error(e); process.exitCode=1; });
+          NODE
+          node "$qa/returning.cjs"
