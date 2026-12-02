@@ -1,0 +1,53 @@
+name: ARC Pages build preflight
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-pages-build-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    if: github.repository == 'jame100101/arc' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+      - name: Build the scoped ARC Web preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          tool="$RUNNER_TEMP/arc-godot"
+          mkdir -p "$tool/notices" "$HOME/.local/share/godot/export_templates/4.6.3.stable"
+          cd "$tool"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable
+          curl -fsSL --retry 2 "$base/Godot_v4.6.3-stable_linux.x86_64.zip" -o engine.zip
+          curl -fsSL --retry 2 "$base/Godot_v4.6.3-stable_export_templates.tpz" -o templates.tpz
+          printf '%s\n' 'd0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3  engine.zip' '3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8  templates.tpz' | sha256sum -c -
+          unzip -q engine.zip
+          unzip -p templates.tpz templates/web_nothreads_release.zip > "$HOME/.local/share/godot/export_templates/4.6.3.stable/web_nothreads_release.zip"
+          for name in LICENSE COPYRIGHT; do
+            curl -fsSL --retry 2 "https://raw.githubusercontent.com/godotengine/godot/4.6.3-stable/$name.txt" -o "notices/$name.txt"
+          done
+          python3 "$GITHUB_WORKSPACE/tools/campaign/prepare_web_preview.py" --source "$GITHUB_WORKSPACE" --godot "$tool/Godot_v4.6.3-stable_linux.x86_64" --godot-notices "$tool/notices" --output "$RUNNER_TEMP/arc-web"
+      - name: Compare the output with the previously tested package
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/arc-web"
+          sha256sum -c SHA256SUMS.txt
+          sha256sum index.html index.pck index.wasm
+          git init -q --object-format=sha1
+          git -c core.autocrlf=false add -f -- .
+          tree="$(git write-tree)"
+          echo "Output tree: $tree"
+          test "$tree" = 8874a4d50093cccc12a5a382ae55761e41eb5ee8 || {
+            echo "::error::Rebuilt output differs from the previously tested package. New browser acceptance is required before publishing."
+            exit 1
+          }
+          printf '%s\n' '076e9fc868c9b5bf225c329227bf456f388b43eb859425164c35166e8d0e6600  index.html' '3afa484dde9e98c2c0f9c3c7489ff0b7a319a819b07dc20187280c4b04630624  index.pck' | sha256sum -c -
