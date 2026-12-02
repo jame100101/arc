@@ -319,24 +319,25 @@ jobs:
                 } finally { await game.keyboard.up(key); }
                 await game.waitForTimeout(220);
               }
-              async function locate(marker, stop = null) {
+              async function locate(marker, atExit = false) {
                 const m=await until('live minimap objective', async()=> {
                   const m=await mapPixels();
-                  // Settlement hides the minimap. Stop steering only after a
-                  // durable success receipt and actual pointer release agree.
-                  if (stop && !await locked()) {
-                    const raw = await read(game);
-                    if (raw.main && stop(JSON.parse(raw.main))) return {settled:true};
+                  // At the extraction zone settlement can hide the minimap
+                  // before the async browser write finishes. Stop sending
+                  // movement here, then require the durable receipt separately.
+                  if (atExit && m.n<4 && m.green<2 && !await locked()) {
+                    console.log('Exit HUD and pointer released; waiting for durable receipt.');
+                    return {exitHudGone:true};
                   }
                   return m.n>=4 && m.green>=2 ? m : null;
-                },stop?14000:4000);
-                if (m.settled) return null;
+                },atExit?28000:4000);
+                if (m.exitHudGone) return null;
                 return [marker[0]-(m.x-center[0])/1.875,marker[1]-(m.y-center[1])/1.875];
               }
-              async function steer(name, target, marker, tolerance=.82, stop=null) {
+              async function steer(name, target, marker, tolerance=.82, atExit=false) {
                 for (let i=0;i<21;i++) {
-                  const coords=await locate(marker,stop);
-                  if (!coords) { console.log('Settlement replaced the live minimap at '+name); return; }
+                  const coords=await locate(marker,atExit);
+                  if (!coords) { console.log('Stopped steering at '+name); return; }
                   const [x,z]=coords;
                   const dx=target[0]-x,dz=target[1]-z;
                   if(Math.max(Math.abs(dx),Math.abs(dz))<=tolerance) {
@@ -387,7 +388,7 @@ jobs:
               const [xe,ze]=await locate(exit);
               assert.ok(Math.abs(xe)<1.0);
               await hold('w',Math.round((ze+11)*235));
-              await steer('exit center',[0,-11],exit,.78,hasManifest);
+              await steer('exit center',[0,-11],exit,.78,true);
               const paid=await awaitProfile(game,hasManifest);
               console.log('Depot paid exactly one manifest at generation '+paid.profile.generation);
               assert.equal(Object.keys(paid.profile.receipts).length,1);
