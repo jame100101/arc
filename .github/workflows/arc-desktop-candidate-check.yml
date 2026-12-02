@@ -1,0 +1,82 @@
+name: ARC desktop candidate check (no publication)
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-desktop-candidate-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify-archives:
+    if: github.repository == 'jame100101/arc' && github.ref == 'refs/heads/development/arc-campaign' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+          lfs: true
+      - name: Export and verify disposable Windows and macOS archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          source=6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          test "$(git rev-parse HEAD)" = "$source"
+          for f in assets/ui/maps/pine_forest.png assets/maps/pine_forest/groundcover_layout.dat assets/characters/original_endoskeleton/original-endoskeleton.glb; do
+            test -s "$f"
+            test "$(git hash-object --no-filters "$f")" = "$(git rev-parse "HEAD:$f")"
+          done
+          work="$(mktemp -d "$RUNNER_TEMP/arc-desktop.XXXXXX")"
+          export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+          templates="$XDG_DATA_HOME/godot/export_templates/4.6.3.stable"
+          mkdir -p "$templates" "$work/windows" "$work/macos" "$work/notices"
+          cd "$work"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable
+          curl -fsSL --retry 2 --max-time 160 "$base/Godot_v4.6.3-stable_linux.x86_64.zip" -o engine.zip
+          curl -fsSL --retry 2 --max-time 230 "$base/Godot_v4.6.3-stable_export_templates.tpz" -o templates.tpz
+          printf '%s\n' 'd0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3  engine.zip' '3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8  templates.tpz' | sha256sum -c -
+          unzip -q engine.zip
+          unzip -oqj templates.tpz templates/version.txt templates/macos.zip templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe -d "$templates"
+          godot="$work/Godot_v4.6.3-stable_linux.x86_64"
+          test "$("$godot" --version)" = 4.6.3.stable.official.7d41c59c4
+          check() {
+            local name="$1"; shift
+            if ! timeout 210s "$@" > "$work/$name.log" 2>&1; then tail -n 60 "$work/$name.log"; return 1; fi
+            if grep -E '(^|[[:space:]])(SCRIPT ERROR:|ERROR:)' "$work/$name.log"; then return 1; fi
+            tail -n 4 "$work/$name.log"
+          }
+          check import "$godot" --headless --path "$GITHUB_WORKSPACE" --import
+          check windows-export "$godot" --headless --path "$GITHUB_WORKSPACE" --export-release 'Windows x64' "$work/windows/ARC.exe"
+          check macos-export "$godot" --headless --path "$GITHUB_WORKSPACE" --export-release 'macOS Universal' "$work/ARC-app.zip"
+          unzip -tq "$work/ARC-app.zip"
+          unzip -q "$work/ARC-app.zip" -d "$work/macos"
+          test -s "$work/windows/ARC.pck"
+          file "$work/windows/ARC.exe" | grep -Ei 'PE32\+.*x86-64'
+          shopt -s nullglob
+          mac_bins=("$work"/macos/*.app/Contents/MacOS/*)
+          test "${#mac_bins[@]}" = 1
+          test -x "${mac_bins[0]}"
+          mac_description="$(file -b "${mac_bins[0]}")"
+          printf '%s\n' "$mac_description"
+          grep -Fq x86_64 <<< "$mac_description"
+          grep -Fq arm64 <<< "$mac_description"
+          notices=https://raw.githubusercontent.com/godotengine/godot/4.6.3-stable
+          for name in LICENSE COPYRIGHT; do
+            curl -fsSL --retry 2 "$notices/$name.txt" -o "$work/notices/Godot-$name.txt"
+          done
+          tools="$GITHUB_WORKSPACE/tools/campaign"
+          for platform in windows macos; do
+            path="$work/$platform"
+            python3 "$tools/desktop_notices.py" stage "$path" --project "$GITHUB_WORKSPACE" --godot-notices "$work/notices"
+            printf 'ARC internal candidate\nSource: %s\nGodot: 4.6.3 stable\nNot a release or native gameplay acceptance.\n' "$source" > "$path/BUILD.txt"
+            (cd "$path"; zip -qry "$work/ARC-$platform.zip" .)
+            unzip -tq "$work/ARC-$platform.zip"
+          done
+          pack_sha="$(sha256sum "$work/windows/ARC.pck" | cut -d' ' -f1)"
+          windows_sha="$(sha256sum "$work/ARC-windows.zip" | cut -d' ' -f1)"
+          macos_sha="$(sha256sum "$work/ARC-macos.zip" | cut -d' ' -f1)"
+          python3 "$tools/verify_release_archive_identity.py" windows "$work/ARC-windows.zip" --revision "$source" --zip-sha256 "$windows_sha" --pack-sha256 "$pack_sha" --peer "$work/ARC-macos.zip" --peer-zip-sha256 "$macos_sha" --project "$GITHUB_WORKSPACE" --godot-notices "$work/notices"
+          check detached-menu "$godot" --headless --main-pack "$work/windows/ARC.pck" --quit-after 180
+          echo 'Archives and Linux headless detached pack verified; no native install, native graphical gameplay, or publication.'
