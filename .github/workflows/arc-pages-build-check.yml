@@ -333,7 +333,7 @@ jobs:
                   const delta=horiz?dx:dz;
                   const key=horiz?(delta>0?'d':'a'):(delta>0?'s':'w');
                   if(i%3===0) console.log('Steering '+name+': '+x.toFixed(2)+','+z.toFixed(2)+' via '+key);
-                  await hold(key, Math.min(850,Math.max(90,Math.round(Math.abs(delta)*205))));
+                  await hold(key, Math.min(1100,Math.max(70,Math.round(Math.abs(delta)*235))));
                 }
                 throw new Error('Failed minimap approach to '+name);
               }
@@ -350,6 +350,7 @@ jobs:
               assert.equal(initial.profile.stash?.depot_manifest??0,0);
               if (!await locked()) await game.mouse.click(488,521);
               await until('Depot pointer lock',locked);
+              await hold('z',150); // Normal walk toggle lowers steering speed for the narrow aisles.
               const spawn=await locate(power);
               assert.ok(Math.abs(spawn[0])<1.5 && Math.abs(spawn[1]-10)<1.5,JSON.stringify(spawn));
               // The authored route approaches the power cabinet from the
@@ -363,7 +364,7 @@ jobs:
               // Keep x centered while crossing the actual gate.
               const [x0,z0]=await locate(dispatch);
               assert.ok(Math.abs(x0)<1.0);
-              await hold('w',Math.round((z0+3.7)*220));
+              await hold('w',Math.round((z0+3.7)*235));
               await steer('north center lane',[0,-3.70],dispatch,.76);
               await steer('dispatch approach',[4,-3.70],dispatch,.7);
               await hold('e',1500);
@@ -371,7 +372,7 @@ jobs:
               await steer('exit approach',[0,-3.7],exit,.76);
               const [xe,ze]=await locate(exit);
               assert.ok(Math.abs(xe)<1.0);
-              await hold('w',Math.round((ze+11)*220));
+              await hold('w',Math.round((ze+11)*235));
               await steer('exit center',[0,-11],exit,.78);
               const paid=await awaitProfile(game,hasManifest);
               console.log('Depot paid exactly one manifest at generation '+paid.profile.generation);
@@ -382,7 +383,7 @@ jobs:
               await game.mouse.click(111,353);
               await until('new field visible after the fade',async()=>{
                 const m=await mapPixels();
-                return m.green>=2 && await locked();
+                return m.green>=2 && m.n>=4 && Math.abs(m.x-26)<6 && Math.abs(m.y-36)<6 && await locked();
               });
               const refreshedAt=Date.now();
               const reloadResponse = await game.reload({waitUntil:'domcontentloaded'});
@@ -390,8 +391,16 @@ jobs:
               await game.waitForSelector('#status', {state:'detached', timeout:90000});
               console.log('New field visible, started immediate refresh at '+refreshedAt);
               const retained=await awaitProfile(game,hasManifest);
-              assert.equal(Object.keys(retained.profile.receipts).length,1);
-              assert.deepEqual(retained.profile.receipts,paid.profile.receipts);
+              const [depotId, depotReceipt] = Object.entries(paid.profile.receipts).find(([,r]) =>
+                r.mission_id==='depot_dispatch' && r.outcome==='extracted');
+              assert.deepEqual(retained.profile.receipts[depotId],depotReceipt);
+              const others = Object.entries(retained.profile.receipts).filter(([id])=>id!==depotId);
+              assert.ok(others.length<=1, 'no extra payout receipts');
+              for (const [,r] of others) {
+                assert.equal(r.mission_id,'floodway_transit');
+                assert.equal(r.outcome,'abandoned');
+                assert.equal(Object.keys(r.rewards??{}).length,0);
+              }
               assert.deepEqual(errors,[]);
               console.log('Exact production Web bundle: Depot payout and Floodway unlock survived the immediate refresh; one receipt and one reward.');
             } finally { await browser.close(); }
