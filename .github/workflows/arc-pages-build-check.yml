@@ -295,7 +295,23 @@ jobs:
               }
               async function hold(key, ms) {
                 await game.keyboard.down(key);
-                try { await game.waitForTimeout(ms); } finally { await game.keyboard.up(key); }
+                try {
+                  // Under software WebGL the main thread can take several seconds
+                  // to render a frame. Keep input down across render frames,
+                  // capping credited time at Godot's eight 60 Hz physics steps.
+                  const measurement = await game.evaluate(wanted => new Promise((resolve,reject) => {
+                    let last=null, credit=0, frames=0;
+                    const timeout=setTimeout(()=>reject(new Error('No usable browser frames while holding input')),26000);
+                    function step(t) {
+                      if(last!==null) { credit+=Math.min(1000*8/60,Math.max(0,t-last)); frames++; }
+                      last=t;
+                      if(credit>=wanted) { clearTimeout(timeout); resolve({frames,credit:Math.round(credit)}); }
+                      else requestAnimationFrame(step);
+                    }
+                    requestAnimationFrame(step);
+                  }),ms);
+                  console.log('Delivered key '+key+' across '+measurement.frames+' rendered frames ('+measurement.credit+' ms credited)');
+                } finally { await game.keyboard.up(key); }
                 await game.waitForTimeout(220);
               }
               async function locate(marker) {
@@ -317,7 +333,7 @@ jobs:
                   const delta=horiz?dx:dz;
                   const key=horiz?(delta>0?'d':'a'):(delta>0?'s':'w');
                   if(i%3===0) console.log('Steering '+name+': '+x.toFixed(2)+','+z.toFixed(2)+' via '+key);
-                  await hold(key, Math.min(1100,Math.max(135,Math.round(Math.abs(delta)*210))));
+                  await hold(key, Math.min(850,Math.max(90,Math.round(Math.abs(delta)*205))));
                 }
                 throw new Error('Failed minimap approach to '+name);
               }
@@ -347,7 +363,7 @@ jobs:
               // Keep x centered while crossing the actual gate.
               const [x0,z0]=await locate(dispatch);
               assert.ok(Math.abs(x0)<1.0);
-              await hold('w',Math.round((z0+3.7)*240));
+              await hold('w',Math.round((z0+3.7)*220));
               await steer('north center lane',[0,-3.70],dispatch,.76);
               await steer('dispatch approach',[4,-3.70],dispatch,.7);
               await hold('e',1500);
@@ -355,7 +371,7 @@ jobs:
               await steer('exit approach',[0,-3.7],exit,.76);
               const [xe,ze]=await locate(exit);
               assert.ok(Math.abs(xe)<1.0);
-              await hold('w',Math.round((ze+11)*240));
+              await hold('w',Math.round((ze+11)*220));
               await steer('exit center',[0,-11],exit,.78);
               const paid=await awaitProfile(game,hasManifest);
               console.log('Depot paid exactly one manifest at generation '+paid.profile.generation);
