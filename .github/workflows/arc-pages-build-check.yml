@@ -154,11 +154,16 @@ jobs:
           const newest = path.join(process.env.RUNNER_TEMP, 'arc-web');
           const hash = data => crypto.createHash('sha256').update(data).digest('hex');
           async function load(page, folder) {
-            const pck = page.waitForResponse(res => res.url() === url + 'index.pck' && res.ok(), {timeout: 90000});
+            const http = await fetch(url + 'index.pck', {cache:'no-store'});
+            assert.equal(http.status, 200);
+            const expectedPck = fs.readFileSync(path.join(folder, 'index.pck'));
+            assert.equal(hash(Buffer.from(await http.arrayBuffer())), hash(expectedPck));
+            const pck = page.waitForResponse(res => res.url() === url + 'index.pck' && res.status() === 200, {timeout: 90000});
             const navigation = await page.goto(url, {waitUntil: 'domcontentloaded'});
             assert.equal(hash(await navigation.body()), hash(fs.readFileSync(path.join(folder, 'index.html'))));
             const received = await pck;
-            assert.equal(hash(await received.body()), hash(fs.readFileSync(path.join(folder, 'index.pck'))));
+            assert.equal(Number(received.headers()['content-length']), expectedPck.length);
+            assert.equal(await received.finished(), null);
             await page.waitForSelector('#status', {state:'detached', timeout: 90000});
           }
           async function read(page) {
@@ -204,7 +209,8 @@ jobs:
             const browser = await chromium.launch({executablePath:process.env.ARC_CHROME,
               args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try {
-              const ctx = await browser.newContext({viewport:{width:960,height:600}});
+              const ctx = await browser.newContext({viewport:{width:960,height:600},serviceWorkers:'block'});
+              await ctx.route('**/*', route => route.continue()); // Disable browser HTTP cache between versions.
               const errors = [];
               async function page() {
                 const p = await ctx.newPage();
