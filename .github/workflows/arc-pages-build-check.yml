@@ -336,7 +336,10 @@ jobs:
               await until('Depot pointer lock',locked);
               const spawn=await locate(power);
               assert.ok(Math.abs(spawn[0])<1.5 && Math.abs(spawn[1]-10)<1.5,JSON.stringify(spawn));
-              await steer('power approach',[-4,6.30],power,.7);
+              // The authored route approaches the power cabinet from the
+              // center aisle, then traverses the clear cross aisle at z=6.3.
+              await steer('south center aisle',[0,6.30],power,.8);
+              await steer('power approach',[-4,6.30],power,.86);
               await hold('e',1500);
               await awaitProfile(game,p=>p.active?.interactions?.includes('depot_power'));
               await game.waitForTimeout(1350); // Only for the physical gate, not settlement storage.
@@ -363,10 +366,12 @@ jobs:
               await game.mouse.click(111,353);
               await until('new field visible after the fade',async()=>{
                 const m=await mapPixels();
-                return m.green>=2;
+                return m.green>=2 && await locked();
               });
               const refreshedAt=Date.now();
-              await menu(); // Immediately after first visible field HUD sample.
+              const reloadResponse = await game.reload({waitUntil:'domcontentloaded'});
+              assert.equal(hash(await reloadResponse.body()), hash(fs.readFileSync(path.join(newest,'index.html'))));
+              await game.waitForSelector('#status', {state:'detached', timeout:90000});
               console.log('New field visible, started immediate refresh at '+refreshedAt);
               const retained=await awaitProfile(game,hasManifest);
               assert.equal(Object.keys(retained.profile.receipts).length,1);
