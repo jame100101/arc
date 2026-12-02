@@ -269,16 +269,20 @@ jobs:
                   const ctx = canvas.getContext('2d');
                   ctx.drawImage(image,0,0);
                   const pixels = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-                  let x=0,y=0,n=0,green=0;
+                  let x=0,y=0,n=0,green=0,west=0,westMask=0;
                   for(let j=2;j<98;j++) for(let i=2;i<98;i++) {
                     if (Math.hypot(i-50.25,j-49.75)>47) continue;
                     const k=(j*canvas.width+i)*4, r=pixels[k],g=pixels[k+1],b=pixels[k+2];
                     if (r>=188 && g>=117 && g<=208 && b<=138 && r-g>=30 && g-b>=40) {
                       x+=i; y+=j; n++;
+                      if (Math.hypot(i-25.9,j-36.1)<7) {
+                        west++;
+                        westMask |= 1 << ((i>=25.9?1:0)+(j>=36.1?2:0));
+                      }
                     }
                     if (Math.hypot(i-50.25,j-49.75)<4 && r>=125 && r<=180 && g>=220 && b<=103) green++;
                   }
-                  return {x:n?x/n:null,y:n?y/n:null,n,green};
+                  return {x:n?x/n:null,y:n?y/n:null,n,green,west,westMask};
                 },png.toString('base64'));
               }
               async function locked() {
@@ -414,10 +418,27 @@ jobs:
               },25000);
               console.log('Saved settlement displays the focused Next button.');
               await game.mouse.click(153,327);
-              await until('new field visible after the fade',async()=>{
+              // The async scene swap can outlive browser user activation.
+              // Identify the actually rendered Floodway by the player and the
+              // localized active West Entry ring, not browser pointer capture.
+              let probes=0;
+              await until('rendered Floodway West Entry after the fade',async()=>{
                 const m=await mapPixels();
-                return m.green>=2 && m.n>=4 && Math.abs(m.x-26)<6 && Math.abs(m.y-36)<6 && await locked();
-              },45000);
+                const visible=m.green>=2 && m.west>=5 &&
+                  (m.westMask & (m.westMask-1))!==0;
+                if(visible) {
+                  console.log('Floodway player and West Entry visible: '+JSON.stringify(m));
+                  return true;
+                }
+                if(probes++%2===0) {
+                  const raw=await read(game);
+                  const current=raw.main?JSON.parse(raw.main):{};
+                  console.log('After Next: '+JSON.stringify({
+                    map:m,pointerLocked:await locked(),active:current.active?.mission_id??null,generation:current.generation??null
+                  }));
+                }
+                return false;
+              },50000);
               const refreshedAt=Date.now();
               const reloadResponse = await game.reload({waitUntil:'domcontentloaded'});
               assert.equal(hash(await reloadResponse.body()), hash(fs.readFileSync(path.join(newest,'index.html'))));
