@@ -11,7 +11,7 @@ jobs:
   preflight:
     if: github.repository == 'jame100101/arc' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 13
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -247,6 +247,132 @@ jobs:
               assert.deepEqual(persisted.raw, newSave.raw);
               assert.deepEqual(errors, []);
               console.log('Returning profile passed: old bundle -> same URL new bundle -> fresh reload, generation ' + newSave.profile.generation + '. No campaign or preferences coverage.');
+              await ctx.close();
+
+              // A fresh browser context follows the production minimap using
+              // real browser keyboard events. Nothing writes game or save state.
+              const routeCtx = await browser.newContext({viewport:{width:960,height:600},serviceWorkers:'block'});
+              await routeCtx.route('**/*', route => route.continue());
+              const game = await routeCtx.newPage();
+              game.on('pageerror', e => errors.push(e.message));
+              const menu = () => load(game, newest);
+              const clip = {x:789,y:86,width:100,height:100};
+              const center = [50.25,49.75];
+              async function mapPixels() {
+                const png = await game.screenshot({clip, timeout:6000});
+                return await game.evaluate(async (data) => {
+                  const image = new Image();
+                  image.src = 'data:image/png;base64,' + data;
+                  await image.decode();
+                  const canvas = document.createElement('canvas');
+                  canvas.width = image.width; canvas.height = image.height;
+                  const ctx = canvas.getContext('2d');
+                  ctx.drawImage(image,0,0);
+                  const pixels = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                  let x=0,y=0,n=0,green=0;
+                  for(let j=2;j<98;j++) for(let i=2;i<98;i++) {
+                    if (Math.hypot(i-50.25,j-49.75)>47) continue;
+                    const k=(j*canvas.width+i)*4, r=pixels[k],g=pixels[k+1],b=pixels[k+2];
+                    if (r>=188 && g>=117 && g<=208 && b<=138 && r-g>=30 && g-b>=40) {
+                      x+=i; y+=j; n++;
+                    }
+                    if (Math.hypot(i-50.25,j-49.75)<4 && r>=125 && r<=180 && g>=220 && b<=103) green++;
+                  }
+                  return {x:n?x/n:null,y:n?y/n:null,n,green};
+                },png.toString('base64'));
+              }
+              async function locked() {
+                return game.evaluate(() => document.pointerLockElement?.id === 'canvas');
+              }
+              async function until(label, probe, ms=12000) {
+                const end=Date.now()+ms;
+                while (Date.now()<end) {
+                  const out=await probe();
+                  if(out) return out;
+                  await game.waitForTimeout(90);
+                }
+                throw new Error('Timeout: '+label);
+              }
+              async function hold(key, ms) {
+                await game.keyboard.down(key);
+                try { await game.waitForTimeout(ms); } finally { await game.keyboard.up(key); }
+                await game.waitForTimeout(220);
+              }
+              async function locate(marker) {
+                const m=await until('live minimap objective', async()=> {
+                  const m=await mapPixels();
+                  return m.n>=4 && m.green>=2 ? m : null;
+                },4000);
+                return [marker[0]-(m.x-center[0])/1.875,marker[1]-(m.y-center[1])/1.875];
+              }
+              async function steer(name, target, marker, tolerance=.82) {
+                for (let i=0;i<21;i++) {
+                  const [x,z]=await locate(marker);
+                  const dx=target[0]-x,dz=target[1]-z;
+                  if(Math.max(Math.abs(dx),Math.abs(dz))<=tolerance) {
+                    console.log('Minimap reached '+name+' near '+x.toFixed(2)+','+z.toFixed(2));
+                    return;
+                  }
+                  const horiz=Math.abs(dx)>Math.abs(dz);
+                  const delta=horiz?dx:dz;
+                  const key=horiz?(delta>0?'d':'a'):(delta>0?'s':'w');
+                  if(i%3===0) console.log('Steering '+name+': '+x.toFixed(2)+','+z.toFixed(2)+' via '+key);
+                  await hold(key, Math.min(1100,Math.max(135,Math.round(Math.abs(delta)*210))));
+                }
+                throw new Error('Failed minimap approach to '+name);
+              }
+              const power=[-4,5],dispatch=[4,-5],exit=[0,-11];
+              const hasManifest = p => Object.values(p.receipts??{}).filter(r =>
+                r.mission_id==='depot_dispatch' && r.outcome==='extracted').length===1 &&
+                (p.stash?.depot_manifest??0)===1 &&
+                p.completed_missions?.includes('depot_dispatch') &&
+                p.unlocked_missions?.includes('floodway_transit');
+              await menu();
+              await game.mouse.click(190,221); // Depot row
+              await game.mouse.click(488,521); // Start sortie
+              const initial = await awaitProfile(game,p=>p.active?.mission_id==='depot_dispatch');
+              assert.equal(initial.profile.stash?.depot_manifest??0,0);
+              if (!await locked()) await game.mouse.click(488,521);
+              await until('Depot pointer lock',locked);
+              const spawn=await locate(power);
+              assert.ok(Math.abs(spawn[0])<1.5 && Math.abs(spawn[1]-10)<1.5,JSON.stringify(spawn));
+              await steer('power approach',[-4,6.30],power,.7);
+              await hold('e',1500);
+              await awaitProfile(game,p=>p.active?.interactions?.includes('depot_power'));
+              await game.waitForTimeout(1350); // Only for the physical gate, not settlement storage.
+              await steer('south center lane',[0,6.3],dispatch,.76);
+              // Keep x centered while crossing the actual gate.
+              const [x0,z0]=await locate(dispatch);
+              assert.ok(Math.abs(x0)<1.0);
+              await hold('w',Math.round((z0+3.7)*240));
+              await steer('north center lane',[0,-3.70],dispatch,.76);
+              await steer('dispatch approach',[4,-3.70],dispatch,.7);
+              await hold('e',1500);
+              await awaitProfile(game,p=>p.active?.interactions?.includes('depot_transmitted'));
+              await steer('exit approach',[0,-3.7],exit,.76);
+              const [xe,ze]=await locate(exit);
+              assert.ok(Math.abs(xe)<1.0);
+              await hold('w',Math.round((ze+11)*240));
+              await steer('exit center',[0,-11],exit,.78);
+              const paid=await awaitProfile(game,hasManifest);
+              console.log('Depot paid exactly one manifest at generation '+paid.profile.generation);
+              assert.equal(Object.keys(paid.profile.receipts).length,1);
+              await until('settlement pointer released',async()=>!await locked());
+              // Click the real continuation button once the durability barrier exposes it.
+              await game.waitForTimeout(250);
+              await game.mouse.click(111,353);
+              await until('new field visible after the fade',async()=>{
+                const m=await mapPixels();
+                return m.green>=2;
+              });
+              const refreshedAt=Date.now();
+              await menu(); // Immediately after first visible field HUD sample.
+              console.log('New field visible, started immediate refresh at '+refreshedAt);
+              const retained=await awaitProfile(game,hasManifest);
+              assert.equal(Object.keys(retained.profile.receipts).length,1);
+              assert.deepEqual(retained.profile.receipts,paid.profile.receipts);
+              assert.deepEqual(errors,[]);
+              console.log('Exact production Web bundle: Depot payout and Floodway unlock survived the immediate refresh; one receipt and one reward.');
             } finally { await browser.close(); }
           })().catch(e => { console.error(e); process.exitCode=1; });
           NODE
