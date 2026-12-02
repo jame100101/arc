@@ -70,7 +70,7 @@ jobs:
           tools="$GITHUB_WORKSPACE/tools/campaign"
           for platform in windows macos; do
             path="$work/$platform"
-            python3 "$tools/desktop_notices.py" stage "$path" --project "$GITHUB_WORKSPACE" --godot-notices "$work/notices"
+            python3 "$tools/check_distribution_notices.py" stage "$GITHUB_WORKSPACE" "$work/notices" "$path"
             printf 'ARC internal candidate\nSource: %s\nGodot: 4.6.3 stable\nNot a release or native gameplay acceptance.\n' "$source" > "$path/BUILD.txt"
             (cd "$path"; zip -qry "$work/ARC-$platform.zip" .)
             unzip -tq "$work/ARC-$platform.zip"
