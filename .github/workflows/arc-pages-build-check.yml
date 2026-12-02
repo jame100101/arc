@@ -35,7 +35,7 @@ jobs:
             curl -fsSL --retry 2 "https://raw.githubusercontent.com/godotengine/godot/4.6.3-stable/$name.txt" -o "notices/$name.txt"
           done
           python3 "$GITHUB_WORKSPACE/tools/campaign/prepare_web_preview.py" --source "$GITHUB_WORKSPACE" --godot "$tool/Godot_v4.6.3-stable_linux.x86_64" --godot-notices "$tool/notices" --output "$RUNNER_TEMP/arc-web"
-      - name: Compare the output with the previously tested package
+      - name: Check the rebuilt game in Chrome without publishing
         shell: bash
         run: |
           set -euo pipefail
@@ -44,10 +44,78 @@ jobs:
           sha256sum index.html index.pck index.wasm
           git init -q --object-format=sha1
           git -c core.autocrlf=false add -f -- .
-          tree="$(git write-tree)"
-          echo "Output tree: $tree"
-          test "$tree" = 8874a4d50093cccc12a5a382ae55761e41eb5ee8 || {
-            echo "::error::Rebuilt output differs from the previously tested package. New browser acceptance is required before publishing."
-            exit 1
-          }
-          printf '%s\n' '076e9fc868c9b5bf225c329227bf456f388b43eb859425164c35166e8d0e6600  index.html' '3afa484dde9e98c2c0f9c3c7489ff0b7a319a819b07dc20187280c4b04630624  index.pck' | sha256sum -c -
+          echo "Output tree: $(git write-tree)"
+          chrome="$(command -v google-chrome || command -v google-chrome-stable)"
+          "$chrome" --version
+          export ARC_CHROME="$chrome"
+          smoke="$(mktemp -d "$RUNNER_TEMP/arc-smoke.XXXXXX")"
+          npm install --prefix "$smoke" --no-audit --no-fund --ignore-scripts playwright-core@1.56.1
+          python3 -m http.server 8085 --bind 127.0.0.1 --directory "$RUNNER_TEMP" >"$smoke/http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8085/arc-web/index.html >/dev/null; then break; fi
+            sleep .25
+          done
+          cat > "$smoke/smoke.cjs" <<'NODE'
+          const assert = require('node:assert/strict');
+          const crypto = require('node:crypto');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { chromium } = require('playwright-core');
+          const url = 'http://127.0.0.1:8085/arc-web/';
+          const hex = data => crypto.createHash('sha256').update(data).digest('hex');
+          (async () => {
+            for (const file of ['index.html', 'index.pck', 'index.wasm']) {
+              const response = await fetch(url + file);
+              assert.equal(response.status, 200, file);
+              assert.equal(hex(Buffer.from(await response.arrayBuffer())),
+                hex(fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'arc-web', file))), file);
+            }
+            const browser = await chromium.launch({
+              executablePath: process.env.ARC_CHROME,
+              args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader',
+                '--enable-unsafe-swiftshader'],
+            });
+            try {
+              const ctx = await browser.newContext({ viewport: { width: 960, height: 600 } });
+              const fatal = [];
+              async function open() {
+                const page = await ctx.newPage();
+                page.on('pageerror', e => fatal.push(e.message));
+                await page.goto(url);
+                return page;
+              }
+              async function ready(page) {
+                await page.waitForSelector('#status', { state: 'detached', timeout: 90000 });
+                const surface = await page.evaluate(async () => {
+                  const canvas = document.querySelector('#canvas');
+                  return [canvas.width, canvas.height, (await navigator.locks.query()).held
+                    .map(lock => lock.name)];
+                });
+                assert.ok(surface[0] >= 640 && surface[1] >= 400, JSON.stringify(surface));
+                assert.ok(surface[2].includes('arc-web-userfs-v1'), JSON.stringify(surface));
+                const png = await page.screenshot();
+                assert.ok(png.length > 3000, 'menu screenshot unexpectedly small');
+                console.log('Loaded menu surface ' + surface[0] + 'x' + surface[1] + ' PNG SHA256 ' + hex(png));
+              }
+              const first = await open();
+              await ready(first);
+              const second = await open();
+              await second.getByText('ARC 已在另一个标签页运行。', { exact: false })
+                .waitFor({ timeout: 30000 });
+              assert.equal(await second.locator('#status').count(), 1);
+              console.log('Concurrent tab correctly rejected before launch.');
+              await first.close();
+              await second.reload();
+              await ready(second);
+              await second.reload();
+              await ready(second);
+              assert.deepEqual(fatal, []);
+              console.log('Browser smoke passed. No gameplay, returning-save, or deployment claim.');
+            } finally {
+              await browser.close();
+            }
+          })().catch(e => { console.error(e); process.exitCode = 1; });
+          NODE
+          node "$smoke/smoke.cjs"
