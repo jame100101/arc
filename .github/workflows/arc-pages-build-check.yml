@@ -1,4 +1,4 @@
-name: ARC Pages build preflight
+name: ARC Web transition diagnostic (no publish)
 'on':
   push:
     branches: ['development/arc-campaign']
@@ -17,7 +17,7 @@ jobs:
         with:
           ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
           persist-credentials: false
-      - name: Build the scoped ARC Web preview
+      - name: Build disposable scoped transition diagnostic
         shell: bash
         run: |
           set -euo pipefail
@@ -34,6 +34,29 @@ jobs:
           for name in LICENSE COPYRIGHT; do
             curl -fsSL --retry 2 "https://raw.githubusercontent.com/godotengine/godot/4.6.3-stable/$name.txt" -o "notices/$name.txt"
           done
+          # This output is a disposable diagnostic build, never a Pages payload.
+          python3 - <<'PY'
+          from pathlib import Path
+          def patch(path, changes):
+              p = Path(path)
+              s = p.read_text()
+              for old, new in changes:
+                  assert s.count(old) == 1, (path, old)
+                  s = s.replace(old, new)
+              p.write_text(s)
+          patch("scripts/ui/field_hud.gd", [
+              ('func _advance_campaign() -> void:\n', 'func _advance_campaign() -> void:\n\tprint("ARC-NEXT Trace: handler entered, settlement=", _menu == "settlement", ", busy=", ArcMissionTransition.busy)\n'),
+              ('\tfor entry in FieldMapCatalog.maps([next]):', '\tprint("ARC-NEXT Trace: resolved successor ", next)\n\tfor entry in FieldMapCatalog.maps([next]):'),
+              ('\t# The settlement buttons retain focus and receive keyboard/controller input,', '\tif _menu == "settlement" and event.is_action("ui_accept"):\n\t\tvar focused := get_viewport().gui_get_focus_owner()\n\t\tprint("ARC-NEXT Trace: ui_accept pressed=", event.is_pressed(), ", focus=", str(focused.name) if focused else "<none>")\n\t# The settlement buttons retain focus and receive keyboard/controller input,'),
+          ])
+          patch("scripts/campaign/mission_transition.gd", [
+              ('\tvar path := Catalog.scene_for(next)', '\tvar path := Catalog.scene_for(next)\n\tprint("ARC-NEXT Trace: launch path = ", path)'),
+              ('\tfrom.tween_callback(func(): set_process(true))', '\tfrom.tween_callback(func():\n\t\tprint("ARC-NEXT Trace: fade out completed")\n\t\tset_process(true))'),
+              ('\tif state != ResourceLoader.THREAD_LOAD_LOADED:', '\tprint("ARC-NEXT Trace: load terminal status = ", state)\n\tif state != ResourceLoader.THREAD_LOAD_LOADED:'),
+              ('\tawait tree.scene_changed', '\tprint("ARC-NEXT Trace: scene swap requested")\n\tawait tree.scene_changed\n\tprint("ARC-NEXT Trace: scene changed")'),
+              ('\t_previous = null', '\tprint("ARC-NEXT Trace: reveal, failed=", load_failed, ", destination=", is_instance_valid(destination))\n\t_previous = null'),
+          ])
+          PY
           python3 "$GITHUB_WORKSPACE/tools/campaign/prepare_web_preview.py" --source "$GITHUB_WORKSPACE" --godot "$tool/Godot_v4.6.3-stable_linux.x86_64" --godot-notices "$tool/notices" --output "$RUNNER_TEMP/arc-web"
       - name: Check the rebuilt game in Chrome without publishing
         shell: bash
@@ -255,7 +278,7 @@ jobs:
               await routeCtx.route('**/*', route => route.continue());
               const game = await routeCtx.newPage();
               game.on('pageerror', e => {errors.push(e.message); console.log('ARC pageerror '+e.message);});
-              game.on('console', msg => {if (msg.type()==='error' || msg.type()==='warning') console.log('ARC browser '+msg.type()+': '+msg.text().slice(0,450));});
+              game.on('console', msg => {if (msg.type()==='error' || msg.type()==='warning' || msg.text().includes('ARC-NEXT Trace')) console.log('ARC browser '+msg.type()+': '+msg.text().slice(0,450));});
               const menu = () => load(game, newest);
               const clip = {x:789,y:86,width:100,height:100};
               const center = [50.25,49.75];
@@ -459,7 +482,7 @@ jobs:
                 assert.equal(Object.keys(r.rewards??{}).length,0);
               }
               assert.deepEqual(errors,[]);
-              console.log('Exact production Web bundle: Depot payout and Floodway unlock survived the immediate refresh; one receipt and one reward.');
+              console.log('Diagnostic Web bundle: Depot payout and Floodway unlock survived the immediate refresh; one receipt and one reward.');
             } finally { await browser.close(); }
           })().catch(e => { console.error(e); process.exitCode=1; });
           NODE
