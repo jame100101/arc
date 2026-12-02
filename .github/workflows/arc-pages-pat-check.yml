@@ -1,0 +1,35 @@
+name: ARC Pages credential check
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-pages-pat-check.yml']
+
+permissions: {}
+
+jobs:
+  check:
+    if: github.repository == 'jame100101/arc' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify ARC Pages credential without changing any refs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ARC_PAGES_TOKEN }}
+          GH_PROMPT_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo "::error::ARC_PAGES_TOKEN is not available to this job."
+            exit 1
+          fi
+          if ! gh api user --silent; then
+            echo "::error::GitHub did not accept the saved credential."
+            exit 1
+          fi
+          if [[ "$(gh api repos/jame100101/arc --jq '.permissions.push // false')" != true ]]; then
+            echo "::error::GitHub did not report push permission for this repository."
+            exit 1
+          fi
+          gh api repos/jame100101/arc/git/ref/heads/gh-pages --silent
+          echo "Credential accepted and gh-pages is readable. This check did not write or deploy."
