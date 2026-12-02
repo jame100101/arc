@@ -234,7 +234,9 @@ jobs:
               await newPage.mouse.click(268,358); // new menu: human at the same resolution
               const newSave = await awaitProfile(newPage, p => p.character_id === 'human');
               assert.equal(newSave.profile.generation, oldSave.profile.generation + 1);
-              assert.equal(newSave.raw.backup, oldSave.raw.main, 'new write must preserve old main as backup');
+              // ProfileStore parses and reserializes backup JSON, which may change 1 to 1.0.
+              assert.deepEqual(JSON.parse(newSave.raw.backup), oldSave.profile,
+                'new write must preserve all old main values as backup');
               for (const [key, value] of Object.entries(oldSave.profile)) {
                 if (!['generation','character_id'].includes(key)) assert.deepEqual(newSave.profile[key],value,key);
               }
