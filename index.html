@@ -109,9 +109,34 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":34304860,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":34301148,"index.wasm":37700666},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
+
+function arcStartExclusive(start) {
+    return new Promise((resolve, reject) => {
+        if (!navigator.locks || typeof navigator.locks.request !== 'function') {
+            reject('浏览器不支持存档保护。请用支持 Web Locks 的浏览器通过 HTTPS 打开。');
+            return;
+        }
+        navigator.locks.request('arc-web-userfs-v1', {mode: 'exclusive', ifAvailable: true}, async (lock) => {
+            if (!lock) {
+                reject('ARC 已在另一个标签页运行。关闭它后，再刷新此页。');
+                return;
+            }
+            try {
+                await start();
+                resolve();
+            } catch (error) {
+                reject(error);
+            }
+            // The document owns the lock even after initialization. Destroying
+            // the document releases it; never release while the FS may be live.
+            await new Promise(() => {});
+        }).catch(reject);
+    });
+}
+
 
 (function () {
 	const statusOverlay = document.getElementById('status');
@@ -197,7 +222,7 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
+		arcStartExclusive(() => engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
@@ -207,7 +232,7 @@ const engine = new Engine(GODOT_CONFIG);
 					statusProgress.removeAttribute('max');
 				}
 			},
-		}).then(() => {
+		})).then(() => {
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
