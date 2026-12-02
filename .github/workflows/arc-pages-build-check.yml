@@ -314,16 +314,25 @@ jobs:
                 } finally { await game.keyboard.up(key); }
                 await game.waitForTimeout(220);
               }
-              async function locate(marker) {
+              async function locate(marker, stop = null) {
                 const m=await until('live minimap objective', async()=> {
                   const m=await mapPixels();
+                  // Settlement hides the minimap. Stop steering only after a
+                  // durable success receipt and actual pointer release agree.
+                  if (stop && !await locked()) {
+                    const raw = await read(game);
+                    if (raw.main && stop(JSON.parse(raw.main))) return {settled:true};
+                  }
                   return m.n>=4 && m.green>=2 ? m : null;
-                },4000);
+                },stop?14000:4000);
+                if (m.settled) return null;
                 return [marker[0]-(m.x-center[0])/1.875,marker[1]-(m.y-center[1])/1.875];
               }
-              async function steer(name, target, marker, tolerance=.82) {
+              async function steer(name, target, marker, tolerance=.82, stop=null) {
                 for (let i=0;i<21;i++) {
-                  const [x,z]=await locate(marker);
+                  const coords=await locate(marker,stop);
+                  if (!coords) { console.log('Settlement replaced the live minimap at '+name); return; }
+                  const [x,z]=coords;
                   const dx=target[0]-x,dz=target[1]-z;
                   if(Math.max(Math.abs(dx),Math.abs(dz))<=tolerance) {
                     console.log('Minimap reached '+name+' near '+x.toFixed(2)+','+z.toFixed(2));
@@ -373,7 +382,7 @@ jobs:
               const [xe,ze]=await locate(exit);
               assert.ok(Math.abs(xe)<1.0);
               await hold('w',Math.round((ze+11)*235));
-              await steer('exit center',[0,-11],exit,.78);
+              await steer('exit center',[0,-11],exit,.78,hasManifest);
               const paid=await awaitProfile(game,hasManifest);
               console.log('Depot paid exactly one manifest at generation '+paid.profile.generation);
               assert.equal(Object.keys(paid.profile.receipts).length,1);
