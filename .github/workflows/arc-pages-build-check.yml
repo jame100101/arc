@@ -1,4 +1,4 @@
-name: ARC Pages build preflight
+name: ARC Pages gated preview
 'on':
   push:
     branches: ['development/arc-campaign']
@@ -44,7 +44,7 @@ jobs:
           sha256sum index.html index.pck index.wasm
           git init -q --object-format=sha1
           git -c core.autocrlf=false add -f -- .
-          echo "Output tree: $(git write-tree)"
+          git write-tree | tee "$RUNNER_TEMP/arc-tested-tree"
           chrome="$(command -v google-chrome || command -v google-chrome-stable)"
           "$chrome" --version
           export ARC_CHROME="$chrome"
@@ -470,3 +470,37 @@ jobs:
           })().catch(e => { console.error(e); process.exitCode=1; });
           NODE
           node "$qa/returning.cjs"
+      - name: Publish only the browser-verified review build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ARC_PAGES_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = jame100101/arc
+          test "$GITHUB_REF" = refs/heads/development/arc-campaign
+          : "${GH_TOKEN:?ARC Pages permission is unavailable}"
+          cd "$RUNNER_TEMP/arc-web"
+          sha256sum -c SHA256SUMS.txt
+          test -z "$(find . -path './.git' -prune -o -type l -print)"
+          git -c core.autocrlf=false add -f -- .
+          tree="$(git write-tree)"
+          test "$tree" = "$(cat "$RUNNER_TEMP/arc-tested-tree")"
+          git ls-files -z | python3 -c '
+          import sys
+          files = {p.decode() for p in sys.stdin.buffer.read().split(b"\0") if p}
+          expected = {".nojekyll", "SHA256SUMS.txt", "THIRD_PARTY.md", "index.html", "index.pck", "index.js", "index.png", "index.wasm", "index.audio.worklet.js", "index.audio.position.worklet.js"}
+          assert expected <= files
+          assert files - expected and all(p.startswith("licenses/") for p in files - expected)
+          '
+          old=16c1444e9d0435ad8a59207c5edf2082d6b90921
+          remote=https://github.com/jame100101/arc.git
+          git fetch --no-tags --depth=1 "$remote" refs/heads/gh-pages
+          test "$(git rev-parse FETCH_HEAD)" = "$old"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          commit="$(git commit-tree "$tree" -p "$old" -m 'Publish verified ARC Web preview (6b51eda)')"
+          test "$(git rev-parse "$commit^{tree}")" = "$tree"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' -c credential.interactive=never push "$remote" "$commit:refs/heads/gh-pages"
+          test "$(git ls-remote "$remote" refs/heads/gh-pages | cut -f1)" = "$commit"
+          echo "Pages branch commit: $commit"
+          sha256sum index.html index.pck index.wasm
