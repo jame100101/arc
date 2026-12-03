@@ -253,7 +253,7 @@ jobs:
               try: game.wait(timeout=8)
               except subprocess.TimeoutExpired: game.kill(); game.wait(timeout=10)
           def launch(pipe, target_log):
-              return subprocess.Popen([install/"ARC.exe","--windowed","--resolution","960x600",
+              return subprocess.Popen([install/"ARC.exe","--windowed","--resolution","800x500",
                                        "--audio-driver","Dummy","--verbose","--log-file",target_log],
                                       cwd=install,env=env,stdout=pipe,stderr=pipe)
           def minimap():
@@ -356,7 +356,10 @@ jobs:
                   point, other=wait_for(lambda:identify_pair(expected),30,"minimap green player and supply A")
                   assert math.dist(point,expected)<1.7, point
                   start_point=point
-                  for step in range(18):
+                  previous=None
+                  measured_speed=None
+                  zero_streak=0
+                  for step in range(22):
                       point,other=wait_for(lambda:identify_pair(expected),12,"supply A still visible during walk")
                       x,z=point[0]-1.3,point[1]
                       print("Visible minimap supply-A offset from actor, metres",round(point[0],2),round(point[1],2),flush=True)
@@ -367,9 +370,23 @@ jobs:
                       select_x=(abs(x)>=abs(z) or small>big*.66) and abs(x)>.3
                       select_z=(abs(z)>=abs(x) or small>big*.66) and abs(z)>.3
                       keys=([0x44 if x>0 else 0x41] if select_x else [])+([0x53 if z>0 else 0x57] if select_z else [])
-                      seconds=min(.64,max(.21,math.hypot(x,z)*.24))
+                      if previous:
+                          prior,seconds=previous
+                          metres=math.dist(point,prior)
+                          if metres>.35:
+                              pace=metres/seconds
+                              measured_speed=pace if measured_speed is None else .55*pace+.45*measured_speed
+                              zero_streak=0
+                          else:
+                              zero_streak+=1
+                      assert zero_streak<=5, "Map remained stationary despite five longer input intervals"
+                      raw=.8 if measured_speed is None else math.hypot(x,z)/max(.06,measured_speed)*.50
+                      cap=2.1 if math.hypot(x,z)<2 else 6.5
+                      seconds=min(cap,max(.30,raw)*(1.6**min(4,zero_streak)))
+                      previous=(point,seconds)
+                      print("WASD held seconds",round(seconds,2),"observed movement per wall-clock second",measured_speed,flush=True)
                       move_keys(keys,seconds)
-                      travelled=min(math.hypot(x,z),seconds*3.6)/math.sqrt(len(keys))
+                      travelled=min(math.hypot(x,z),seconds*(measured_speed or .35))/math.sqrt(len(keys))
                       expected=(point[0]-(int(0x44 in keys)-int(0x41 in keys))*travelled,
                                 point[1]-(int(0x53 in keys)-int(0x57 in keys))*travelled)
                   else: raise RuntimeError("No verified normal WASD approach to supply A")
