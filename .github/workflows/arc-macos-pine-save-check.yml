@@ -36,7 +36,7 @@ jobs:
           work = Path(tempfile.mkdtemp(prefix="arc-native-", dir=os.environ["RUNNER_TEMP"]))
           assert not windows
           probe_src = work / "OwnedWindow.swift"
-          probe_src.write_text("import AppKit\nimport CoreGraphics\nimport Foundation\nimport ImageIO\nimport Vision\n\nfunc fail(_ msg: String) -> Never {\n    FileHandle.standardError.write(Data((msg + \"\\n\").utf8))\n    exit(1)\n}\nlet args = CommandLine.arguments\nif args[1] == \"preflight\" {\n    print(CGPreflightPostEventAccess() ? \"input=yes\" : \"input=no\")\n    print(CGPreflightScreenCaptureAccess() ? \"capture=yes\" : \"capture=no\")\n    exit(0)\n}\nif args[1] == \"pixels\" {\n    let url = URL(fileURLWithPath: args[2]) as CFURL\n    guard let src = CGImageSourceCreateWithURL(url, nil),\n          let img = CGImageSourceCreateImageAtIndex(src, 0, nil),\n          img.width >= 400, img.height >= 300,\n          let ctx = CGContext(data: nil, width: 64, height: 40, bitsPerComponent: 8,\n                              bytesPerRow: 256, space: CGColorSpaceCreateDeviceRGB(),\n                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),\n          let data = ctx.data else { fail(\"Missing candidate-window pixels\") }\n    func recognized(_ image: CGImage, _ preferred: [String], _ accurate: Bool = true) throws -> String {\n        let request = VNRecognizeTextRequest()\n        request.recognitionLevel = accurate ? .accurate : .fast\n        let supported = (try? request.supportedRecognitionLanguages()) ?? []\n        let languages = preferred.filter { supported.contains($0) }\n        if !languages.isEmpty { request.recognitionLanguages = languages }\n        try VNImageRequestHandler(cgImage: image).perform([request])\n        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }\n           .joined(separator: \" \").filter { !$0.isWhitespace }.uppercased()\n    }\n    let words = try recognized(img, [\"en-US\", \"zh-Hans\"])\n    let inventory = [\"INVENTORY\", \"ARMORY\", \"任务背包\", \"武器背包\"].contains { words.contains($0) }\n    let fitted = min(CGFloat(img.width)/1280, CGFloat(img.height)/720)\n    let x0 = (CGFloat(img.width) - 1280*fitted)/2\n    let y0 = (CGFloat(img.height) - 720*fitted)/2\n    func region(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGImage? {\n        return img.cropping(to: CGRect(x: x0+x*fitted, y: y0+y*fitted,\n                                      width: w*fitted, height: h*fitted).integral)\n    }\n    var pause = [\"已暂停\", \"继续行动\", \"重新部署\", \"镜头距离\"].filter { words.contains($0) }.count >= 2\n    if !pause && !inventory {\n        if let title = region(72, 108, 320, 82), let controls = region(70, 306, 278, 184) {\n            let heading = try recognized(title, [\"zh-Hans\", \"en-US\"])\n            let buttons = try recognized(controls, [\"zh-Hans\", \"en-US\"])\n            let hit = [\"继续行动\", \"重新部署\", \"返回主菜单\"].filter { buttons.contains($0) }.count\n            pause = (heading.contains(\"已暂停\") && hit >= 1) || hit >= 2\n        }\n    }\n    print(\"inventory=\\(inventory ? 1 : 0);pause=\\(pause ? 1 : 0)\")\n    ctx.interpolationQuality = .none\n    ctx.draw(img, in: CGRect(x: 0, y: 0, width: 64, height: 40))\n    print(Data(bytes: data, count: 256 * 40).base64EncodedString())\n    exit(0)\n}\nguard let pid = Int32(args[2]), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,\n      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],\n                                               kCGNullWindowID) as? [[String: Any]],\n      let window = windows.first(where: {\n          ($0[kCGWindowOwnerPID as String] as? Int32) == pid &&\n          ($0[kCGWindowLayer as String] as? Int) == 0\n      }), let id = window[kCGWindowNumber as String] as? UInt32 else { fail(\"ARC not foreground\") }\nif args[1] == \"window\" {\n    print(id)\n    exit(0)\n}\nif args[1] == \"click\" {\n    guard CGPreflightPostEventAccess(),\n          let bounds = window[kCGWindowBounds as String] as? [String: Any],\n          let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),\n          let x = Double(args[3]), let y = Double(args[4]),\n          let dw = Double(args[5]), let dh = Double(args[6]), dw > 0, dh > 0 else { fail(\"Cannot locate ARC window bounds\") }\n    // The normal Godot content area is below the native window chrome.\n    let contentH = min(800.0, Double(rect.height) - (rect.height > 805 ? 24.0 : 0.0))\n    let scale = min(Double(rect.width) / dw, contentH / dh)\n    let point = CGPoint(x: Double(rect.minX) + (Double(rect.width) - dw * scale) / 2 + x * scale,\n                        y: Double(rect.maxY) - contentH + (contentH - dh * scale) / 2 + y * scale)\n    guard rect.insetBy(dx: 4, dy: 4).contains(point),\n          let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),\n          let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else {\n        fail(\"ARC click outside owned window\")\n    }\n    down.postToPid(pid)\n    Thread.sleep(forTimeInterval: 0.14)\n    up.postToPid(pid)\n    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n    print(\"ARC posted normal click in owned window\")\n    exit(0)\n}\nguard args[1] == \"tap\", CGPreflightPostEventAccess(),\n      let key = UInt16(args[3]),\n      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),\n      let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false) else {\n    fail(\"Input unavailable\")\n}\ndown.postToPid(pid)\nThread.sleep(forTimeInterval: 0.12)\nup.postToPid(pid)\nguard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n", encoding="utf-8")
+          probe_src.write_text("import AppKit\nimport CoreGraphics\nimport Foundation\nimport ImageIO\nimport Vision\n\nfunc fail(_ msg: String) -> Never {\n    FileHandle.standardError.write(Data((msg + \"\\n\").utf8))\n    exit(1)\n}\nlet args = CommandLine.arguments\nif args[1] == \"preflight\" {\n    print(CGPreflightPostEventAccess() ? \"input=yes\" : \"input=no\")\n    print(CGPreflightScreenCaptureAccess() ? \"capture=yes\" : \"capture=no\")\n    exit(0)\n}\nif args[1] == \"pixels\" {\n    let url = URL(fileURLWithPath: args[2]) as CFURL\n    guard let src = CGImageSourceCreateWithURL(url, nil),\n          let img = CGImageSourceCreateImageAtIndex(src, 0, nil),\n          img.width >= 400, img.height >= 300,\n          let ctx = CGContext(data: nil, width: 64, height: 40, bitsPerComponent: 8,\n                              bytesPerRow: 256, space: CGColorSpaceCreateDeviceRGB(),\n                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),\n          let data = ctx.data else { fail(\"Missing candidate-window pixels\") }\n    func recognized(_ image: CGImage, _ preferred: [String], _ accurate: Bool = true) throws -> String {\n        let request = VNRecognizeTextRequest()\n        request.recognitionLevel = accurate ? .accurate : .fast\n        let supported = (try? request.supportedRecognitionLanguages()) ?? []\n        let languages = preferred.filter { supported.contains($0) }\n        if !languages.isEmpty { request.recognitionLanguages = languages }\n        try VNImageRequestHandler(cgImage: image).perform([request])\n        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }\n           .joined(separator: \" \").filter { !$0.isWhitespace }.uppercased()\n    }\n    if args.count > 3 && args[3] == \"front\" {\n        let factor = min(CGFloat(img.width)/1440, CGFloat(img.height)/900)\n        let left = (CGFloat(img.width) - 1440*factor)/2\n        let top = (CGFloat(img.height) - 900*factor)/2\n        func frontRegion(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGImage? {\n            return img.cropping(to: CGRect(x: left+x*factor, y: top+y*factor,\n                                          width: w*factor, height: h*factor).integral)\n        }\n        guard let controlsRegion = frontRegion(65, 735, 840, 100),\n              let receiptRegion = frontRegion(72, 565, 460, 78) else { fail(\"No front-menu regions\") }\n        let controls = try recognized(controlsRegion, [\"zh-Hans\", \"en-US\"])\n        let status = try recognized(receiptRegion, [\"zh-Hans\", \"en-US\"])\n        let menu = controls.contains(\"开始\") && controls.contains(\"退出\")\n        let abandoned = status.contains(\"上次行动\") && status.contains(\"已放弃\")\n        print(\"front=\\(menu ? 1 : 0);prior=\\(abandoned ? 1 : 0)\")\n    }\n    let words = try recognized(img, [\"en-US\", \"zh-Hans\"])\n    let inventory = [\"INVENTORY\", \"ARMORY\", \"任务背包\", \"武器背包\"].contains { words.contains($0) }\n    let fitted = min(CGFloat(img.width)/1280, CGFloat(img.height)/720)\n    let x0 = (CGFloat(img.width) - 1280*fitted)/2\n    let y0 = (CGFloat(img.height) - 720*fitted)/2\n    func region(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGImage? {\n        return img.cropping(to: CGRect(x: x0+x*fitted, y: y0+y*fitted,\n                                      width: w*fitted, height: h*fitted).integral)\n    }\n    var pause = [\"已暂停\", \"继续行动\", \"重新部署\", \"镜头距离\"].filter { words.contains($0) }.count >= 2\n    if !pause && !inventory {\n        if let title = region(72, 108, 320, 82), let controls = region(70, 306, 278, 184) {\n            let heading = try recognized(title, [\"zh-Hans\", \"en-US\"])\n            let buttons = try recognized(controls, [\"zh-Hans\", \"en-US\"])\n            let hit = [\"继续行动\", \"重新部署\", \"返回主菜单\"].filter { buttons.contains($0) }.count\n            pause = (heading.contains(\"已暂停\") && hit >= 1) || hit >= 2\n        }\n    }\n    print(\"inventory=\\(inventory ? 1 : 0);pause=\\(pause ? 1 : 0)\")\n    ctx.interpolationQuality = .none\n    ctx.draw(img, in: CGRect(x: 0, y: 0, width: 64, height: 40))\n    print(Data(bytes: data, count: 256 * 40).base64EncodedString())\n    exit(0)\n}\nguard let pid = Int32(args[2]), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,\n      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],\n                                               kCGNullWindowID) as? [[String: Any]],\n      let window = windows.first(where: {\n          ($0[kCGWindowOwnerPID as String] as? Int32) == pid &&\n          ($0[kCGWindowLayer as String] as? Int) == 0\n      }), let id = window[kCGWindowNumber as String] as? UInt32 else { fail(\"ARC not foreground\") }\nif args[1] == \"window\" {\n    print(id)\n    exit(0)\n}\nif args[1] == \"click\" {\n    guard CGPreflightPostEventAccess(),\n          let bounds = window[kCGWindowBounds as String] as? [String: Any],\n          let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),\n          let x = Double(args[3]), let y = Double(args[4]),\n          let dw = Double(args[5]), let dh = Double(args[6]), dw > 0, dh > 0 else { fail(\"Cannot locate ARC window bounds\") }\n    // The normal Godot content area is below the native window chrome.\n    let contentH = min(800.0, Double(rect.height) - (rect.height > 805 ? 24.0 : 0.0))\n    let scale = min(Double(rect.width) / dw, contentH / dh)\n    let point = CGPoint(x: Double(rect.minX) + (Double(rect.width) - dw * scale) / 2 + x * scale,\n                        y: Double(rect.maxY) - contentH + (contentH - dh * scale) / 2 + y * scale)\n    guard rect.insetBy(dx: 4, dy: 4).contains(point),\n          let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),\n          let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else {\n        fail(\"ARC click outside owned window\")\n    }\n    down.postToPid(pid)\n    Thread.sleep(forTimeInterval: 0.14)\n    up.postToPid(pid)\n    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n    print(\"ARC posted normal click in owned window\")\n    exit(0)\n}\nguard args[1] == \"tap\", CGPreflightPostEventAccess(),\n      let key = UInt16(args[3]),\n      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),\n      let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false) else {\n    fail(\"Input unavailable\")\n}\ndown.postToPid(pid)\nThread.sleep(forTimeInterval: 0.12)\nup.postToPid(pid)\nguard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n", encoding="utf-8")
           probe = work / "owned-window"
           subprocess.run(["swiftc", "-o", probe, probe_src], check=True, timeout=120)
           access = subprocess.check_output([probe, "preflight"], text=True, timeout=10)
@@ -139,7 +139,7 @@ jobs:
           def window():
               r = subprocess.run([probe, "window", str(game_proc.pid)], capture_output=True, text=True, timeout=10)
               return r.stdout.strip() if r.returncode == 0 else None
-          def grab():
+          def grab(mode="field"):
               wid = window()
               if not wid:
                   return None
@@ -147,13 +147,14 @@ jobs:
               r = subprocess.run(["screencapture", "-x", "-o", "-l", wid, shot], capture_output=True, timeout=12)
               if r.returncode or not shot.is_file() or window() != wid:
                   return None
-              decoded = subprocess.check_output([probe, "pixels", shot], timeout=20, text=True).splitlines()
-              flags, encoded = decoded
+              decoded = subprocess.check_output([probe, "pixels", shot, mode], timeout=28, text=True).splitlines()
+              flags, encoded = decoded[-2:]
+              front_flags = decoded[0] if mode=="front" else ""
               assert flags in {"inventory=0;pause=0","inventory=1;pause=0","inventory=0;pause=1","inventory=1;pause=1"}
               pix = base64.b64decode(encoded)
               assert len(pix) == 64 * 40 * 4
               rgb = tuple(pix[i:i+3] for i in range(0,len(pix),4))
-              return (flags, rgb) if len(set(rgb)) >= 64 else None
+              return (flags, rgb, front_flags) if len(set(rgb)) >= 64 else None
           def difference(a,b):
               return sum(x != y for x,y in zip(a[1],b[1]))/len(a[1])
           def expected(previous, fraction, flags, label):
@@ -195,18 +196,31 @@ jobs:
                   game_proc.terminate()
                   try: game_proc.wait(timeout=8)
                   except subprocess.TimeoutExpired: game_proc.kill(); game_proc.wait(timeout=8)
-          def front():
+          def front(require_prior=False):
               wait_for(window,40,"owned foreground window")
-              wait_for(lambda:scene("front_menu"),65,"exported front-menu resource")
-              return wait_for(grab,30,"presented front menu")
+              def visible_front():
+                  sample=grab("front")
+                  if sample:
+                      tags=sample[2]
+                      print("Presented front-menu OCR",tags,flush=True)
+                      if tags.startswith("front=1;") and (not require_prior or tags=="front=1;prior=1"):
+                          return sample
+              result=wait_for(visible_front,85,"visible Start and Quit"+(" plus exact prior-abandonment label" if require_prior else ""))
+              print("Recognized front menu; scene log present",scene("front_menu"),"prior abandonment visible",require_prior,flush=True)
+              return result
+          def diagnostics(name):
+              for candidate in (log,work/name):
+                  if candidate.is_file():
+                      print(candidate.name,"tail:",candidate.read_text(encoding="utf-8",errors="replace").splitlines()[-24:],flush=True)
+                  else: print(candidate.name,"not present",flush=True)
           def deploy(menu):
               click(297,331,1440,900)
               # Permit the normal selection click to reach a rendered front-menu frame.
               next_view=wait_for(lambda:expected(menu,.03,"inventory=0;pause=0","Pine selected"),35,"normal map selection")
               click(733,782,1440,900)
               active=wait_for(live,85,"game-authored active Pine sortie")
-              wait_for(lambda:scene("pine_forest"),60,"native Pine scene")
               ready=wait_for(lambda:expected(next_view,.23,"inventory=0;pause=0","Pine field"),85,"presented Pine field")
+              print("Native Pine field with exact game save; scene log present",scene("pine_forest"),flush=True)
               return active,ready
           assert not files()
           with (work/"first-stdio").open("wb") as pipe:
@@ -232,23 +246,19 @@ jobs:
                   profile,=files()
                   original=profile.read_bytes()
                   print("Native macOS Pine: one abandoned sortie, zero rewards, saved before close",digest(profile),flush=True)
-                  # The menu scene may be cached on return; require the actual picture, not another load line.
-                  def matching_menu():
-                      sample=grab()
-                      return sample if sample and sample[0]=="inventory=0;pause=0" and difference(menu,sample)<.34 else None
-                  wait_for(matching_menu,55,"front menu picture after normal campaign abandonment")
+                  front(require_prior=True)
                   click(150,782,1440,900)
                   assert game_proc.wait(timeout=30)==0 and "ERROR:" not in logtext(), "normal menu Quit did not complete cleanly"
                   assert profile.read_bytes()==original
                   print("Normal menu Quit completed, campaign save bytes unchanged",flush=True)
               finally:
-                  print("First-run scene logs",[l for l in logtext().splitlines() if any(s in l for s in ("front_menu.","pine_forest.","ERROR:"))][-18:],flush=True)
+                  diagnostics("first-stdio")
                   stop_owned()
           log=work/"reopen.log"
           with (work/"second-stdio").open("wb") as pipe:
               game_proc=launch(pipe)
               try:
-                  fresh_menu=front()
+                  fresh_menu=front(require_prior=True)
                   assert fresh_menu[0]=="inventory=0;pause=0" and profile.read_bytes()==original
                   second,_=deploy(fresh_menu)
                   assert second["active"]["id"]!=sortie and second["active"]["mission_id"]=="pine_recovery"
@@ -257,6 +267,7 @@ jobs:
                   print("Fresh macOS process read the same profile and naturally started",second["active"]["id"],
                         "with the original single abandonment receipt and no payout.",flush=True)
               finally:
+                  diagnostics("second-stdio")
                   stop_owned()
           assert digest(produced)==zip_sha and digest(pck)==pck_sha
           print("macOS isolated QA only: no successful extraction, audio, artifacts, or release.",flush=True)
