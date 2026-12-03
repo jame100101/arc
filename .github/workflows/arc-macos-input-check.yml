@@ -162,8 +162,13 @@ jobs:
               subprocess.run([probe, "tap", str(game_proc.pid), str(key)], check=True, timeout=10)
           def logtext():
               return log.read_text(encoding="utf-8",errors="replace") if log.exists() else ""
-          def training_loaded():
-              return any("/field_run.scn" in l and "Loading resource" in l for l in logtext().splitlines())
+          import re
+          training_scene = re.compile(
+              r"^Loading resource: res://(?:[^/\n]+/)*(?:export-[0-9a-f]+-)?field_run\.(?:scn|tscn)$",
+              re.MULTILINE,
+          )
+          def training_loaded(since=0):
+              return bool(training_scene.search(logtext()[since:]))
           with (work/"stdio").open("wb") as pipe:
               game_proc = subprocess.Popen([game,"--windowed","--resolution","960x600","--audio-driver","Dummy",
                                             "--verbose","--log-file",log],cwd=install,env=env,stdout=pipe,stderr=pipe)
@@ -174,8 +179,9 @@ jobs:
                       wait_for(lambda: "front_menu.scn" in logtext(),30,"front menu scene")
                       time.sleep(2)
                   assert not training_loaded(), "Training loaded before test input"
+                  before_enter = len(logtext())
                   tap(36)
-                  wait_for(training_loaded,60,"training after standard Enter")
+                  wait_for(lambda: training_loaded(before_enter),60,"training after standard Enter")
                   print("macOS posted Enter to the foreground ARC PID; exported training scene loaded.",flush=True)
                   if snapshot_allowed:
                       field = wait_for(lambda:modified(menu,.22),25,"presented field")
