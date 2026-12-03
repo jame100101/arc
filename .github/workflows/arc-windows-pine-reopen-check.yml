@@ -300,19 +300,29 @@ jobs:
               game=launch(pipe,log)
               try:
                   wait_for(our_foreground,35,"owned reopened window")
-                  def reopened_menu():
-                      return re.search(r"(?m)^Loading resource: res://[^\n]*(?:/|-)front_menu\.(?:tscn|scn)$",logfile()) and not cursor_is_captured()
-                  wait_for(reopened_menu,26,"actual reopened front-menu scene and released cursor")
                   def expected_reopen_frame():
                       sample=grab()
                       return sample if sample and delta(menu,sample)<.35 else None
-                  reopened_sample=wait_for(expected_reopen_frame,25,"presented front menu matching the original client")
-                  print("New process presented the front-menu client; save checked against its pre-close bytes.",flush=True)
+                  # Require the real menu's rendered client, not whether --verbose
+                  # happens to name its scene after startup in a separate log.
+                  wait_for(expected_reopen_frame,35,"first presented matching front menu after restart")
+                  wait_for(expected_reopen_frame,12,"second presented matching front menu after restart")
                   assert state()==done and profile.read_bytes()==prior
+                  print("Reopened native menu with byte-identical abandonment save.",flush=True)
+                  click_design(297,331,1440,900)
+                  click_design(733,782,1440,900)
+                  def redeployed():
+                      v=pine_active()
+                      return v if v and v["active"]["id"]!=sortie_id else None
+                  next_sortie=wait_for(redeployed,55,"fresh Pine sortie from the reopened menu")
+                  assert next_sortie["receipts"]==done["receipts"]
+                  assert next_sortie["unlocked_missions"]==done["unlocked_missions"]
+                  assert not next_sortie["stash"] and not next_sortie["completed_missions"]
+                  print("Second process redeployed",next_sortie["active"]["id"],
+                        "and retained the original sole no-reward abandonment",sortie_id,flush=True)
                   close()
-                  assert profile.read_bytes()==prior
               finally:
                   stop_if_running()
           assert digest(bundle_path)==zip_sha and digest(pck)==pck_sha
-          print("Same archive and profile reopened with one unchanged abandonment and no payout. No successful extraction, audio, artifacts, or release.",flush=True)
+          print("Same archive reopened and redeployed with one unchanged abandonment and no payout. No successful extraction, audio, artifacts, or release.",flush=True)
           PY
