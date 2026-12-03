@@ -1,0 +1,528 @@
+name: ARC macOS Pine extraction (no publication) (no publication)
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-macos-pine-extraction-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  macos-pine-extraction:
+    if: github.repository == 'jame100101/arc' && github.ref == 'refs/heads/development/arc-campaign' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+      - name: Run the actual native export on this cloud runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          py=python3
+          if ! "$py" --version; then py=python; fi
+          "$py" - <<'PY'
+          import hashlib, os, platform, shutil, subprocess, tempfile, time
+          import urllib.request, zipfile
+          from pathlib import Path
+
+          windows = os.environ["RUNNER_OS"] == "Windows"
+          assert windows or os.environ["RUNNER_OS"] == "macOS"
+          source = "6b51edaaf7af4eccdbb488e298fa3a526af02b06"
+          project = Path(os.environ["GITHUB_WORKSPACE"])
+          assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() == source
+          work = Path(tempfile.mkdtemp(prefix="arc-native-", dir=os.environ["RUNNER_TEMP"]))
+          assert not windows
+          probe_src = work / "OwnedWindow.swift"
+          probe_src.write_text("import AppKit\nimport CoreGraphics\nimport Foundation\nimport ImageIO\nimport Vision\n\nfunc fail(_ msg: String) -> Never {\n    FileHandle.standardError.write(Data((msg + \"\\n\").utf8))\n    exit(1)\n}\nlet args = CommandLine.arguments\nif args[1] == \"preflight\" {\n    print(CGPreflightPostEventAccess() ? \"input=yes\" : \"input=no\")\n    print(CGPreflightScreenCaptureAccess() ? \"capture=yes\" : \"capture=no\")\n    exit(0)\n}\nif args[1] == \"map\" {\n    let url = URL(fileURLWithPath: args[2]) as CFURL\n    guard let source = CGImageSourceCreateWithURL(url, nil),\n          let img = CGImageSourceCreateImageAtIndex(source, 0, nil),\n          let cs = CGColorSpace(name: CGColorSpace.sRGB),\n          let ctx = CGContext(data: nil, width: 800, height: 500, bitsPerComponent: 8,\n                              bytesPerRow: 3200, space: cs,\n                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),\n          let data = ctx.data else { fail(\"No image data\") }\n    ctx.interpolationQuality = .none\n    ctx.draw(img, in: CGRect(x: 0, y: 0, width: 800, height: 500))\n    let bytes = data.assumingMemoryBound(to: UInt8.self)\n    var crop = Data()\n    // Sample the minimap's center and visible 60-design-pixel radius at 800x500.\n    for y in 76...150 {\n        let k = (y*800+662)*4\n        crop.append(bytes.advanced(by:k), count: 75*4)\n    }\n    print(crop.base64EncodedString())\n    exit(0)\n}\nif args[1] == \"pixels\" {\n    let url = URL(fileURLWithPath: args[2]) as CFURL\n    guard let src = CGImageSourceCreateWithURL(url, nil),\n          let img = CGImageSourceCreateImageAtIndex(src, 0, nil),\n          img.width >= 400, img.height >= 300,\n          let ctx = CGContext(data: nil, width: 256, height: 160, bitsPerComponent: 8,\n                              bytesPerRow: 1024, space: CGColorSpaceCreateDeviceRGB(),\n                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),\n          let data = ctx.data else { fail(\"Missing candidate-window pixels\") }\n    func recognized(_ image: CGImage, _ preferred: [String], _ accurate: Bool = true) throws -> String {\n        let request = VNRecognizeTextRequest()\n        request.recognitionLevel = accurate ? .accurate : .fast\n        let supported = (try? request.supportedRecognitionLanguages()) ?? []\n        let languages = preferred.filter { supported.contains($0) }\n        if !languages.isEmpty { request.recognitionLanguages = languages }\n        try VNImageRequestHandler(cgImage: image).perform([request])\n        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }\n           .joined(separator: \" \").filter { !$0.isWhitespace }.uppercased()\n    }\n    if args.count > 3 && args[3] == \"front\" {\n        let factor = min(CGFloat(img.width)/1440, CGFloat(img.height)/900)\n        let left = (CGFloat(img.width) - 1440*factor)/2\n        let top = (CGFloat(img.height) - 900*factor)/2\n        func frontRegion(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGImage? {\n            return img.cropping(to: CGRect(x: left+x*factor, y: top+y*factor,\n                                          width: w*factor, height: h*factor).integral)\n        }\n        guard let controlsRegion = frontRegion(65, 735, 840, 100),\n              let receiptRegion = frontRegion(72, 565, 460, 78) else { fail(\"No front-menu regions\") }\n        let controls = try recognized(controlsRegion, [\"zh-Hans\", \"en-US\"])\n        let status = try recognized(receiptRegion, [\"zh-Hans\", \"en-US\"])\n        let menu = controls.contains(\"开始\") && controls.contains(\"退出\")\n        let abandoned = status.contains(\"上次行动\") && status.contains(\"已放弃\")\n        print(\"front=\\(menu ? 1 : 0);prior=\\(abandoned ? 1 : 0)\")\n    }\n    let words = try recognized(img, [\"en-US\", \"zh-Hans\"])\n    let inventory = [\"INVENTORY\", \"ARMORY\", \"任务背包\", \"武器背包\"].contains { words.contains($0) }\n    let fitted = min(CGFloat(img.width)/1280, CGFloat(img.height)/720)\n    let x0 = (CGFloat(img.width) - 1280*fitted)/2\n    let y0 = (CGFloat(img.height) - 720*fitted)/2\n    func region(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGImage? {\n        return img.cropping(to: CGRect(x: x0+x*fitted, y: y0+y*fitted,\n                                      width: w*fitted, height: h*fitted).integral)\n    }\n    var pause = [\"已暂停\", \"继续行动\", \"重新部署\", \"镜头距离\"].filter { words.contains($0) }.count >= 2\n    if !pause && !inventory {\n        if let title = region(72, 108, 320, 82), let controls = region(70, 306, 278, 184) {\n            let heading = try recognized(title, [\"zh-Hans\", \"en-US\"])\n            let buttons = try recognized(controls, [\"zh-Hans\", \"en-US\"])\n            let hit = [\"继续行动\", \"重新部署\", \"返回主菜单\"].filter { buttons.contains($0) }.count\n            pause = (heading.contains(\"已暂停\") && hit >= 1) || hit >= 2\n        }\n    }\n    print(\"inventory=\\(inventory ? 1 : 0);pause=\\(pause ? 1 : 0)\")\n    ctx.interpolationQuality = .none\n    ctx.draw(img, in: CGRect(x: 0, y: 0, width: 256, height: 160))\n    print(Data(bytes: data, count: 1024 * 160).base64EncodedString())\n    exit(0)\n}\nguard let pid = Int32(args[2]), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,\n      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],\n                                               kCGNullWindowID) as? [[String: Any]],\n      let window = windows.first(where: {\n          ($0[kCGWindowOwnerPID as String] as? Int32) == pid &&\n          ($0[kCGWindowLayer as String] as? Int) == 0\n      }), let id = window[kCGWindowNumber as String] as? UInt32 else { fail(\"ARC not foreground\") }\nif args[1] == \"window\" {\n    print(id)\n    exit(0)\n}\nif args[1] == \"hold\" {\n    guard CGPreflightPostEventAccess(), let seconds = Double(args[3]), seconds > 0, seconds <= 25 else { fail(\"Invalid input interval\") }\n    let keys = args.dropFirst(4).compactMap(UInt16.init)\n    guard !keys.isEmpty, keys.allSatisfy({ [0, 1, 2, 13, 14].contains(Int($0)) }) else { fail(\"Only ARC movement and interact keys\") }\n    let downs = keys.compactMap { CGEvent(keyboardEventSource: nil, virtualKey: $0, keyDown: true) }\n    let ups = keys.compactMap { CGEvent(keyboardEventSource: nil, virtualKey: $0, keyDown: false) }\n    guard downs.count == keys.count, ups.count == keys.count else { fail(\"Key event unavailable\") }\n    downs.forEach { $0.postToPid(pid) }\n    Thread.sleep(forTimeInterval: seconds)\n    ups.reversed().forEach { $0.postToPid(pid) }\n    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n    exit(0)\n}\nguard args[1] == \"tap\", CGPreflightPostEventAccess(),\n      let key = UInt16(args[3]),\n      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),\n      let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false) else {\n    fail(\"Input unavailable\")\n}\nif args.count > 4 && args[4] == \"shift\" {\n    down.flags = .maskShift\n    up.flags = .maskShift\n}\ndown.postToPid(pid)\nThread.sleep(forTimeInterval: 0.12)\nup.postToPid(pid)\nguard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n", encoding="utf-8")
+          probe = work / "owned-window"
+          subprocess.run(["swiftc", "-o", probe, probe_src], check=True, timeout=120)
+          access = subprocess.check_output([probe, "preflight"], text=True, timeout=10)
+          print("Normal runner permissions, no changes or prompts:", access.strip(), flush=True)
+          assert "input=yes" in access, "Runner does not allow macOS keyboard event posting"
+          snapshot_allowed = "capture=yes" in access
+          base = "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/"
+          kind, expected = (
+              ("win64.exe.zip", "e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90")
+              if windows else ("macos.universal.zip", "30630f3e9b11e10b35c1f90ba8814185dcec43fae1a48345159be7552c64bfe8")
+          )
+          print("Native runner:", platform.platform(), platform.machine(), flush=True)
+
+          def download(suffix, sha):
+              name = "Godot_v4.6.3-stable_" + suffix
+              item = work / name
+              with urllib.request.urlopen(base + name, timeout=90) as response, item.open("wb") as output:
+                  shutil.copyfileobj(response, output)
+              with item.open("rb") as stream:
+                  assert hashlib.file_digest(stream, "sha256").hexdigest() == sha, name
+              print("Verified", name, flush=True)
+              return item
+
+          editor_zip = download(kind, expected)
+          bundle = download("export_templates.tpz", "3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8")
+          if windows:
+              with zipfile.ZipFile(editor_zip) as z:
+                  z.extractall(work / "editor")
+              editor, = (work / "editor").rglob("*_console.exe")
+              templates = Path(os.environ["APPDATA"]) / "Godot/export_templates/4.6.3.stable"
+              template_names = ["windows_release_x86_64.exe", "windows_release_x86_64_console.exe"]
+          else:
+              subprocess.run(["ditto", "-x", "-k", editor_zip, work / "editor"], check=True)
+              editor, = (work / "editor").glob("*.app/Contents/MacOS/Godot")
+              templates = Path.home() / "Library/Application Support/Godot/export_templates/4.6.3.stable"
+              template_names = ["macos.zip"]
+          templates.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(bundle) as z:
+              for name in ["version.txt", *template_names]:
+                  with z.open("templates/" + name) as entry, (templates / name).open("wb") as output:
+                      shutil.copyfileobj(entry, output)
+          assert subprocess.check_output([editor, "--version"], text=True, timeout=20).strip() == "4.6.3.stable.official.7d41c59c4"
+
+          def capture(label, command, cwd, require_clean=True):
+              logfile = work / (label + ".log")
+              started = time.monotonic()
+              with logfile.open("wb") as output:
+                  p = subprocess.run(command, cwd=cwd, stdout=output, stderr=subprocess.STDOUT, timeout=180)
+              text = logfile.read_text(encoding="utf-8", errors="replace")
+              print(label, "native exit", p.returncode, "seconds", round(time.monotonic() - started, 2), flush=True)
+              print("\n".join(text.splitlines()[-12:]), flush=True)
+              if require_clean:
+                  assert p.returncode == 0 and "ERROR:" not in text, label
+              return p.returncode, text
+
+          capture("import", [editor, "--headless", "--path", project, "--import"], project)
+          export = work / "export"
+          export.mkdir()
+          produced = export / ("ARC.exe" if windows else "ARC-app.zip")
+          capture("export", [editor, "--headless", "--path", project, "--export-release",
+                             "Windows x64" if windows else "macOS Universal", produced], project)
+          install = work / "clean-install"
+          install.mkdir()
+          if windows:
+              shutil.copy2(produced, install / "ARC.exe")
+              shutil.copy2(export / "ARC.pck", install / "ARC.pck")
+              game, pck = install / "ARC.exe", install / "ARC.pck"
+          else:
+              subprocess.run(["ditto", "-x", "-k", produced, install], check=True)
+              game, = (p for p in install.glob("*.app/Contents/MacOS/*") if p.is_file())
+              pck, = install.glob("*.app/Contents/Resources/*.pck")
+              subprocess.run(["codesign", "--verify", "--deep", "--strict", game.parents[2]], check=True)
+              print("macOS local signature verified; not notarization or downloaded-app Gatekeeper clearance.", flush=True)
+          with pck.open("rb") as stream:
+              print("Native candidate PCK SHA256", hashlib.file_digest(stream, "sha256").hexdigest(), flush=True)
+          import base64
+          def digest(path):
+              with path.open("rb") as f:
+                  return hashlib.file_digest(f, "sha256").hexdigest()
+
+          with zipfile.ZipFile(produced) as z:
+              assert z.testzip() is None
+          zip_sha, pck_sha = digest(produced), digest(pck)
+          print("Runner-local QA ZIP SHA256", zip_sha, "PCK SHA256", pck_sha, flush=True)
+          tmp_home = work / "home"
+          tmp_home.mkdir()
+          env = dict(os.environ, HOME=str(tmp_home))
+          log = work / "game.log"
+          shot = work / "owned-window.png"
+          def wait_for(f, timeout, label):
+              deadline = time.monotonic() + timeout
+              while time.monotonic() < deadline:
+                  result = f()
+                  if result:
+                      return result
+                  if game_proc.poll() is not None:
+                      raise RuntimeError(f"ARC exited while waiting for {label}")
+                  time.sleep(.4)
+              raise RuntimeError(f"Timed out waiting for {label}")
+          def window():
+              r = subprocess.run([probe, "window", str(game_proc.pid)], capture_output=True, text=True, timeout=10)
+              return r.stdout.strip() if r.returncode == 0 else None
+          def grab(mode="field"):
+              wid = window()
+              if not wid:
+                  return None
+              shot.unlink(missing_ok=True)
+              r = subprocess.run(["screencapture", "-x", "-o", "-l", wid, shot], capture_output=True, timeout=12)
+              if r.returncode or not shot.is_file() or window() != wid:
+                  return None
+              decoded = subprocess.check_output([probe, "pixels", shot, mode], timeout=28, text=True).splitlines()
+              flags, encoded = decoded[-2:]
+              front_flags = decoded[0] if mode=="front" else ""
+              assert flags in {"inventory=0;pause=0","inventory=1;pause=0","inventory=0;pause=1","inventory=1;pause=1"}
+              pix = base64.b64decode(encoded)
+              assert len(pix) == 256 * 160 * 4
+              rgb = tuple(pix[i:i+3] for i in range(0,len(pix),4))
+              return (flags, rgb, front_flags) if len(set(rgb)) >= 64 else None
+          def difference(a,b):
+              return sum(x != y for x,y in zip(a[1],b[1]))/len(a[1])
+          def expected(previous, fraction, flags, label):
+              sample = grab()
+              if sample:
+                  distance = difference(previous,sample)
+                  print(label, sample[0], "pixel-difference", round(distance,3), flush=True)
+                  if sample[0] == flags and distance > fraction:
+                      return sample
+          def tap(key, shift=False):
+              assert window(), "No foreground ARC window for input"
+              command=[probe, "tap", str(game_proc.pid), str(key)]
+              if shift: command.append("shift")
+              subprocess.run(command, check=True, timeout=10)
+          def tab(count=1, reverse=False):
+              for _ in range(count):
+                  tap(48,shift=reverse)
+                  time.sleep(.55)
+          def logtext():
+              return log.read_text(encoding="utf-8",errors="replace") if log.exists() else ""
+          import json,re
+          assert snapshot_allowed, "Runner window capture required"
+          def scene(name,since=0):
+              return bool(re.search(r"(?m)^Loading resource: res://[^\n]*(?:/|-)"+name+r"\.(?:scn|tscn)$",logtext()[since:]))
+          def files():
+              found=list(tmp_home.rglob("arc_campaign_v1.json"))
+              assert len(found)<=1, "more than one isolated campaign save"
+              return found
+          def state():
+              found=files()
+              if not found: return None
+              try: return json.loads(found[0].read_bytes())
+              except (ValueError,OSError): return None
+          def live():
+              v=state()
+              return v if v and v.get("active",{}).get("mission_id")=="pine_recovery" else None
+          def launch(pipe):
+              return subprocess.Popen([game,"--windowed","--resolution","1280x800","--audio-driver","Dummy",
+                                       "--verbose","--log-file",log],cwd=install,env=env,stdout=pipe,stderr=pipe)
+          def stop_owned():
+              if game_proc.poll() is None:
+                  game_proc.terminate()
+                  try: game_proc.wait(timeout=8)
+                  except subprocess.TimeoutExpired: game_proc.kill(); game_proc.wait(timeout=8)
+          def front(require_prior=False):
+              wait_for(window,40,"owned foreground window")
+              def visible_front():
+                  sample=grab("front")
+                  if sample:
+                      tags=sample[2]
+                      print("Presented front-menu OCR",tags,flush=True)
+                      if (require_prior and tags.endswith(";prior=1")) or (not require_prior and tags.startswith("front=1;")):
+                          return sample
+              result=wait_for(visible_front,85,"visible Start and Quit"+(" plus exact prior-abandonment label" if require_prior else ""))
+              print("Recognized front menu; scene log present",scene("front_menu"),"prior abandonment visible",require_prior,flush=True)
+              return result
+          def diagnostics(name):
+              for candidate in (log,work/name):
+                  if candidate.is_file():
+                      print(candidate.name,"tail:",candidate.read_text(encoding="utf-8",errors="replace").splitlines()[-24:],flush=True)
+                  else: print(candidate.name,"not present",flush=True)
+          def deploy(menu):
+              # The native source wires Start -> Quit -> Training -> Pine.
+              tab(3)
+              tap(36)
+              next_view=wait_for(lambda:expected(menu,.03,"inventory=0;pause=0","Pine selected"),35,"normal keyboard map selection")
+              tab(3,reverse=True)
+              tap(36)
+              active=wait_for(live,85,"game-authored active Pine sortie")
+              ready=wait_for(lambda:expected(next_view,.23,"inventory=0;pause=0","Pine field"),85,"presented Pine field")
+              print("Native Pine field with exact game save; scene log present",scene("pine_forest"),flush=True)
+              return active,ready
+          def minimap(texture=False):
+              wid=window()
+              if not wid: return None
+              shot.unlink(missing_ok=True)
+              attempt=subprocess.run(["screencapture","-x","-o","-l",wid,shot],capture_output=True,timeout=12)
+              if attempt.returncode or not shot.is_file() or window()!=wid: return None
+              raw=base64.b64decode(subprocess.check_output([probe,"map",shot],timeout=12))
+              n,rad,scale=75,37,.625
+              assert len(raw)==n*n*4
+              red=set(); pale=set(); green=0; luminance=bytearray(n*n)
+              for y in range(n):
+                  for x in range(n):
+                      k=y*n+x
+                      r,g,b=raw[k*4:k*4+3]
+                      luminance[k]=(r+2*g+b)//4
+                      if (x-rad)**2+(y-rad)**2<(rad-2)**2:
+                          if r>=184 and 62<=g<=161 and 58<=b<=156 and r-g>=49 and abs(g-b)<=21:
+                              red.add((x,y))
+                          if min(r,g,b)>=205 and max(r,g,b)-min(r,g,b)<=16:
+                              pale.add((x,y))
+                      if abs(x-rad)<=4 and abs(y-rad)<=4 and g>=200 and 114<=r<=194 and b<=105:
+                          green+=1
+              if green<3: return None
+              clusters=[]
+              while red:
+                  group=[red.pop()]
+                  for x,y in group:
+                      for dx in range(-4,5):
+                          for dy in (-1,0,1):
+                              q=x+dx,y+dy
+                              if q in red: red.remove(q);group.append(q)
+                  if len(group)>=5:
+                      xs,ys=zip(*group)
+                      if max(xs)-min(xs)<=7 and max(ys)-min(ys)<=6:
+                          clusters.append(((min(xs)+max(xs))/2-37.375,(min(ys)+max(ys))/2-37.125,len(group)))
+              result=(scale,clusters,{(x-37.375,y-37.125) for x,y in pale})
+              return (*result,(n,luminance)) if texture else result
+          def hold(keys,seconds):
+              assert window()
+              subprocess.run([probe,"hold",str(game_proc.pid),str(seconds),*map(str,keys)],check=True,timeout=seconds+12)
+              time.sleep(.35)
+          def move_keys(keys,secs):
+              native={0x41:0,0x53:1,0x44:2,0x57:13}
+              hold([native[key] for key in keys],secs)
+          import math, base64
+          def identify_pair(expected):
+              v=minimap()
+              if not v: return None
+              scale,clusters=v[:2]
+              factor=2.5*scale
+              points=[(x/factor,y/factor) for x,y,n in clusters]
+              scored=[(math.dist(c,expected),c) for c in points]
+              scored.sort()
+              if not scored or scored[0][0]>3.5 or (len(scored)>1 and scored[1][0]-scored[0][0]<1):
+                  print("Supply A not locked from visible minimap",expected,points,flush=True)
+                  return None
+              winner=scored[0][1]
+              return winner, (winner[0]+.2,winner[1]-6.3)
+          def landmark(kind,expected):
+              v=minimap()
+              if not v: return None
+              scale,red,pale=v
+              factor=2.5*scale
+              if kind!="red":
+                  pale={c for c in pale if math.dist((c[0]/factor,c[1]/factor),expected)<=4.5}
+              if kind=="red":
+                  points=[(x/factor,y/factor) for x,y,n in red]
+              else:
+                  # Group only compact pale objective drawings, not text or terrain streaks.
+                  points=[]
+                  while pale:
+                      group=[pale.pop()]
+                      for x,y in group:
+                          for dx in (-2,-1,0,1,2):
+                              for dy in (-1,0,1):
+                                  j=(x+dx,y+dy)
+                                  if j in pale: pale.remove(j);group.append(j)
+                      if len(group)<4: continue
+                      xx,yy=zip(*group)
+                      if max(xx)-min(xx)<=10*scale and max(yy)-min(yy)<=10*scale:
+                          points.append(((max(xx)+min(xx))*.5/factor,(max(yy)+min(yy))*.5/factor))
+              scores=sorted((math.dist(c,expected),c) for c in points)
+              if not scores or scores[0][0]>2.8 or (len(scores)>1 and scores[1][0]-scores[0][0]<.48):
+                  if kind!="red": print("Pale landmark candidates",[(round(d,2),c) for d,c in scores[:4]],"near",expected,flush=True)
+                  return None
+              return scores[0][1]
+          def walk_from_visible(label, kind, expected, relative_target, radius=.74):
+              previous=None
+              pace=.22
+              zeros=0
+              for _ in range(25):
+                  mark=wait_for(lambda:landmark(kind,expected),18,label+" landmark")
+                  dx,dz=mark[0]+relative_target[0],mark[1]+relative_target[1]
+                  rem=math.hypot(dx,dz)
+                  print(label,"rendered anchor",*[round(v,2) for v in mark],"remaining",round(rem,2),flush=True)
+                  if rem<radius: return mark
+                  if previous:
+                      old,seconds=previous
+                      moved=math.dist(mark,old)
+                      if moved>.31:
+                          pace=.55*(moved/seconds)+.45*pace
+                          zeros=0
+                      else: zeros+=1
+                  assert zeros<=5,label+" no stable observed movement"
+                  small,big=sorted((abs(dx),abs(dz)))
+                  tx=(abs(dx)>=abs(dz) or small>big*.66) and abs(dx)>.29
+                  tz=(abs(dz)>=abs(dx) or small>big*.66) and abs(dz)>.29
+                  keys=([0x44 if dx>0 else 0x41] if tx else [])+([0x53 if dz>0 else 0x57] if tz else [])
+                  cap=2.3 if rem<2 else (4.0 if kind=="paper" else 6.5)
+                  seconds=min(cap,max(.28,rem/max(.06,pace)*.49)*(1.5**min(4,zeros)))
+                  previous=(mark,seconds)
+                  move_keys(keys,seconds)
+                  rate=min(rem,seconds*pace)/math.sqrt(len(keys))
+                  expected=(mark[0]-(int(0x44 in keys)-int(0x41 in keys))*rate,
+                            mark[1]-(int(0x53 in keys)-int(0x57 in keys))*rate)
+              raise RuntimeError(label+" did not reach normal approach")
+          def terrain_shift(old,new):
+              n,a=old; m,b=new
+              assert n==m and len(a)==len(b)==n*n
+              center=n//2
+              # Use textured samples on the outer annulus, not the moving
+              # player dot, heading triangle, compass, or marker pixels.
+              candidates=[]
+              low,high=(center-16)**2,(center-9)**2
+              if high<=low: return None
+              for y in range(9,n-10,2):
+                  for x in range(9,n-10,2):
+                      rad=(x-center)**2+(y-center)**2
+                      if not low<=rad<=high: continue
+                      k=y*n+x
+                      hx=a[k+1]-a[k-1]; hy=a[k+n]-a[k-n]
+                      if 5<=abs(hx)+abs(hy)<=75:
+                          candidates.append((x,y,hx,hy))
+              if len(candidates)<26: return None
+              scores=[]
+              for dy in range(-7,8):
+                  for dx in range(-7,8):
+                      loss=0
+                      for x,y,hx,hy in candidates:
+                          j=(y+dy)*n+x+dx
+                          loss+=min(28,abs(hx-(b[j+1]-b[j-1]))+abs(hy-(b[j+n]-b[j-n])))
+                      scores.append((loss/len(candidates),dx,dy))
+              scores.sort()
+              cost,dx,dy=scores[0]
+              rival=scores[1][0]
+              if cost>13 or (rival-cost)<.7 or abs(dx)==7 or abs(dy)==7:
+                  print("Texture alignment indeterminate",len(candidates),scores[:3],flush=True)
+                  return None
+              return dx,dy,cost
+          def traverse_texture(label,desired, radius, visual_confirm=False):
+              now=wait_for(lambda:minimap(texture=True),16,label+" initial visible map")
+              observed=(float(desired[0]),float(desired[1]))
+              offset=(0.0,0.0)
+              pace=.20
+              zeros=0
+              for _ in range(30):
+                  dx,dz=observed
+                  remain=math.hypot(dx,dz)
+                  print(label,"map-derived target delta",round(dx,3),round(dz,3),flush=True)
+                  if remain<=radius: return offset
+                  sm,lg=sorted((abs(dx),abs(dz)))
+                  tx=(abs(dx)>=abs(dz) or sm>lg*.66) and abs(dx)>.31
+                  tz=(abs(dz)>=abs(dx) or sm>lg*.66) and abs(dz)>.31
+                  keys=([0x44 if dx>0 else 0x41] if tx else [])+([0x53 if dz>0 else 0x57] if tz else [])
+                  seconds=min(4.8 if remain>2 else 2.5,max(.32,remain/max(.07,pace)*.42)*(1.25**zeros))
+                  move_keys(keys,seconds)
+                  after=wait_for(lambda:minimap(texture=True),16,label+" refreshed map")
+                  moved=terrain_shift(now[3],after[3])
+                  if not moved:
+                      again=wait_for(lambda:minimap(texture=True),12,label+" second map")
+                      moved=terrain_shift(now[3],again[3]); after=again
+                  assert moved is not None,label+" insufficient rendered terrain anchor confidence"
+                  xdelta,zdelta=moved[0]/(2.5*now[0]),moved[1]/(2.5*now[0])
+                  distance=math.hypot(xdelta,zdelta)
+                  if distance>=.42:
+                      zeros=0
+                      pace=.6*pace+.4*distance/seconds
+                  else: zeros+=1
+                  assert zeros<=6,label+" no visible progress from actual keys"
+                  observed=(dx+xdelta,dz+zdelta)
+                  offset=(offset[0]+xdelta,offset[1]+zdelta)
+                  now=after
+              raise RuntimeError(label+" total bounded traversal exhausted")
+          def confirm_action(sortie_id, action, prior):
+              def committed():
+                  v=live()
+                  if not v or v["active"]["id"]!=sortie_id: return None
+                  actions=v["active"].get("interactions",[])
+                  return actions if action in actions else None
+              actual=wait_for(committed,25,"persisted interaction "+action)
+              assert actual==[*prior,action], (actual,prior,action)
+              print("Same sortie, naturally persisted interaction",action,flush=True)
+              return actual
+          assert not files()
+          with (work/"first-stdio").open("wb") as pipe:
+              game_proc=launch(pipe)
+              try:
+                  menu=front()
+                  active,screen=deploy(menu)
+                  sortie_id=active["active"]["id"]
+                  assert not active["receipts"] and not active["stash"]
+                  print("Native macOS successful-route candidate, original save",sortie_id,flush=True)
+                  expected=(-2.44,-5.65)
+                  point, other=wait_for(lambda:identify_pair(expected),30,"minimap green player and supply A")
+                  assert math.dist(point,expected)<1.7, point
+                  start_point=point
+                  previous=None
+                  measured_speed=None
+                  zero_streak=0
+                  for step in range(22):
+                      point,other=wait_for(lambda:identify_pair(expected),12,"supply A still visible during walk")
+                      x,z=point[0]-1.3,point[1]
+                      print("Visible minimap supply-A offset from actor, metres",round(point[0],2),round(point[1],2),flush=True)
+                      # A normal E is valid from any visible side within production reach.
+                      # This conservative horizontal screen gate is not acceptance: the
+                      # marker must disappear and the exact action must persist below.
+                      if math.hypot(*point)<=1.80:
+                          print("Supply A inside E attempt radius", round(math.hypot(*point),2), flush=True)
+                          break
+                      # Only use both axes together for roughly diagonal moves.
+                      small,big=sorted((abs(x),abs(z)))
+                      select_x=(abs(x)>=abs(z) or small>big*.66) and abs(x)>.3
+                      select_z=(abs(z)>=abs(x) or small>big*.66) and abs(z)>.3
+                      keys=([0x44 if x>0 else 0x41] if select_x else [])+([0x53 if z>0 else 0x57] if select_z else [])
+                      if previous:
+                          prior,seconds=previous
+                          metres=math.dist(point,prior)
+                          if metres>.35:
+                              pace=metres/seconds
+                              measured_speed=pace if measured_speed is None else .55*pace+.45*measured_speed
+                              zero_streak=0
+                          else:
+                              zero_streak+=1
+                      assert zero_streak<=5, "Map remained stationary despite five longer input intervals"
+                      raw=.8 if measured_speed is None else math.hypot(x,z)/max(.06,measured_speed)*.50
+                      cap=2.1 if math.hypot(x,z)<2 else 6.5
+                      seconds=min(cap,max(.30,raw)*(1.6**min(4,zero_streak)))
+                      previous=(point,seconds)
+                      print("WASD held seconds",round(seconds,2),"observed movement per wall-clock second",measured_speed,flush=True)
+                      move_keys(keys,seconds)
+                      travelled=min(math.hypot(x,z),seconds*(measured_speed or .35))/math.sqrt(len(keys))
+                      expected=(point[0]-(int(0x44 in keys)-int(0x41 in keys))*travelled,
+                                point[1]-(int(0x53 in keys)-int(0x57 in keys))*travelled)
+                  else: raise RuntimeError("No verified normal WASD approach to supply A")
+                  assert math.dist(point,start_point)>3, "No actual displacement"
+                  def a_seen():
+                      v=minimap()
+                      ground=2.5*v[0] if v else 0
+                      return v and any(math.dist(c[:2],tuple(z*ground for z in point))<=2.6 for c in v[1])
+                  wait_for(a_seen,8,"A glyph remains visible before input")
+                  hold([14],.18)
+                  def pickup_map():
+                      v=minimap()
+                      if not v: return None
+                      scale,clusters=v[:2]
+                      predicted_a=tuple(x*2.5*scale for x in point)
+                      predicted_b=tuple(x*2.5*scale for x in other)
+                      near_a=any(math.dist(c[:2],predicted_a)<=2.6 for c in clusters)
+                      near_b=any(math.dist(c[:2],predicted_b)<=2.6 for c in clusters)
+                      print("After E, map A/B pixels",near_a,near_b,flush=True)
+                      return not near_a and near_b
+                  wait_for(pickup_map,22,"supply A marker disappears while B remains after normal E")
+                  wait_for(pickup_map,10,"second new map read confirms only A removed")
+                  actions=confirm_action(sortie_id,"supply_a",[])
+                  # Keep the still-visible red B glyph as a reference for the battery approach.
+                  b=walk_from_visible("Battery approach","red",other,(-2.0,3.3))
+                  hold([14],.18)
+                  actions=confirm_action(sortie_id,"battery",actions)
+                  b=walk_from_visible("Supply B approach","red",b,(-1.4,0))
+                  hold([14],.18)
+                  actions=confirm_action(sortie_id,"supply_b",actions)
+                  console_offset=(b[0]+3.5,b[1]-8.2)
+                  observed=landmark("paper",console_offset)
+                  if observed and math.dist(observed,console_offset)<1.35: console_offset=observed
+                  displacement=traverse_texture("Console approach",(console_offset[0]-1.3,console_offset[1]),.77)
+                  cxy=(console_offset[0]+displacement[0],console_offset[1]+displacement[1])
+                  assert window()
+                  hold([14],22)
+                  actions=confirm_action(sortie_id,"console",actions)
+                  exit_offset=(cxy[0]-.96,cxy[1]-3.15)
+                  traverse_texture("Extraction zone",exit_offset,1.1)
+                  def extracted():
+                      v=state()
+                      if not v or v.get("active"): return None
+                      receipt=v["receipts"].get(sortie_id,{})
+                      return v if receipt.get("mission_id")=="pine_recovery" and receipt.get("outcome")=="extracted" else None
+                  result=wait_for(extracted,120,"same-sortie successful extraction before any process close")
+                  assert len(result["receipts"])==1 and result["stash"].get("pine_recovery_token")==1
+                  assert result["receipts"][sortie_id]["rewards"].get("pine_recovery_token")==1
+                  assert "pine_recovery" in result["completed_missions"] and "pine_relay" in result["unlocked_missions"]
+                  profile,=files()
+                  print("Confirmed natural first clearance before closing: exactly one Pine reward, relay unlocked; save",digest(profile),flush=True)
+                  assert "ERROR:" not in logtext()
+              finally:
+                  diagnostics("first-stdio")
+                  stop_owned()
+          assert digest(produced)==zip_sha and digest(pck)==pck_sha
+          print("Cloud native QA only: no post-extraction reopen, audio or public release.",flush=True)
+          PY
