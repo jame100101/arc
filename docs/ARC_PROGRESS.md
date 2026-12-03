@@ -1302,3 +1302,9 @@ not target-system timing or video.
 - 试玩：https://jame100101.github.io/arc/ 。游戏源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`；Pages 提交 `1e1ca45f11abc8d070b966099bd397897f93a7d7`。构建与复验后推送 46957704008；GitHub Pages 部署 46958935432 成功。main、v0.0 不变。
 - 正式 Godot 4.6.3 单线程 Web 包，220 项已核，限训练场、仓库、泄洪渠，不含松林、山脊或诊断探针。云 Chrome 软件 WebGL 经正常浏览器键鼠操作完成仓库供电、开门、调度、撤离，按下一关，实际看到泄洪渠入口后立即刷新，仓库成功回执和唯一奖励保留；同源旧版角色档迁移及双标签保存保护通过。
 - 云浏览器打开线上地址并看到实画菜单；独立从线上下载核对 HTML、PCK、WASM，和验收包 SHA-256 一致。线上 PCK SHA-256 `9f365167aa3105429ff3dce37db5219e8701191f56505b9727ecfd5e4d046350`。整条路线是在同一包上线前验收，不称线上全关、全战役、实体设备或 Windows/macOS 原生发行验收。
+
+
+### 2026-12-03 · 桌面候选归档与原生无窗口启动
+- 固定游戏源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`、Godot 4.6.3。云 Linux 归档任务 46993901117 检查 Windows x64 PE、macOS arm64/x86_64 通用 Mach-O、ZIP CRC，以及两包各 22 项许可文件。共享 PCK 为 66,442,368 B，SHA-256 `a2c46656b63fd6b989c206f3e9b321781432918fbd357333e96f5bcabff5fcf9`；从包独立提取的 PCK 通过 Linux 无窗口启动检查。此任务未上传 ZIP。
+- 云端原生任务 47000255850 在 Windows Server 2022 AMD64 与 macOS 15.8.2 arm64 分别重新导出，实际运行各自的桌面应用无窗口入口，按 180 帧退出，退出码 0，运行日志无 ERROR；macOS 本地 codesign 核验通过，并非公证或下载后的 Gatekeeper 验收。Windows PCK SHA-256 `a0b4a12b4e508259a456a15f7cc69eb4f6d40e5e4ed5e0f1e7e9bd8d03ef0cb2`，macOS `7480277b2604ddd77fc8a5d34ee1d3772e25f6d6c93aa35f745bc419aa31885c`。三种 PCK 字节不同，不能把本次运行与上述归档或将来下载包合并成一次验收。
+- 下一门槛是冻结、保留同一候选 ZIP 对，核对 ZIP 和内含 PCK 后，在相应云端系统用正常入口、画面和输入验证安装、出击与结算。仍未验证原生图形游玩、Intel Mac 执行、最终下载与签名限制，不发布桌面完整版。GitHub Pages 与既有版本不变。
