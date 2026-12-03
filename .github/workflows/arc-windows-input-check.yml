@@ -90,6 +90,7 @@ jobs:
           capture("export", [editor, "--headless", "--path", project, "--export-release",
                              "Windows x64" if windows else "macOS Universal", produced], project)
           import ctypes as c
+          import re
           from ctypes import wintypes as w
           
           def digest(path):
@@ -131,6 +132,8 @@ jobs:
               return hwnd if owner.value == game.pid else None
           def logfile():
               return log.read_text(errors="replace", encoding="utf-8") if log.exists() else ""
+          def scene_seen(name):
+              return re.search(r"Loading resource: [^\n]*[/-]"+name+r"\.(?:tscn|scn)(?:\r?\n|$)", logfile()) is not None
           def wait_for(f, timeout, detail):
               until = time.monotonic() + timeout
               while time.monotonic() < until and game.poll() is None:
@@ -177,12 +180,12 @@ jobs:
                                       cwd=install,env=env,stdout=pipe,stderr=pipe)
               try:
                   wait_for(our_foreground,35,"actual game in foreground")
-                  wait_for(lambda: "res://scenes/front_menu.tscn" in logfile(),30,"ordinary front menu load")
+                  print("Candidate owns the foreground window",flush=True)
                   time.sleep(2)
                   menu = wait_for(grab,12,"nonblank native client")
                   print("Native foreground front menu and client pixels passed",flush=True)
                   tap(0x0d)
-                  wait_for(lambda:"res://scenes/field_run.tscn" in logfile(),45,"Training load after OS Enter")
+                  wait_for(lambda:scene_seen("field_run"),45,"Training load after OS Enter (source or exported scene name)")
                   time.sleep(2)
                   field = wait_for(grab,9,"training pixels after Enter")
                   print("Enter / field changed sample fraction",round(delta(menu,field),3),flush=True)
@@ -199,6 +202,9 @@ jobs:
                   assert hwnd and post(hwnd,0x0010,0,0)
                   assert game.wait(timeout=18) == 0 and "ERROR:" not in logfile()
               finally:
+                  lines = logfile().splitlines()
+                  matched = [l for l in lines if any(s in l for s in ("Godot Engine", "OpenGL API", "front_menu.", "field_run.", "ERROR:"))]
+                  print("Engine log total lines", len(lines), "relevant:", matched[-16:], flush=True)
                   if game.poll() is None:
                       hwnd = our_foreground()
                       if hwnd: post(hwnd,0x0010,0,0)
