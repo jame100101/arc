@@ -1,0 +1,115 @@
+name: ARC native cloud launch check (no publication)
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-native-launch-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  native-launch:
+    if: github.repository == 'jame100101/arc' && github.ref == 'refs/heads/development/arc-campaign' && github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+      - name: Run the actual native export on this cloud runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          py=python3
+          if ! "$py" --version; then py=python; fi
+          "$py" - <<'PY'
+          import hashlib, os, platform, shutil, subprocess, tempfile, time
+          import urllib.request, zipfile
+          from pathlib import Path
+
+          windows = os.environ["RUNNER_OS"] == "Windows"
+          assert windows or os.environ["RUNNER_OS"] == "macOS"
+          source = "6b51edaaf7af4eccdbb488e298fa3a526af02b06"
+          project = Path(os.environ["GITHUB_WORKSPACE"])
+          assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() == source
+          work = Path(tempfile.mkdtemp(prefix="arc-native-", dir=os.environ["RUNNER_TEMP"]))
+          base = "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/"
+          kind, expected = (
+              ("win64.exe.zip", "e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90")
+              if windows else ("macos.universal.zip", "30630f3e9b11e10b35c1f90ba8814185dcec43fae1a48345159be7552c64bfe8")
+          )
+          print("Native runner:", platform.platform(), platform.machine(), flush=True)
+
+          def download(suffix, sha):
+              name = "Godot_v4.6.3-stable_" + suffix
+              item = work / name
+              with urllib.request.urlopen(base + name, timeout=90) as response, item.open("wb") as output:
+                  shutil.copyfileobj(response, output)
+              with item.open("rb") as stream:
+                  assert hashlib.file_digest(stream, "sha256").hexdigest() == sha, name
+              print("Verified", name, flush=True)
+              return item
+
+          editor_zip = download(kind, expected)
+          bundle = download("export_templates.tpz", "3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8")
+          if windows:
+              with zipfile.ZipFile(editor_zip) as z:
+                  z.extractall(work / "editor")
+              editor, = (work / "editor").rglob("*_console.exe")
+              templates = Path(os.environ["APPDATA"]) / "Godot/export_templates/4.6.3.stable"
+              template_names = ["windows_release_x86_64.exe", "windows_release_x86_64_console.exe"]
+          else:
+              subprocess.run(["ditto", "-x", "-k", editor_zip, work / "editor"], check=True)
+              editor, = (work / "editor").glob("*.app/Contents/MacOS/Godot")
+              templates = Path.home() / "Library/Application Support/Godot/export_templates/4.6.3.stable"
+              template_names = ["macos.zip"]
+          templates.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(bundle) as z:
+              for name in ["version.txt", *template_names]:
+                  with z.open("templates/" + name) as entry, (templates / name).open("wb") as output:
+                      shutil.copyfileobj(entry, output)
+          assert subprocess.check_output([editor, "--version"], text=True, timeout=20).strip() == "4.6.3.stable.official.7d41c59c4"
+
+          def capture(label, command, cwd, require_clean=True):
+              logfile = work / (label + ".log")
+              started = time.monotonic()
+              with logfile.open("wb") as output:
+                  p = subprocess.run(command, cwd=cwd, stdout=output, stderr=subprocess.STDOUT, timeout=180)
+              text = logfile.read_text(encoding="utf-8", errors="replace")
+              print(label, "native exit", p.returncode, "seconds", round(time.monotonic() - started, 2), flush=True)
+              print("\n".join(text.splitlines()[-12:]), flush=True)
+              if require_clean:
+                  assert p.returncode == 0 and "ERROR:" not in text, label
+              return p.returncode, text
+
+          capture("import", [editor, "--headless", "--path", project, "--import"], project)
+          export = work / "export"
+          export.mkdir()
+          produced = export / ("ARC.exe" if windows else "ARC-app.zip")
+          capture("export", [editor, "--headless", "--path", project, "--export-release",
+                             "Windows x64" if windows else "macOS Universal", produced], project)
+          install = work / "clean-install"
+          install.mkdir()
+          if windows:
+              shutil.copy2(produced, install / "ARC.exe")
+              shutil.copy2(export / "ARC.pck", install / "ARC.pck")
+              game, pck = install / "ARC.exe", install / "ARC.pck"
+          else:
+              subprocess.run(["ditto", "-x", "-k", produced, install], check=True)
+              game, = (p for p in install.glob("*.app/Contents/MacOS/*") if p.is_file())
+              pck, = install.glob("*.app/Contents/Resources/*.pck")
+              subprocess.run(["codesign", "--verify", "--deep", "--strict", game.parents[2]], check=True)
+              print("macOS local signature verified; not notarization or downloaded-app Gatekeeper clearance.", flush=True)
+          with pck.open("rb") as stream:
+              print("Native candidate PCK SHA256", hashlib.file_digest(stream, "sha256").hexdigest(), flush=True)
+          user_log = work / "startup.log"
+          capture("native-headless", [game, "--headless", "--log-file", user_log, "--quit-after", "180"], install)
+          runtime_text = user_log.read_text(encoding="utf-8", errors="replace")
+          assert "Godot Engine v4.6.3.stable.official.7d41c59c4" in runtime_text and "ERROR:" not in runtime_text
+          print("Native packaged process booted and exited in headless mode. No graphical gameplay, user OS install, or publication.", flush=True)
+          PY
