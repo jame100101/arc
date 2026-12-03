@@ -281,7 +281,7 @@ jobs:
                       if (x-rad)**2+(y-rad)**2<(rad-2)**2:
                           if r>=184 and 62<=g<=161 and 58<=b<=156 and r-g>=49 and abs(g-b)<=21:
                               red.add((x,y))
-                          if min(r,g,b)>=205 and max(r,g,b)-min(r,g,b)<=16:
+                          if min(r,g,b)>=188 and max(r,g,b)-min(r,g,b)<=19:
                               pale.add((x,y))
                       if abs(x-rad)<=4 and abs(y-rad)<=4 and green(r,g,b): center_hits+=1
               if center_hits<3:
@@ -334,6 +334,7 @@ jobs:
               else:
                   # Group only compact pale objective drawings, not text or terrain streaks.
                   points=[]
+                  samples=pale.copy()
                   while pale:
                       group=[pale.pop()]
                       for x,y in group:
@@ -346,6 +347,28 @@ jobs:
                       if max(xx)-min(xx)<=10*scale and max(yy)-min(yy)<=10*scale:
                           points.append(((max(xx)+min(xx))*.5/factor,(max(yy)+min(yy))*.5/factor))
               scores=sorted((math.dist(c,expected),c) for c in points)
+              if kind!="red" and not scores:
+                  # A neighbouring glyph can merge into the same component.
+                  # Look for a compact peak only near the predicted objective.
+                  cx,cy=(round(k*factor) for k in expected)
+                  peaks=[]
+                  for py in range(cy-3,cy+4):
+                      for px in range(cx-3,cx+4):
+                          hits={(x,y) for x in range(px-2,px+3) for y in range(py-2,py+3) if (x,y) in samples}
+                          if len(hits)<5: continue
+                          xx,yy=zip(*hits)
+                          if max(xx)-min(xx)<2 or max(yy)-min(yy)<1: continue
+                          center=((max(xx)+min(xx))/2/factor,(max(yy)+min(yy))/2/factor)
+                          d=math.dist(center,expected)
+                          if d<=2.05: peaks.append((len(hits),d,center))
+                  peaks.sort(key=lambda row:(-row[0],row[1]))
+                  if peaks:
+                      count,d,winner=peaks[0]
+                      distinct=[q for q in peaks[1:] if math.dist(q[2],winner)>1.55]
+                      if not distinct or distinct[0][0]<=count-3:
+                          print("Local rendered paper glyph",winner,"samples",count,flush=True)
+                          scores=[(d,winner)]
+                  if not scores: print("Visible pale samples near expected objective",len(samples),flush=True)
               if not scores or scores[0][0]>2.8 or (len(scores)>1 and scores[1][0]-scores[0][0]<.48):
                   print(kind,"landmark candidates",[(round(d,2),c) for d,c in scores[:4]],"near",expected,flush=True)
                   return None
