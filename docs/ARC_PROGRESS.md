@@ -1335,3 +1335,8 @@ not target-system timing or video.
 ### 2026-12-03 · Windows 云端松林正常拾取第一件物资
 - 固定游戏源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`，Godot 4.6.3，Windows Server 2022 软件 ANGLE，800×500，Dummy 音频。云任务 `47046640478` / job `144047949540` 通过。正常菜单进松林，按实画小地图指引做 Win32 WASD 和 E；两次新截图均见 A 消失、B 留在原图位置，仍是原 `sortie-1`。未写测试存档、未改游戏。
 - QA ZIP SHA-256 `94f89fc4936cfb9c41b55042e494f021c6cef22bd90cb8106985a743db2b5fd8`，PCK `c17f362208591f6450ce90a27bf2d831ba05bbdaf53097993ca00a0bd6bdf5ee`，临时包未上传。仅证第一件正常拾取，不代替核对背包、成功撤离、奖励、音质或重开读档。
+
+
+### 2026-12-03 · Windows 松林同架次三次拾取落盘
+- 云端真实 Windows 客户端任务 `47049864873` / job `144058786534`，原游戏 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`／Godot 4.6.3，800×500 软件图形、Dummy 声音。正常 WASD/E，从空档的同一 `sortie-1` 依次拾取物资 A、电池、物资 B，逐项只读核验正式存档 `active.interactions`。没有手改档案、延迟略过或模拟奖励。
+- 随后实际采到控制台小地图标记、开始靠近，检测工具丢失标记后停止，尚未操作控制台。整轮未通过；不把找不到标记说成游戏交互故障。供电、撤离、奖励与重开均未达到。QA ZIP SHA-256 `eda223bf15316b105dee8b16c2c384aa34d4c77f4419d1d04df9787081e637af`、PCK `f09ea6109a8a03fed55a2e174790842c72c8fc3ffa4dc21ea7dd99a157fed102`；未上传。
