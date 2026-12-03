@@ -90,7 +90,6 @@ jobs:
           capture("export", [editor, "--headless", "--path", project, "--export-release",
                              "Windows x64" if windows else "macOS Universal", produced], project)
           import ctypes as c
-          import re
           from ctypes import wintypes as w
           
           def digest(path):
@@ -122,7 +121,26 @@ jobs:
           rc = bind("GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
           xy = bind("ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
           metric = bind("GetSystemMetrics", c.c_int, c.c_int)
-          key = bind("keybd_event", None, w.BYTE, w.BYTE, w.DWORD, c.c_size_t)
+          class KeyInput(c.Structure):
+              _fields_ = [("vk",w.WORD),("scan",w.WORD),("flags",w.DWORD),("time",w.DWORD),("extra",c.c_size_t)]
+          class MouseInput(c.Structure):
+              _fields_ = [("x",w.LONG),("y",w.LONG),("data",w.DWORD),("flags",w.DWORD),("time",w.DWORD),("extra",c.c_size_t)]
+          class Event(c.Union):
+              _fields_ = [("keyboard",KeyInput),("mouse",MouseInput)]
+          class Input(c.Structure):
+              _fields_ = [("kind",w.DWORD),("event",Event)]
+          assert c.sizeof(Input) == 40
+          send = bind("SendInput",w.UINT,w.UINT,c.POINTER(Input),c.c_int)
+          scan = bind("MapVirtualKeyW",w.UINT,w.UINT,w.UINT)
+          clip = bind("GetClipCursor",w.BOOL,c.POINTER(w.RECT))
+          def cursor_is_captured():
+              hwnd = our_foreground()
+              assert hwnd, "Focus lost before cursor measurement"
+              frame, limits, origin = w.RECT(), w.RECT(), w.POINT()
+              assert rc(hwnd,c.byref(frame)) and xy(hwnd,c.byref(origin)) and clip(c.byref(limits))
+              expected=(origin.x,origin.y,origin.x+frame.right,origin.y+frame.bottom)
+              got=(limits.left,limits.top,limits.right,limits.bottom)
+              return all(abs(a-b) <= 4 for a,b in zip(expected,got))
           post = bind("PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
           def our_foreground():
               hwnd = fg()
@@ -132,8 +150,6 @@ jobs:
               return hwnd if owner.value == game.pid else None
           def logfile():
               return log.read_text(errors="replace", encoding="utf-8") if log.exists() else ""
-          def scene_seen(name):
-              return re.search(r"Loading resource: [^\n]*[/-]"+name+r"\.(?:tscn|scn)(?:\r?\n|$)", logfile()) is not None
           def wait_for(f, timeout, detail):
               until = time.monotonic() + timeout
               while time.monotonic() < until and game.poll() is None:
@@ -168,15 +184,23 @@ jobs:
               assert len(rgb) == len(range(8,width,16)) * len(range(8,height,16))
               return rgb if len(set(rgb)) >= 64 else None
           def tap(code, duration=.12):
-              assert our_foreground(), "Refusing input to non-ARC window"
-              key(code,0,0,0)
-              time.sleep(duration)
-              key(code,0,2,0)
+              hwnd=our_foreground()
+              assert hwnd, "Refusing input to non-ARC window"
+              sc=scan(code,0)
+              assert 0 < sc < 256
+              down,up=Input(1,Event(keyboard=KeyInput(0,sc,8,0,0))),Input(1,Event(keyboard=KeyInput(0,sc,10,0,0)))
+              assert send(1,c.byref(down),c.sizeof(Input))==1, ("SendInput down",code,c.get_last_error())
+              try:
+                  time.sleep(duration)
+              finally:
+                  assert send(1,c.byref(up),c.sizeof(Input))==1, ("SendInput up",code,c.get_last_error())
+              assert our_foreground()==hwnd
+              print(f"Win32 inserted 2 events for VK {code:#04x}",flush=True)
           def delta(a,b):
               assert len(a)==len(b), "Window geometry changed"
               return sum(x != y for x,y in zip(a,b))/len(a)
           with (work / "stdio.log").open("wb") as pipe:
-              game = subprocess.Popen([install / "ARC.exe","--windowed","--resolution","960x600","--verbose","--log-file",log],
+              game = subprocess.Popen([install / "ARC.exe","--windowed","--resolution","960x600","--audio-driver","Dummy","--verbose","--log-file",log],
                                       cwd=install,env=env,stdout=pipe,stderr=pipe)
               try:
                   wait_for(our_foreground,35,"actual game in foreground")
@@ -184,20 +208,29 @@ jobs:
                   time.sleep(2)
                   menu = wait_for(grab,12,"nonblank native client")
                   print("Native foreground front menu and client pixels passed",flush=True)
+                  assert not cursor_is_captured(), "Front menu already clips the cursor"
                   tap(0x0d)
-                  wait_for(lambda:scene_seen("field_run"),45,"Training load after OS Enter (source or exported scene name)")
-                  time.sleep(2)
-                  field = wait_for(grab,9,"training pixels after Enter")
-                  print("Enter / field changed sample fraction",round(delta(menu,field),3),flush=True)
-                  assert delta(menu,field) > .25, "Training did not become visibly distinct"
-                  tap(0x57,.8)
-                  moved = wait_for(grab,9,"field pixels after OS W")
-                  print("W changed sample fraction",round(delta(field,moved),3),flush=True)
-                  assert delta(field,moved) > .07
+                  wait_for(cursor_is_captured,55,"field cursor confined to ARC by normal Enter")
+                  field=wait_for(grab,12,"nonblank captured field after Enter")
+                  assert delta(menu,field) > .25, "Field not visually distinct from menu"
+                  print("Enter: field capture plus distinct client",round(delta(menu,field),3),flush=True)
+
+                  tap(0x09)
+                  wait_for(lambda: not cursor_is_captured(),8,"cursor release with Tab")
+                  bag=wait_for(grab,8,"nonblank inventory client")
+                  assert delta(field,bag) > .08
+                  print("Tab: released field cursor and changed client",round(delta(field,bag),3),flush=True)
+                  tap(0x09)
+                  wait_for(cursor_is_captured,8,"field recapture after inventory Tab")
+                  resumed=wait_for(grab,8,"nonblank field after closing inventory")
+                  assert delta(resumed,bag) > .08
+                  print("Tab: restored native field capture",flush=True)
+
                   tap(0x1b)
-                  paused = wait_for(grab,9,"field pixels after OS Escape")
-                  print("Escape changed sample fraction",round(delta(moved,paused),3),flush=True)
-                  assert delta(moved,paused) > .10
+                  wait_for(lambda: not cursor_is_captured(),8,"cursor release with Escape")
+                  pause=wait_for(grab,8,"nonblank pause client")
+                  assert delta(pause,resumed) > .08 and delta(pause,bag) > .04
+                  print("Escape: cursor released and shown client distinct from field and inventory",flush=True)
                   hwnd = our_foreground()
                   assert hwnd and post(hwnd,0x0010,0,0)
                   assert game.wait(timeout=18) == 0 and "ERROR:" not in logfile()
