@@ -1,0 +1,209 @@
+name: ARC Windows interactive cloud check (no publication)
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-windows-input-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows-input:
+    if: github.repository == 'jame100101/arc' && github.ref == 'refs/heads/development/arc-campaign' && github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+      - name: Run the actual native export on this cloud runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          py=python3
+          if ! "$py" --version; then py=python; fi
+          "$py" - <<'PY'
+          import hashlib, os, platform, shutil, subprocess, tempfile, time
+          import urllib.request, zipfile
+          from pathlib import Path
+
+          windows = os.environ["RUNNER_OS"] == "Windows"
+          assert windows or os.environ["RUNNER_OS"] == "macOS"
+          source = "6b51edaaf7af4eccdbb488e298fa3a526af02b06"
+          project = Path(os.environ["GITHUB_WORKSPACE"])
+          assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() == source
+          work = Path(tempfile.mkdtemp(prefix="arc-native-", dir=os.environ["RUNNER_TEMP"]))
+          base = "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/"
+          kind, expected = (
+              ("win64.exe.zip", "e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90")
+              if windows else ("macos.universal.zip", "30630f3e9b11e10b35c1f90ba8814185dcec43fae1a48345159be7552c64bfe8")
+          )
+          print("Native runner:", platform.platform(), platform.machine(), flush=True)
+
+          def download(suffix, sha):
+              name = "Godot_v4.6.3-stable_" + suffix
+              item = work / name
+              with urllib.request.urlopen(base + name, timeout=90) as response, item.open("wb") as output:
+                  shutil.copyfileobj(response, output)
+              with item.open("rb") as stream:
+                  assert hashlib.file_digest(stream, "sha256").hexdigest() == sha, name
+              print("Verified", name, flush=True)
+              return item
+
+          editor_zip = download(kind, expected)
+          bundle = download("export_templates.tpz", "3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8")
+          if windows:
+              with zipfile.ZipFile(editor_zip) as z:
+                  z.extractall(work / "editor")
+              editor, = (work / "editor").rglob("*_console.exe")
+              templates = Path(os.environ["APPDATA"]) / "Godot/export_templates/4.6.3.stable"
+              template_names = ["windows_release_x86_64.exe", "windows_release_x86_64_console.exe"]
+          else:
+              subprocess.run(["ditto", "-x", "-k", editor_zip, work / "editor"], check=True)
+              editor, = (work / "editor").glob("*.app/Contents/MacOS/Godot")
+              templates = Path.home() / "Library/Application Support/Godot/export_templates/4.6.3.stable"
+              template_names = ["macos.zip"]
+          templates.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(bundle) as z:
+              for name in ["version.txt", *template_names]:
+                  with z.open("templates/" + name) as entry, (templates / name).open("wb") as output:
+                      shutil.copyfileobj(entry, output)
+          assert subprocess.check_output([editor, "--version"], text=True, timeout=20).strip() == "4.6.3.stable.official.7d41c59c4"
+
+          def capture(label, command, cwd, require_clean=True):
+              logfile = work / (label + ".log")
+              started = time.monotonic()
+              with logfile.open("wb") as output:
+                  p = subprocess.run(command, cwd=cwd, stdout=output, stderr=subprocess.STDOUT, timeout=180)
+              text = logfile.read_text(encoding="utf-8", errors="replace")
+              print(label, "native exit", p.returncode, "seconds", round(time.monotonic() - started, 2), flush=True)
+              print("\n".join(text.splitlines()[-12:]), flush=True)
+              if require_clean:
+                  assert p.returncode == 0 and "ERROR:" not in text, label
+              return p.returncode, text
+
+          capture("import", [editor, "--headless", "--path", project, "--import"], project)
+          export = work / "export"
+          export.mkdir()
+          produced = export / ("ARC.exe" if windows else "ARC-app.zip")
+          capture("export", [editor, "--headless", "--path", project, "--export-release",
+                             "Windows x64" if windows else "macOS Universal", produced], project)
+          import ctypes as c
+          from ctypes import wintypes as w
+          
+          def digest(path):
+              with path.open("rb") as f:
+                  return hashlib.file_digest(f, "sha256").hexdigest()
+          
+          bundle_path = work / "ARC-windows-qa.zip"
+          with zipfile.ZipFile(bundle_path, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as z:
+              for name in ("ARC.exe", "ARC.pck"):
+                  z.write(export / name, name)
+          zip_sha = digest(bundle_path)
+          install = work / "install"
+          with zipfile.ZipFile(bundle_path) as z:
+              assert sorted(z.namelist()) == ["ARC.exe", "ARC.pck"] and z.testzip() is None
+              z.extractall(install)
+          pck = install / "ARC.pck"
+          pck_sha = digest(pck)
+          print("Disposable exact QA ZIP", zip_sha, "PCK", pck_sha, flush=True)
+          env = dict(os.environ)
+          env["APPDATA"] = str(work / "isolated-userdata")
+          Path(env["APPDATA"]).mkdir()
+          log = work / "interactive.log"
+          u = c.WinDLL("user32", use_last_error=True)
+          def bind(n, ret, *args):
+              f = getattr(u, n); f.argtypes = args; f.restype = ret
+              return f
+          fg = bind("GetForegroundWindow", w.HWND)
+          get_pid = bind("GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
+          rc = bind("GetClientRect", w.BOOL, w.HWND, c.POINTER(w.RECT))
+          xy = bind("ClientToScreen", w.BOOL, w.HWND, c.POINTER(w.POINT))
+          metric = bind("GetSystemMetrics", c.c_int, c.c_int)
+          key = bind("keybd_event", None, w.BYTE, w.BYTE, w.DWORD, c.c_size_t)
+          post = bind("PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+          def our_foreground():
+              hwnd = fg()
+              owner = w.DWORD()
+              if hwnd:
+                  get_pid(hwnd, c.byref(owner))
+              return hwnd if owner.value == game.pid else None
+          def logfile():
+              return log.read_text(errors="replace", encoding="utf-8") if log.exists() else ""
+          def wait_for(f, timeout, detail):
+              until = time.monotonic() + timeout
+              while time.monotonic() < until and game.poll() is None:
+                  result = f()
+                  if result:
+                      return result
+                  time.sleep(.2)
+              raise RuntimeError("Not verified: " + detail)
+          def grab():
+              hwnd = our_foreground()
+              assert hwnd, "Only capture the candidate window"
+              bounds, origin = w.RECT(), w.POINT()
+              assert rc(hwnd, c.byref(bounds)) and xy(hwnd, c.byref(origin))
+              sx = max(0, origin.x)
+              sy = max(0, origin.y)
+              width = min(origin.x + bounds.right, metric(0)) - sx
+              height = min(origin.y + bounds.bottom, metric(1)) - sy
+              assert width >= 640 and height >= 360, (width,height)
+              ps = '''
+              $ErrorActionPreference = 'Stop'
+              Add-Type -AssemblyName System.Drawing
+              $bitmap=[Drawing.Bitmap]::new(WIDTH,HEIGHT)
+              $context=[Drawing.Graphics]::FromImage($bitmap)
+              try {
+                  $context.CopyFromScreen(LEFT,TOP,0,0,$bitmap.Size)
+                  for($y=8;$y -lt HEIGHT;$y+=16){for($x=8;$x -lt WIDTH;$x+=16){$bitmap.GetPixel($x,$y).ToArgb()}}
+              } finally {$context.Dispose();$bitmap.Dispose()}
+              '''.replace("WIDTH",str(width)).replace("HEIGHT",str(height)).replace("LEFT",str(sx)).replace("TOP",str(sy))
+              arr = subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",ps],text=True,timeout=14)
+              assert our_foreground() == hwnd, "Game lost foreground during capture"
+              rgb = [int(x) & 0xffffff for x in arr.split()]
+              assert len(rgb) == len(range(8,width,16)) * len(range(8,height,16))
+              return rgb if len(set(rgb)) >= 64 else None
+          def tap(code, duration=.12):
+              assert our_foreground(), "Refusing input to non-ARC window"
+              key(code,0,0,0)
+              time.sleep(duration)
+              key(code,0,2,0)
+          def delta(a,b):
+              assert len(a)==len(b), "Window geometry changed"
+              return sum(x != y for x,y in zip(a,b))/len(a)
+          with (work / "stdio.log").open("wb") as pipe:
+              game = subprocess.Popen([install / "ARC.exe","--windowed","--resolution","960x600","--verbose","--log-file",log],
+                                      cwd=install,env=env,stdout=pipe,stderr=pipe)
+              try:
+                  wait_for(our_foreground,35,"actual game in foreground")
+                  wait_for(lambda: "res://scenes/front_menu.tscn" in logfile(),30,"ordinary front menu load")
+                  time.sleep(2)
+                  menu = wait_for(grab,12,"nonblank native client")
+                  print("Native foreground front menu and client pixels passed",flush=True)
+                  tap(0x0d)
+                  wait_for(lambda:"res://scenes/field_run.tscn" in logfile(),45,"Training load after OS Enter")
+                  time.sleep(2)
+                  field = wait_for(grab,9,"training pixels after Enter")
+                  print("Enter / field changed sample fraction",round(delta(menu,field),3),flush=True)
+                  assert delta(menu,field) > .25, "Training did not become visibly distinct"
+                  tap(0x57,.8)
+                  moved = wait_for(grab,9,"field pixels after OS W")
+                  print("W changed sample fraction",round(delta(field,moved),3),flush=True)
+                  assert delta(field,moved) > .07
+                  tap(0x1b)
+                  paused = wait_for(grab,9,"field pixels after OS Escape")
+                  print("Escape changed sample fraction",round(delta(moved,paused),3),flush=True)
+                  assert delta(moved,paused) > .10
+                  hwnd = our_foreground()
+                  assert hwnd and post(hwnd,0x0010,0,0)
+                  assert game.wait(timeout=18) == 0 and "ERROR:" not in logfile()
+              finally:
+                  if game.poll() is None:
+                      hwnd = our_foreground()
+                      if hwnd: post(hwnd,0x0010,0,0)
+                      try: game.wait(timeout=8)
+                      except subprocess.TimeoutExpired: game.kill(); game.wait(timeout=10)
+          assert digest(bundle_path)==zip_sha and digest(pck)==pck_sha
+          print("Windows cloud interactive smoke only. No paid storage, upload, settlement, save or release.",flush=True)
+          PY
