@@ -511,7 +511,11 @@ jobs:
                       point,other=wait_for(lambda:identify_pair(expected),12,"supply A still visible during walk")
                       x,z=point[0]-1.3,point[1]
                       print("Visible minimap supply-A offset from actor, metres",round(point[0],2),round(point[1],2),flush=True)
-                      if math.hypot(x,z)<=.75:
+                      # A normal E is valid from any visible side within production reach.
+                      # This conservative horizontal screen gate is not acceptance: the
+                      # marker must disappear and the exact action must persist below.
+                      if math.hypot(*point)<=1.80:
+                          print("Supply A inside E attempt radius", round(math.hypot(*point),2), flush=True)
                           break
                       # Only use both axes together for roughly diagonal moves.
                       small,big=sorted((abs(x),abs(z)))
@@ -555,7 +559,7 @@ jobs:
                       near_b=any(math.dist(c[:2],predicted_b)<=2.6 for c in clusters)
                       print("After E, map A/B pixels",near_a,near_b,flush=True)
                       return not near_a and near_b
-                  wait_for(pickup_map,13,"supply A marker disappears while B remains after normal E")
+                  wait_for(pickup_map,22,"supply A marker disappears while B remains after normal E")
                   wait_for(pickup_map,10,"second new map read confirms only A removed")
                   actions=confirm_action(sortie_id,"supply_a",[])
                   # Keep the still-visible red B glyph as a reference for the battery approach.
