@@ -256,7 +256,7 @@ jobs:
               return subprocess.Popen([install/"ARC.exe","--windowed","--resolution","800x500",
                                        "--audio-driver","Dummy","--verbose","--log-file",target_log],
                                       cwd=install,env=env,stdout=pipe,stderr=pipe)
-          def minimap():
+          def minimap(texture=False):
               hwnd=our_foreground()
               assert hwnd and cursor_is_captured()
               bounds,origin=w.RECT(),w.POINT()
@@ -277,8 +277,10 @@ jobs:
               try{
                   $g.CopyFromScreen(LEFT,TOP,0,0,$b.Size)
                   $xs=[System.Collections.Generic.List[string]]::new()
+                  $lum=[byte[]]::new(SIZE*SIZE)
                   for($y=0;$y -lt SIZE;$y++){for($x=0;$x -lt SIZE;$x++){
                       $p=$b.GetPixel($x,$y)
+                      if(TEXTURE){$lum[$y*SIZE+$x]=[byte](([int]$p.R+2*[int]$p.G+[int]$p.B)/4)}
                       $red=[math]::Abs([int]$p.R-230) -le 12 -and [math]::Abs([int]$p.G-96) -le 12 -and [math]::Abs([int]$p.B-91) -le 12
                       $covered=[math]::Abs([int]$p.R-208) -le 10 -and [math]::Abs([int]$p.G-138) -le 10 -and [math]::Abs([int]$p.B-135) -le 10
                       if($red -or $covered){$xs.Add("R,$x,$y")}
@@ -288,14 +290,18 @@ jobs:
                       if($paper -or $paperCone){$xs.Add("P,$x,$y")}
                   }}
                   $xs
+                  if(TEXTURE){"L,"+[Convert]::ToBase64String($lum)}
               }finally{$g.Dispose();$b.Dispose()}
-              '''.replace("SIZE",str(size)).replace("LEFT",str(origin.x+left)).replace("TOP",str(origin.y+top))
+              '''.replace("SIZE",str(size)).replace("LEFT",str(origin.x+left)).replace("TOP",str(origin.y+top)).replace("TEXTURE","$true" if texture else "$false")
               raw=subprocess.check_output(["powershell.exe","-NoProfile","-NonInteractive","-Command",script],timeout=16,text=True)
               assert our_foreground()==hwnd
               red=set()
               pale=set()
               green=0
+              terrain_bytes=None
               for row in raw.splitlines():
+                  if row.startswith("L,"):
+                      terrain_bytes=base64.b64decode(row[2:]); continue
                   kind,x,y=row.strip().split(",")
                   x,y=int(x),int(y)
                   if (x-rad)**2+(y-rad)**2<(rad-2)**2:
@@ -315,8 +321,9 @@ jobs:
                       xs,ys=zip(*group)
                       if max(xs)-min(xs)<=10*scale and max(ys)-min(ys)<=8*scale:
                           clusters.append(((min(xs)+max(xs))/2+left-cx,(min(ys)+max(ys))/2+top-cy,len(group)))
-              return scale,clusters,{(x+left-cx,y+top-cy) for x,y in pale}
-          import math
+              result=(scale,clusters,{(x+left-cx,y+top-cy) for x,y in pale})
+              return (*result,(size,terrain_bytes)) if texture and terrain_bytes else (None if texture else result)
+          import math, base64
           def identify_pair(expected):
               v=minimap()
               if not v: return None
@@ -401,6 +408,73 @@ jobs:
                   expected=(mark[0]-(int(0x44 in keys)-int(0x41 in keys))*rate,
                             mark[1]-(int(0x53 in keys)-int(0x57 in keys))*rate)
               raise RuntimeError(label+" did not reach normal approach")
+          def terrain_shift(old,new):
+              n,a=old; m,b=new
+              assert n==m and len(a)==len(b)==n*n
+              center=n//2
+              # Use textured samples on the outer annulus, not the moving
+              # player dot, heading triangle, compass, or marker pixels.
+              candidates=[]
+              low,high=(center-16)**2,(center-9)**2
+              if high<=low: return None
+              for y in range(9,n-10,2):
+                  for x in range(9,n-10,2):
+                      rad=(x-center)**2+(y-center)**2
+                      if not low<=rad<=high: continue
+                      k=y*n+x
+                      hx=a[k+1]-a[k-1]; hy=a[k+n]-a[k-n]
+                      if 5<=abs(hx)+abs(hy)<=75:
+                          candidates.append((x,y,hx,hy))
+              if len(candidates)<26: return None
+              scores=[]
+              for dy in range(-7,8):
+                  for dx in range(-7,8):
+                      loss=0
+                      for x,y,hx,hy in candidates:
+                          j=(y+dy)*n+x+dx
+                          loss+=min(28,abs(hx-(b[j+1]-b[j-1]))+abs(hy-(b[j+n]-b[j-n])))
+                      scores.append((loss/len(candidates),dx,dy))
+              scores.sort()
+              cost,dx,dy=scores[0]
+              rival=scores[1][0]
+              if cost>13 or (rival-cost)<.7 or abs(dx)==7 or abs(dy)==7:
+                  print("Texture alignment indeterminate",len(candidates),scores[:3],flush=True)
+                  return None
+              return dx,dy,cost
+          def traverse_texture(label,desired, radius, visual_confirm=False):
+              now=wait_for(lambda:minimap(texture=True),16,label+" initial visible map")
+              observed=(float(desired[0]),float(desired[1]))
+              offset=(0.0,0.0)
+              pace=.20
+              zeros=0
+              for _ in range(30):
+                  dx,dz=observed
+                  remain=math.hypot(dx,dz)
+                  print(label,"map-derived target delta",round(dx,3),round(dz,3),flush=True)
+                  if remain<=radius: return offset
+                  sm,lg=sorted((abs(dx),abs(dz)))
+                  tx=(abs(dx)>=abs(dz) or sm>lg*.66) and abs(dx)>.31
+                  tz=(abs(dz)>=abs(dx) or sm>lg*.66) and abs(dz)>.31
+                  keys=([0x44 if dx>0 else 0x41] if tx else [])+([0x53 if dz>0 else 0x57] if tz else [])
+                  seconds=min(4.8 if remain>2 else 2.5,max(.32,remain/max(.07,pace)*.42)*(1.25**zeros))
+                  move_keys(keys,seconds)
+                  after=wait_for(lambda:minimap(texture=True),16,label+" refreshed map")
+                  moved=terrain_shift(now[3],after[3])
+                  if not moved:
+                      again=wait_for(lambda:minimap(texture=True),12,label+" second map")
+                      moved=terrain_shift(now[3],again[3]); after=again
+                  assert moved is not None,label+" insufficient rendered terrain anchor confidence"
+                  xdelta,zdelta=moved[0]/(2.5*now[0]),moved[1]/(2.5*now[0])
+                  distance=math.hypot(xdelta,zdelta)
+                  if distance>=.42:
+                      zeros=0
+                      pace=.6*pace+.4*distance/seconds
+                  else: zeros+=1
+                  assert zeros<=6,label+" no visible progress from actual keys"
+                  observed=(dx+xdelta,dz+zdelta)
+                  offset=(offset[0]+xdelta,offset[1]+zdelta)
+                  now=after
+              raise RuntimeError(label+" total bounded traversal exhausted")
           def confirm_action(sortie_id, action, prior):
               def committed():
                   v=pine_active()
@@ -492,12 +566,15 @@ jobs:
                   tap(0x45)
                   actions=confirm_action(sortie_id,"supply_b",actions)
                   console_offset=(b[0]+3.5,b[1]-8.2)
-                  cxy=walk_from_visible("Console approach","paper",console_offset,(-1.3,0))
+                  observed=landmark("paper",console_offset)
+                  if observed and math.dist(observed,console_offset)<1.35: console_offset=observed
+                  displacement=traverse_texture("Console approach",(console_offset[0]-1.3,console_offset[1]),.77)
+                  cxy=(console_offset[0]+displacement[0],console_offset[1]+displacement[1])
                   assert cursor_is_captured()
                   tap(0x45,22)
                   actions=confirm_action(sortie_id,"console",actions)
                   exit_offset=(cxy[0]-.96,cxy[1]-3.15)
-                  walk_from_visible("Extraction zone","paper",exit_offset,(0,0),radius=1.2)
+                  traverse_texture("Extraction zone",exit_offset,1.1)
                   def extracted():
                       v=state()
                       if not v or v.get("active"): return None
