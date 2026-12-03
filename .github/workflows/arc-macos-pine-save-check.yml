@@ -1,0 +1,263 @@
+name: ARC macOS Pine campaign save readback (no publication)
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-macos-pine-save-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  macos-pine-save:
+    if: github.repository == 'jame100101/arc' && github.ref == 'refs/heads/development/arc-campaign' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+      - name: Run the actual native export on this cloud runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          py=python3
+          if ! "$py" --version; then py=python; fi
+          "$py" - <<'PY'
+          import hashlib, os, platform, shutil, subprocess, tempfile, time
+          import urllib.request, zipfile
+          from pathlib import Path
+
+          windows = os.environ["RUNNER_OS"] == "Windows"
+          assert windows or os.environ["RUNNER_OS"] == "macOS"
+          source = "6b51edaaf7af4eccdbb488e298fa3a526af02b06"
+          project = Path(os.environ["GITHUB_WORKSPACE"])
+          assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() == source
+          work = Path(tempfile.mkdtemp(prefix="arc-native-", dir=os.environ["RUNNER_TEMP"]))
+          assert not windows
+          probe_src = work / "OwnedWindow.swift"
+          probe_src.write_text("import AppKit\nimport CoreGraphics\nimport Foundation\nimport ImageIO\nimport Vision\n\nfunc fail(_ msg: String) -> Never {\n    FileHandle.standardError.write(Data((msg + \"\\n\").utf8))\n    exit(1)\n}\nlet args = CommandLine.arguments\nif args[1] == \"preflight\" {\n    print(CGPreflightPostEventAccess() ? \"input=yes\" : \"input=no\")\n    print(CGPreflightScreenCaptureAccess() ? \"capture=yes\" : \"capture=no\")\n    exit(0)\n}\nif args[1] == \"pixels\" {\n    let url = URL(fileURLWithPath: args[2]) as CFURL\n    guard let src = CGImageSourceCreateWithURL(url, nil),\n          let img = CGImageSourceCreateImageAtIndex(src, 0, nil),\n          img.width >= 400, img.height >= 300,\n          let ctx = CGContext(data: nil, width: 64, height: 40, bitsPerComponent: 8,\n                              bytesPerRow: 256, space: CGColorSpaceCreateDeviceRGB(),\n                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),\n          let data = ctx.data else { fail(\"Missing candidate-window pixels\") }\n    func recognized(_ image: CGImage, _ preferred: [String], _ accurate: Bool = true) throws -> String {\n        let request = VNRecognizeTextRequest()\n        request.recognitionLevel = accurate ? .accurate : .fast\n        let supported = (try? request.supportedRecognitionLanguages()) ?? []\n        let languages = preferred.filter { supported.contains($0) }\n        if !languages.isEmpty { request.recognitionLanguages = languages }\n        try VNImageRequestHandler(cgImage: image).perform([request])\n        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }\n           .joined(separator: \" \").filter { !$0.isWhitespace }.uppercased()\n    }\n    let words = try recognized(img, [\"en-US\", \"zh-Hans\"])\n    let inventory = [\"INVENTORY\", \"ARMORY\", \"任务背包\", \"武器背包\"].contains { words.contains($0) }\n    let fitted = min(CGFloat(img.width)/1280, CGFloat(img.height)/720)\n    let x0 = (CGFloat(img.width) - 1280*fitted)/2\n    let y0 = (CGFloat(img.height) - 720*fitted)/2\n    func region(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGImage? {\n        return img.cropping(to: CGRect(x: x0+x*fitted, y: y0+y*fitted,\n                                      width: w*fitted, height: h*fitted).integral)\n    }\n    var pause = [\"已暂停\", \"继续行动\", \"重新部署\", \"镜头距离\"].filter { words.contains($0) }.count >= 2\n    if !pause && !inventory {\n        if let title = region(72, 108, 320, 82), let controls = region(70, 306, 278, 184) {\n            let heading = try recognized(title, [\"zh-Hans\", \"en-US\"])\n            let buttons = try recognized(controls, [\"zh-Hans\", \"en-US\"])\n            let hit = [\"继续行动\", \"重新部署\", \"返回主菜单\"].filter { buttons.contains($0) }.count\n            pause = (heading.contains(\"已暂停\") && hit >= 1) || hit >= 2\n        }\n    }\n    print(\"inventory=\\(inventory ? 1 : 0);pause=\\(pause ? 1 : 0)\")\n    ctx.interpolationQuality = .none\n    ctx.draw(img, in: CGRect(x: 0, y: 0, width: 64, height: 40))\n    print(Data(bytes: data, count: 256 * 40).base64EncodedString())\n    exit(0)\n}\nguard let pid = Int32(args[2]), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,\n      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],\n                                               kCGNullWindowID) as? [[String: Any]],\n      let window = windows.first(where: {\n          ($0[kCGWindowOwnerPID as String] as? Int32) == pid &&\n          ($0[kCGWindowLayer as String] as? Int) == 0\n      }), let id = window[kCGWindowNumber as String] as? UInt32 else { fail(\"ARC not foreground\") }\nif args[1] == \"window\" {\n    print(id)\n    exit(0)\n}\nif args[1] == \"click\" {\n    guard CGPreflightPostEventAccess(),\n          let bounds = window[kCGWindowBounds as String] as? [String: Any],\n          let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),\n          let x = Double(args[3]), let y = Double(args[4]),\n          let dw = Double(args[5]), let dh = Double(args[6]), dw > 0, dh > 0 else { fail(\"Cannot locate ARC window bounds\") }\n    // The normal Godot content area is below the native window chrome.\n    let contentH = min(800.0, Double(rect.height) - (rect.height > 805 ? 24.0 : 0.0))\n    let scale = min(Double(rect.width) / dw, contentH / dh)\n    let point = CGPoint(x: Double(rect.minX) + (Double(rect.width) - dw * scale) / 2 + x * scale,\n                        y: Double(rect.maxY) - contentH + (contentH - dh * scale) / 2 + y * scale)\n    guard rect.insetBy(dx: 4, dy: 4).contains(point),\n          let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),\n          let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else {\n        fail(\"ARC click outside owned window\")\n    }\n    down.postToPid(pid)\n    Thread.sleep(forTimeInterval: 0.14)\n    up.postToPid(pid)\n    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n    print(\"ARC posted normal click in owned window\")\n    exit(0)\n}\nguard args[1] == \"tap\", CGPreflightPostEventAccess(),\n      let key = UInt16(args[3]),\n      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),\n      let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false) else {\n    fail(\"Input unavailable\")\n}\ndown.postToPid(pid)\nThread.sleep(forTimeInterval: 0.12)\nup.postToPid(pid)\nguard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n", encoding="utf-8")
+          probe = work / "owned-window"
+          subprocess.run(["swiftc", "-o", probe, probe_src], check=True, timeout=120)
+          access = subprocess.check_output([probe, "preflight"], text=True, timeout=10)
+          print("Normal runner permissions, no changes or prompts:", access.strip(), flush=True)
+          assert "input=yes" in access, "Runner does not allow macOS keyboard event posting"
+          snapshot_allowed = "capture=yes" in access
+          base = "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/"
+          kind, expected = (
+              ("win64.exe.zip", "e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90")
+              if windows else ("macos.universal.zip", "30630f3e9b11e10b35c1f90ba8814185dcec43fae1a48345159be7552c64bfe8")
+          )
+          print("Native runner:", platform.platform(), platform.machine(), flush=True)
+
+          def download(suffix, sha):
+              name = "Godot_v4.6.3-stable_" + suffix
+              item = work / name
+              with urllib.request.urlopen(base + name, timeout=90) as response, item.open("wb") as output:
+                  shutil.copyfileobj(response, output)
+              with item.open("rb") as stream:
+                  assert hashlib.file_digest(stream, "sha256").hexdigest() == sha, name
+              print("Verified", name, flush=True)
+              return item
+
+          editor_zip = download(kind, expected)
+          bundle = download("export_templates.tpz", "3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8")
+          if windows:
+              with zipfile.ZipFile(editor_zip) as z:
+                  z.extractall(work / "editor")
+              editor, = (work / "editor").rglob("*_console.exe")
+              templates = Path(os.environ["APPDATA"]) / "Godot/export_templates/4.6.3.stable"
+              template_names = ["windows_release_x86_64.exe", "windows_release_x86_64_console.exe"]
+          else:
+              subprocess.run(["ditto", "-x", "-k", editor_zip, work / "editor"], check=True)
+              editor, = (work / "editor").glob("*.app/Contents/MacOS/Godot")
+              templates = Path.home() / "Library/Application Support/Godot/export_templates/4.6.3.stable"
+              template_names = ["macos.zip"]
+          templates.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(bundle) as z:
+              for name in ["version.txt", *template_names]:
+                  with z.open("templates/" + name) as entry, (templates / name).open("wb") as output:
+                      shutil.copyfileobj(entry, output)
+          assert subprocess.check_output([editor, "--version"], text=True, timeout=20).strip() == "4.6.3.stable.official.7d41c59c4"
+
+          def capture(label, command, cwd, require_clean=True):
+              logfile = work / (label + ".log")
+              started = time.monotonic()
+              with logfile.open("wb") as output:
+                  p = subprocess.run(command, cwd=cwd, stdout=output, stderr=subprocess.STDOUT, timeout=180)
+              text = logfile.read_text(encoding="utf-8", errors="replace")
+              print(label, "native exit", p.returncode, "seconds", round(time.monotonic() - started, 2), flush=True)
+              print("\n".join(text.splitlines()[-12:]), flush=True)
+              if require_clean:
+                  assert p.returncode == 0 and "ERROR:" not in text, label
+              return p.returncode, text
+
+          capture("import", [editor, "--headless", "--path", project, "--import"], project)
+          export = work / "export"
+          export.mkdir()
+          produced = export / ("ARC.exe" if windows else "ARC-app.zip")
+          capture("export", [editor, "--headless", "--path", project, "--export-release",
+                             "Windows x64" if windows else "macOS Universal", produced], project)
+          install = work / "clean-install"
+          install.mkdir()
+          if windows:
+              shutil.copy2(produced, install / "ARC.exe")
+              shutil.copy2(export / "ARC.pck", install / "ARC.pck")
+              game, pck = install / "ARC.exe", install / "ARC.pck"
+          else:
+              subprocess.run(["ditto", "-x", "-k", produced, install], check=True)
+              game, = (p for p in install.glob("*.app/Contents/MacOS/*") if p.is_file())
+              pck, = install.glob("*.app/Contents/Resources/*.pck")
+              subprocess.run(["codesign", "--verify", "--deep", "--strict", game.parents[2]], check=True)
+              print("macOS local signature verified; not notarization or downloaded-app Gatekeeper clearance.", flush=True)
+          with pck.open("rb") as stream:
+              print("Native candidate PCK SHA256", hashlib.file_digest(stream, "sha256").hexdigest(), flush=True)
+          import base64
+          def digest(path):
+              with path.open("rb") as f:
+                  return hashlib.file_digest(f, "sha256").hexdigest()
+
+          with zipfile.ZipFile(produced) as z:
+              assert z.testzip() is None
+          zip_sha, pck_sha = digest(produced), digest(pck)
+          print("Runner-local QA ZIP SHA256", zip_sha, "PCK SHA256", pck_sha, flush=True)
+          tmp_home = work / "home"
+          tmp_home.mkdir()
+          env = dict(os.environ, HOME=str(tmp_home))
+          log = work / "game.log"
+          shot = work / "owned-window.png"
+          def wait_for(f, timeout, label):
+              deadline = time.monotonic() + timeout
+              while time.monotonic() < deadline:
+                  result = f()
+                  if result:
+                      return result
+                  if game_proc.poll() is not None:
+                      raise RuntimeError(f"ARC exited while waiting for {label}")
+                  time.sleep(.4)
+              raise RuntimeError(f"Timed out waiting for {label}")
+          def window():
+              r = subprocess.run([probe, "window", str(game_proc.pid)], capture_output=True, text=True, timeout=10)
+              return r.stdout.strip() if r.returncode == 0 else None
+          def grab():
+              wid = window()
+              if not wid:
+                  return None
+              shot.unlink(missing_ok=True)
+              r = subprocess.run(["screencapture", "-x", "-o", "-l", wid, shot], capture_output=True, timeout=12)
+              if r.returncode or not shot.is_file() or window() != wid:
+                  return None
+              decoded = subprocess.check_output([probe, "pixels", shot], timeout=20, text=True).splitlines()
+              flags, encoded = decoded
+              assert flags in {"inventory=0;pause=0","inventory=1;pause=0","inventory=0;pause=1","inventory=1;pause=1"}
+              pix = base64.b64decode(encoded)
+              assert len(pix) == 64 * 40 * 4
+              rgb = tuple(pix[i:i+3] for i in range(0,len(pix),4))
+              return (flags, rgb) if len(set(rgb)) >= 64 else None
+          def difference(a,b):
+              return sum(x != y for x,y in zip(a[1],b[1]))/len(a[1])
+          def expected(previous, fraction, flags, label):
+              sample = grab()
+              if sample:
+                  distance = difference(previous,sample)
+                  print(label, sample[0], "pixel-difference", round(distance,3), flush=True)
+                  if sample[0] == flags and distance > fraction:
+                      return sample
+          def tap(key):
+              assert window(), "No foreground ARC window for input"
+              subprocess.run([probe, "tap", str(game_proc.pid), str(key)], check=True, timeout=10)
+          def logtext():
+              return log.read_text(encoding="utf-8",errors="replace") if log.exists() else ""
+          import json,re
+          assert snapshot_allowed, "Runner window capture required"
+          def click(x,y,w,h):
+              assert window()
+              subprocess.run([probe,"click",str(game_proc.pid),str(x),str(y),str(w),str(h)],check=True,timeout=10)
+          def scene(name,since=0):
+              return bool(re.search(r"(?m)^Loading resource: res://[^\n]*(?:/|-)"+name+r"\.(?:scn|tscn)$",logtext()[since:]))
+          def files():
+              found=list(tmp_home.rglob("arc_campaign_v1.json"))
+              assert len(found)<=1, "more than one isolated campaign save"
+              return found
+          def state():
+              found=files()
+              if not found: return None
+              try: return json.loads(found[0].read_bytes())
+              except (ValueError,OSError): return None
+          def live():
+              v=state()
+              return v if v and v.get("active",{}).get("mission_id")=="pine_recovery" else None
+          def launch(pipe):
+              return subprocess.Popen([game,"--windowed","--resolution","1280x800","--audio-driver","Dummy",
+                                       "--verbose","--log-file",log],cwd=install,env=env,stdout=pipe,stderr=pipe)
+          def stop_owned():
+              if game_proc.poll() is None:
+                  game_proc.terminate()
+                  try: game_proc.wait(timeout=8)
+                  except subprocess.TimeoutExpired: game_proc.kill(); game_proc.wait(timeout=8)
+          def front():
+              wait_for(window,40,"owned foreground window")
+              wait_for(lambda:scene("front_menu"),65,"exported front-menu resource")
+              return wait_for(grab,30,"presented front menu")
+          def deploy(menu):
+              click(297,331,1440,900)
+              # Permit the normal selection click to reach a rendered front-menu frame.
+              next_view=wait_for(lambda:expected(menu,.03,"inventory=0;pause=0","Pine selected"),35,"normal map selection")
+              click(733,782,1440,900)
+              active=wait_for(live,85,"game-authored active Pine sortie")
+              wait_for(lambda:scene("pine_forest"),60,"native Pine scene")
+              ready=wait_for(lambda:expected(next_view,.23,"inventory=0;pause=0","Pine field"),85,"presented Pine field")
+              return active,ready
+          assert not files()
+          with (work/"first-stdio").open("wb") as pipe:
+              game_proc=launch(pipe)
+              try:
+                  menu=front()
+                  first,field=deploy(menu)
+                  sortie=first["active"]["id"]
+                  assert not first["receipts"] and not first["stash"]
+                  print("Native macOS Pine live, isolated save",sortie,flush=True)
+                  tap(53)
+                  pause=wait_for(lambda:expected(field,.08,"inventory=0;pause=1","Pine Pause"),45,"visible Pine pause controls")
+                  before=len(logtext())
+                  click(204,449,1280,720)
+                  def abandoned():
+                      v=state()
+                      if not v or v.get("active"): return None
+                      receipt=v.get("receipts",{}).get(sortie,{})
+                      return v if receipt.get("mission_id")=="pine_recovery" and receipt.get("outcome")=="abandoned" else None
+                  retired=wait_for(abandoned,65,"normal Return to Main abandons Pine before close")
+                  assert len(retired["receipts"])==1 and not retired["stash"] and not retired["completed_missions"]
+                  assert not retired["receipts"][sortie]["rewards"] and retired["unlocked_missions"]==["pine_recovery"]
+                  profile,=files()
+                  original=profile.read_bytes()
+                  print("Native macOS Pine: one abandoned sortie, zero rewards, saved before close",digest(profile),flush=True)
+                  # The menu scene may be cached on return; require the actual picture, not another load line.
+                  def matching_menu():
+                      sample=grab()
+                      return sample if sample and sample[0]=="inventory=0;pause=0" and difference(menu,sample)<.34 else None
+                  wait_for(matching_menu,55,"front menu picture after normal campaign abandonment")
+                  click(150,782,1440,900)
+                  assert game_proc.wait(timeout=30)==0 and "ERROR:" not in logtext(), "normal menu Quit did not complete cleanly"
+                  assert profile.read_bytes()==original
+                  print("Normal menu Quit completed, campaign save bytes unchanged",flush=True)
+              finally:
+                  print("First-run scene logs",[l for l in logtext().splitlines() if any(s in l for s in ("front_menu.","pine_forest.","ERROR:"))][-18:],flush=True)
+                  stop_owned()
+          log=work/"reopen.log"
+          with (work/"second-stdio").open("wb") as pipe:
+              game_proc=launch(pipe)
+              try:
+                  fresh_menu=front()
+                  assert fresh_menu[0]=="inventory=0;pause=0" and profile.read_bytes()==original
+                  second,_=deploy(fresh_menu)
+                  assert second["active"]["id"]!=sortie and second["active"]["mission_id"]=="pine_recovery"
+                  assert second["receipts"]==retired["receipts"] and not second["stash"]
+                  assert second["generation"]>retired["generation"] and "ERROR:" not in logtext()
+                  print("Fresh macOS process read the same profile and naturally started",second["active"]["id"],
+                        "with the original single abandonment receipt and no payout.",flush=True)
+              finally:
+                  stop_owned()
+          assert digest(produced)==zip_sha and digest(pck)==pck_sha
+          print("macOS isolated QA only: no successful extraction, audio, artifacts, or release.",flush=True)
+          PY
