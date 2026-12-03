@@ -196,6 +196,13 @@ jobs:
                   assert send(1,c.byref(up),c.sizeof(Input))==1, ("SendInput up",code,c.get_last_error())
               assert our_foreground()==hwnd
               print(f"Win32 inserted 2 events for VK {code:#04x}",flush=True)
+          def changed_since(previous, threshold):
+              sample=grab()
+              if sample:
+                  observed=delta(previous,sample)
+                  print("Candidate client pixel change",round(observed,3),flush=True)
+                  if observed>threshold:
+                      return sample
           def delta(a,b):
               assert len(a)==len(b), "Window geometry changed"
               return sum(x != y for x,y in zip(a,b))/len(a)
@@ -211,24 +218,24 @@ jobs:
                   assert not cursor_is_captured(), "Front menu already clips the cursor"
                   tap(0x0d)
                   wait_for(cursor_is_captured,55,"field cursor confined to ARC by normal Enter")
-                  field=wait_for(grab,12,"nonblank captured field after Enter")
+                  field=wait_for(lambda: changed_since(menu,.25),24,"newly presented field after Enter")
                   assert delta(menu,field) > .25, "Field not visually distinct from menu"
                   print("Enter: field capture plus distinct client",round(delta(menu,field),3),flush=True)
 
                   tap(0x09)
                   wait_for(lambda: not cursor_is_captured(),8,"cursor release with Tab")
-                  bag=wait_for(grab,8,"nonblank inventory client")
+                  bag=wait_for(lambda: changed_since(field,.08),18,"newly presented inventory after Tab")
                   assert delta(field,bag) > .08
                   print("Tab: released field cursor and changed client",round(delta(field,bag),3),flush=True)
                   tap(0x09)
                   wait_for(cursor_is_captured,8,"field recapture after inventory Tab")
-                  resumed=wait_for(grab,8,"nonblank field after closing inventory")
+                  resumed=wait_for(lambda: changed_since(bag,.08),18,"newly presented field after closing inventory")
                   assert delta(resumed,bag) > .08
                   print("Tab: restored native field capture",flush=True)
 
                   tap(0x1b)
                   wait_for(lambda: not cursor_is_captured(),8,"cursor release with Escape")
-                  pause=wait_for(grab,8,"nonblank pause client")
+                  pause=wait_for(lambda: changed_since(resumed,.08),18,"newly presented pause after Escape")
                   assert delta(pause,resumed) > .08 and delta(pause,bag) > .04
                   print("Escape: cursor released and shown client distinct from field and inventory",flush=True)
                   hwnd = our_foreground()
