@@ -99,20 +99,23 @@ def verify(archive, platform, revision, expected_zip, expected_pck, notices=None
     }
 
 
-def verify_pair(platform, archive, zip_sha, other_archive, other_sha, revision, pck_sha, notices):
+def verify_pair(platform, archive, zip_sha, other_archive, other_sha, revision, pck_sha, notices, *, other_pck_sha=None):
     require(archive.resolve() != other_archive.resolve(), "desktop pair must use two download files")
     alternate = {"windows": "macos", "macos": "windows"}[platform]
+    other_pck_sha = pck_sha if other_pck_sha is None else other_pck_sha
     results = {}
-    for target, path, checksum in ((platform, archive, zip_sha),
-                                   (alternate, other_archive, other_sha)):
+    for target, path, checksum, expected_pack in (
+        (platform, archive, zip_sha, pck_sha),
+        (alternate, other_archive, other_sha, other_pck_sha),
+    ):
         try:
-            results[target] = verify(path, target, revision, checksum, pck_sha, notices)
+            results[target] = verify(path, target, revision, checksum, expected_pack, notices)
         except ARCHIVE_ERRORS as exc:
             raise ValueError(f"{target} download {path.name}: {exc}") from exc
     return {
         "scope": "archive identity and notice bytes only; native launch, signatures and gameplay not verified",
         "expected_build_revision": revision,
-        "shared_pck_sha256": pck_sha,
+        **({"shared_pck_sha256": pck_sha} if pck_sha == other_pck_sha else {}),
         "exact_notice_count_per_archive": len(notices),
         "archives": results,
     }
@@ -127,11 +130,14 @@ def main():
     p.add_argument("--pack-sha256", required=True, help="runtime PCK hash from that build")
     p.add_argument("--peer", type=Path, help="other platform's downloaded ZIP from the same build")
     p.add_argument("--peer-zip-sha256", help="other platform's pinned ZIP hash")
+    p.add_argument("--peer-pack-sha256", help="other platform's pinned PCK hash; defaults to primary PCK hash")
     p.add_argument("--project", type=Path, help="exact build checkout, required for a desktop pair")
     p.add_argument("--godot-notices", type=Path, help="pinned official Godot-*.txt directory")
     a = p.parse_args()
     if (a.peer is None) != (a.peer_zip_sha256 is None):
         p.error("--peer and --peer-zip-sha256 must be supplied together")
+    if a.peer is None and a.peer_pack_sha256 is not None:
+        p.error("--peer-pack-sha256 requires --peer")
     if (a.project is None) != (a.godot_notices is None):
         p.error("--project and --godot-notices must be supplied together")
     if a.peer is not None and a.project is None:
@@ -143,7 +149,8 @@ def main():
                             a.zip_sha256, a.pack_sha256, notices)
         else:
             result = verify_pair(a.platform, a.archive, a.zip_sha256, a.peer,
-                                 a.peer_zip_sha256, a.revision, a.pack_sha256, notices)
+                                 a.peer_zip_sha256, a.revision, a.pack_sha256, notices,
+                                 other_pck_sha=a.peer_pack_sha256)
         print(json.dumps(result, sort_keys=True))
     except ARCHIVE_ERRORS as exc:
         print(f"archive identity: {exc}", file=sys.stderr)
