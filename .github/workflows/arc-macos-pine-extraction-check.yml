@@ -347,12 +347,12 @@ jobs:
                           points.append(((max(xx)+min(xx))*.5/factor,(max(yy)+min(yy))*.5/factor))
               scores=sorted((math.dist(c,expected),c) for c in points)
               if not scores or scores[0][0]>2.8 or (len(scores)>1 and scores[1][0]-scores[0][0]<.48):
-                  if kind!="red": print("Pale landmark candidates",[(round(d,2),c) for d,c in scores[:4]],"near",expected,flush=True)
+                  print(kind,"landmark candidates",[(round(d,2),c) for d,c in scores[:4]],"near",expected,flush=True)
                   return None
               return scores[0][1]
-          def walk_from_visible(label, kind, expected, relative_target, radius=.74):
+          def walk_from_visible(label, kind, expected, relative_target, radius=.74, initial_pace=1.0):
               previous=None
-              pace=.22
+              pace=min(2.5,max(.55,initial_pace))
               zeros=0
               for _ in range(25):
                   mark=wait_for(lambda:landmark(kind,expected),18,label+" landmark")
@@ -372,8 +372,11 @@ jobs:
                   tx=(abs(dx)>=abs(dz) or small>big*.66) and abs(dx)>.29
                   tz=(abs(dz)>=abs(dx) or small>big*.66) and abs(dz)>.29
                   keys=([0x44 if dx>0 else 0x41] if tx else [])+([0x53 if dz>0 else 0x57] if tz else [])
-                  cap=2.3 if rem<2 else (4.0 if kind=="paper" else 6.5)
-                  seconds=min(cap,max(.28,rem/max(.06,pace)*.49)*(1.5**min(4,zeros)))
+                  # Apple cloud has already measured a much higher walking rate
+                  # than the Windows software runner. Avoid a long blind hold.
+                  cap=.85 if rem<2 else 1.35
+                  seconds=min(cap,max(.26,rem/max(.38,pace)*.46)*(1.2**min(3,zeros)))
+                  print(label,"hold",round(seconds,2),"pace",round(pace,2),flush=True)
                   previous=(mark,seconds)
                   move_keys(keys,seconds)
                   rate=min(rem,seconds*pace)/math.sqrt(len(keys))
@@ -522,17 +525,18 @@ jobs:
                       predicted_a=tuple(x*2.5*scale for x in point)
                       predicted_b=tuple(x*2.5*scale for x in other)
                       near_a=any(math.dist(c[:2],predicted_a)<=2.6 for c in clusters)
-                      near_b=any(math.dist(c[:2],predicted_b)<=2.6 for c in clusters)
+                      matches=sorted((math.dist(c[:2],predicted_b),(c[0]/(2.5*scale),c[1]/(2.5*scale))) for c in clusters)
+                      near_b=bool(matches and matches[0][0]<=2.6)
                       print("After E, map A/B pixels",near_a,near_b,flush=True)
-                      return not near_a and near_b
+                      return matches[0][1] if not near_a and near_b else None
                   wait_for(pickup_map,22,"supply A marker disappears while B remains after normal E")
-                  wait_for(pickup_map,10,"second new map read confirms only A removed")
+                  other=wait_for(pickup_map,10,"second new map read confirms only A removed")
                   actions=confirm_action(sortie_id,"supply_a",[])
                   # Keep the still-visible red B glyph as a reference for the battery approach.
-                  b=walk_from_visible("Battery approach","red",other,(-2.0,3.3))
+                  b=walk_from_visible("Battery approach","red",other,(-2.0,3.3),initial_pace=measured_speed or 1.0)
                   hold([14],.18)
                   actions=confirm_action(sortie_id,"battery",actions)
-                  b=walk_from_visible("Supply B approach","red",b,(-1.4,0))
+                  b=walk_from_visible("Supply B approach","red",b,(-1.4,0),initial_pace=measured_speed or 1.0)
                   hold([14],.18)
                   actions=confirm_action(sortie_id,"supply_b",actions)
                   console_offset=(b[0]+3.5,b[1]-8.2)
