@@ -283,7 +283,9 @@ jobs:
                       $covered=[math]::Abs([int]$p.R-208) -le 10 -and [math]::Abs([int]$p.G-138) -le 10 -and [math]::Abs([int]$p.B-135) -le 10
                       if($red -or $covered){$xs.Add("R,$x,$y")}
                       if([math]::Abs([int]$p.R-155) -le 9 -and [math]::Abs([int]$p.G-235) -le 9 -and [math]::Abs([int]$p.B-64) -le 9){$xs.Add("G,$x,$y")}
-                      if([math]::Abs([int]$p.R-242) -le 6 -and [math]::Abs([int]$p.G-244) -le 6 -and [math]::Abs([int]$p.B-240) -le 6){$xs.Add("P,$x,$y")}
+                      $paper=[math]::Abs([int]$p.R-242) -le 6 -and [math]::Abs([int]$p.G-244) -le 6 -and [math]::Abs([int]$p.B-240) -le 6
+                      $paperCone=[math]::Abs([int]$p.R-214) -le 6 -and [math]::Abs([int]$p.G-215) -le 6 -and [math]::Abs([int]$p.B-213) -le 6
+                      if($paper -or $paperCone){$xs.Add("P,$x,$y")}
                   }}
                   $xs
               }finally{$g.Dispose();$b.Dispose()}
@@ -346,6 +348,8 @@ jobs:
               if not v: return None
               scale,red,pale=v
               factor=2.5*scale
+              if kind!="red":
+                  pale={c for c in pale if math.dist((c[0]/factor,c[1]/factor),expected)<=4.5}
               if kind=="red":
                   points=[(x/factor,y/factor) for x,y,n in red]
               else:
@@ -364,6 +368,7 @@ jobs:
                           points.append(((max(xx)+min(xx))*.5/factor,(max(yy)+min(yy))*.5/factor))
               scores=sorted((math.dist(c,expected),c) for c in points)
               if not scores or scores[0][0]>2.8 or (len(scores)>1 and scores[1][0]-scores[0][0]<.48):
+                  if kind!="red": print("Pale landmark candidates",[(round(d,2),c) for d,c in scores[:4]],"near",expected,flush=True)
                   return None
               return scores[0][1]
           def walk_from_visible(label, kind, expected, relative_target, radius=.74):
@@ -388,7 +393,7 @@ jobs:
                   tx=(abs(dx)>=abs(dz) or small>big*.66) and abs(dx)>.29
                   tz=(abs(dz)>=abs(dx) or small>big*.66) and abs(dz)>.29
                   keys=([0x44 if dx>0 else 0x41] if tx else [])+([0x53 if dz>0 else 0x57] if tz else [])
-                  cap=2.3 if rem<2 else 6.5
+                  cap=2.3 if rem<2 else (4.0 if kind=="paper" else 6.5)
                   seconds=min(cap,max(.28,rem/max(.06,pace)*.49)*(1.5**min(4,zeros)))
                   previous=(mark,seconds)
                   move_keys(keys,seconds)
