@@ -1340,3 +1340,8 @@ not target-system timing or video.
 ### 2026-12-03 · Windows 松林同架次三次拾取落盘
 - 云端真实 Windows 客户端任务 `47049864873` / job `144058786534`，原游戏 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`／Godot 4.6.3，800×500 软件图形、Dummy 声音。正常 WASD/E，从空档的同一 `sortie-1` 依次拾取物资 A、电池、物资 B，逐项只读核验正式存档 `active.interactions`。没有手改档案、延迟略过或模拟奖励。
 - 随后实际采到控制台小地图标记、开始靠近，检测工具丢失标记后停止，尚未操作控制台。整轮未通过；不把找不到标记说成游戏交互故障。供电、撤离、奖励与重开均未达到。QA ZIP SHA-256 `eda223bf15316b105dee8b16c2c384aa34d4c77f4419d1d04df9787081e637af`、PCK `f09ea6109a8a03fed55a2e174790842c72c8fc3ffa4dc21ea7dd99a157fed102`；未上传。
+
+### 2026-12-03 · macOS 云端暂停与继续通过
+- 游戏源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`，Godot 4.6.3，验收提交 `de07c71d52d7051e9a886a390c31464aa00faf4a`。GitHub Actions [47072721755 / 144135979335](https://github.com/jame100101/arc/actions/runs/47072721755/job/144135979335) 成功。macOS 15.8.2 arm64 云机，Apple Paravirtual ANGLE Metal，1280×800，Dummy 音频；未用个人设备。
+- 原生导出包解包后，以前台游戏进程的 macOS 合成键盘输入实测：Enter 进训练场，Tab 打开及关闭背包，Escape 打开暂停，Return 激活原“继续行动”并回到场景。暂停由原控件区域识别的可见文字和新画面联合确认；继续后确认暂停消失、实画更新。没有修改游戏代码，也不把先前未读出暂停文字当成游戏故障。
+- 临时 QA ZIP SHA-256 `42795d507cf21ce9ed532ffdde963ef329bd7ba645df1ac5b82570b16e30166a`，PCK `82ec521bfcecae945589b7fad33e9afd9f482e9a66e37b0372838d861889b299`；仅云机内签名校验、未上传。下载安装后的 Gatekeeper、正常声音、完整出击、结算和重开读档仍未验收。main、v0.0、线上试玩及发行附件不变。
