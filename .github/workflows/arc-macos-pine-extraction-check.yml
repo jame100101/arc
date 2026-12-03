@@ -354,6 +354,7 @@ jobs:
               previous=None
               pace=min(2.5,max(.55,initial_pace))
               zeros=0
+              used_battery_west_step=False
               for _ in range(25):
                   mark=wait_for(lambda:landmark(kind,expected),18,label+" landmark")
                   dx,dz=mark[0]+relative_target[0],mark[1]+relative_target[1]
@@ -376,6 +377,13 @@ jobs:
                   # than the Windows software runner. Avoid a long blind hold.
                   cap=.85 if rem<2 else 1.35
                   seconds=min(cap,max(.26,rem/max(.38,pace)*.46)*(1.2**min(3,zeros)))
+                  if label=="Battery approach" and zeros>=2 and dx<-.62 and keys==[0x57] and not used_battery_west_step:
+                      # Rejoin the source-tested west-side lane after a stationary north approach.
+                      # Accept no interaction without the original game receipt.
+                      keys=[0x41]
+                      seconds=min(1.2,max(.72,abs(dx)/max(.7,pace)*.65))
+                      used_battery_west_step=True
+                      print("Battery: single west-side reposition on observed stall",flush=True)
                   print(label,"hold",round(seconds,2),"pace",round(pace,2),flush=True)
                   previous=(mark,seconds)
                   move_keys(keys,seconds)
