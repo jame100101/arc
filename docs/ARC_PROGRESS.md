@@ -1313,3 +1313,8 @@ not target-system timing or video.
 - 在 `1c509efaeb5ee0a57d2c9a60072034dd4dd392c0` 增加不上传文件的原生图形检查。构建仍固定游戏 `6b51edaaf7af4eccdbb488e298fa3a526af02b06` 和官方 Godot 4.6.3。云端任务 47008726219 两平台成功；用各平台真正导出的进程、独立安装目录，普通入口以引擎固定步长录制，各实际写出 120 张 1920×1080 PNG，图形进程正常退出（Windows 27.89s、macOS 39.57s，不是 FPS）。各对三张后段图解压、检查 PNG CRC 及颜色，Windows 3,972 色、macOS 3,982 色，排除空白/单色输出；各平台后三张帧哈希相同，未由人眼验图。
 - Windows Server 2022 AMD64，Compatibility/ANGLE D3D11 Microsoft Basic Render Driver，PCK `dd99ef67ca039bc3887a2026471a84c798ebd31d4aead72d1a222969cd6382db`，抽样 PNG `e68f2cde6535ab147f6a38ffaaa6a0bf066201b38a2fb5554c4a8323a46c8b23`。macOS 15.8.2 arm64，Compatibility/ANGLE Metal Apple Paravirtual device，PCK `3c8ef48b04880b66090a554b2c05184b50ac7834a5f643862e778650d9524ff8`，抽样 PNG `6e2cadcc91acff4c9f3b335e815578eff5c6b306b670988f39db7a04e5f55e95`。
 - 仅验证这两套云端原生启动画面路径，不是操作系统实录、玩家输入、完整出击结算、签名公证、硬件性能或最终包验收。PNG 和包仅在临时构建机，没有上传；main、v0.0 与 Pages 未改。下一步用同一批保留的候选包做两平台正常键鼠出击、结算和复开存档，再决定可交付下载包。不得用之前归档的不同哈希资源代替。
+
+### 2026-12-03 · Windows 云端键盘进入训练并打开原界面
+- 固定源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`、Godot 4.6.3，从 Windows Server 2022 本机导出，并把两个运行文件装入临时 QA ZIP；CRC 校验、全新解包、相同字节启动，结束后 ZIP 和 PCK 两次哈希一致。运行 `47020384569` / job `143960279346` 成功。QA ZIP SHA-256 `325460f113c87a8564abf3969b5153097ebaf916d10d35d4deb98c8852886ef4`，PCK `3f2e0938fede28a90972275d89e6690e4b7ace7fe96166b0661c552cf023e923`。不是发行完整包、未上传。
+- 在原生前台游戏进程使用 Windows 合成键盘输入，确认每次按下/松开实际进入 OS 输入队列。Enter 走原大厅默认训练场入口，日志读到实际场景并捕获鼠标，窗口呈现新画面；Tab 打开背包并释放鼠标，Tab 返回并重新捕获；Escape 打开另一套暂停界面并释放鼠标，正常关闭退出。照片仅在运行机内作采样比较，不上传；不是人手操作或人工审图。先前把场景加载日志或旧画面当闸门导致提前失败；本轮等真正画面更新，没有修游戏代码。Windows 软件 ANGLE/D3D11；用 Dummy 隔离该云机前一次 WASAPI 初始化失败，未验声音。
+- 仍需保留发行候选并做相同 ZIP 的实际出击、结算、复开读档与音频，macOS 交互仍待验。不改 main、v0.0、GitHub Pages 或发行产物。
