@@ -1345,3 +1345,8 @@ not target-system timing or video.
 - 游戏源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`，Godot 4.6.3，验收提交 `de07c71d52d7051e9a886a390c31464aa00faf4a`。GitHub Actions [47072721755 / 144135979335](https://github.com/jame100101/arc/actions/runs/47072721755/job/144135979335) 成功。macOS 15.8.2 arm64 云机，Apple Paravirtual ANGLE Metal，1280×800，Dummy 音频；未用个人设备。
 - 原生导出包解包后，以前台游戏进程的 macOS 合成键盘输入实测：Enter 进训练场，Tab 打开及关闭背包，Escape 打开暂停，Return 激活原“继续行动”并回到场景。暂停由原控件区域识别的可见文字和新画面联合确认；继续后确认暂停消失、实画更新。没有修改游戏代码，也不把先前未读出暂停文字当成游戏故障。
 - 临时 QA ZIP SHA-256 `42795d507cf21ce9ed532ffdde963ef329bd7ba645df1ac5b82570b16e30166a`，PCK `82ec521bfcecae945589b7fad33e9afd9f482e9a66e37b0372838d861889b299`；仅云机内签名校验、未上传。下载安装后的 Gatekeeper、正常声音、完整出击、结算和重开读档仍未验收。main、v0.0、线上试玩及发行附件不变。
+
+### 2026-12-03 · macOS 云端松林主动放弃已落盘
+- Godot 4.6.3，固定游戏源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`；macOS 15.8.2 arm64 云机，Apple Paravirtual ANGLE，Dummy 音频。[验收任务 47095346104](https://github.com/jame100101/arc/actions/runs/47095346104/job/144214711872)。从空档用系统合成键盘走正常菜单、进入松林 `sortie-1`，打开真实暂停，方向键两步选择「返回主菜单」。关闭进程前已核：唯一放弃回执、无奖励、无活跃出击、未解锁后续，且回主菜单画面显示「上次行动：已放弃」。未注入或改写存档。
+- 任务整体未通过：同进程菜单已经识别到放弃状态，但通用识别没同时读到「开始」「退出」，未执行正常退出或新进程读档。不能据此称读档通过，也未证明游戏故障。
+- 临时 QA ZIP SHA-256 `6fc913f6ee7d5ab6d66232b6fb5cd1025654175227079752ec7b02001f65c8ae`，PCK `8a823ea2d0629e014608cd2405e458d0772372f361c73f668e7e93cf1ce289a8`，均未上传。未验成功撤离和下载包，也未动线上、main、v0.0 或个人设备。
