@@ -424,11 +424,11 @@ jobs:
                   print("Texture alignment indeterminate",len(candidates),scores[:3],flush=True)
                   return None
               return dx,dy,cost
-          def traverse_texture(label,desired, radius, visual_confirm=False):
+          def traverse_texture(label,desired,radius,initial_pace):
               now=wait_for(lambda:minimap(texture=True),16,label+" initial visible map")
               observed=(float(desired[0]),float(desired[1]))
               offset=(0.0,0.0)
-              pace=.20
+              pace=min(2.0,max(.55,initial_pace))
               zeros=0
               for _ in range(30):
                   dx,dz=observed
@@ -439,7 +439,11 @@ jobs:
                   tx=(abs(dx)>=abs(dz) or sm>lg*.66) and abs(dx)>.31
                   tz=(abs(dz)>=abs(dx) or sm>lg*.66) and abs(dz)>.31
                   keys=([0x44 if dx>0 else 0x41] if tx else [])+([0x53 if dz>0 else 0x57] if tz else [])
-                  seconds=min(4.8 if remain>2 else 2.5,max(.32,remain/max(.07,pace)*.42)*(1.25**zeros))
+                  # The old 4.8s cap overran the 7px map registration search on macOS.
+                  # Force a fresh captured map after at most a ~1s hold; retain the
+                  # existing registration confidence gate and all save checks.
+                  seconds=min(1.15 if remain>2 else .75,max(.38,remain/max(.55,pace)*.46)*(1.15**zeros))
+                  print(label,"bounded hold",round(seconds,2),"pace",round(pace,2),flush=True)
                   move_keys(keys,seconds)
                   after=wait_for(lambda:minimap(texture=True),16,label+" refreshed map")
                   moved=terrain_shift(now[3],after[3])
@@ -573,13 +577,13 @@ jobs:
                   console_offset=(b[0]+3.5,b[1]-8.2)
                   observed=landmark("paper",console_offset)
                   if observed and math.dist(observed,console_offset)<1.35: console_offset=observed
-                  displacement=traverse_texture("Console approach",(console_offset[0]-1.3,console_offset[1]),.77)
+                  displacement=traverse_texture("Console approach",(console_offset[0]-1.3,console_offset[1]),.77,measured_speed or 1.0)
                   cxy=(console_offset[0]+displacement[0],console_offset[1]+displacement[1])
                   assert window()
                   hold([14],22)
                   actions=confirm_action(sortie_id,"console",actions)
                   exit_offset=(cxy[0]-.96,cxy[1]-3.15)
-                  traverse_texture("Extraction zone",exit_offset,1.1)
+                  traverse_texture("Extraction zone",exit_offset,1.1,measured_speed or 1.0)
                   def extracted():
                       v=state()
                       if not v or v.get("active"): return None
