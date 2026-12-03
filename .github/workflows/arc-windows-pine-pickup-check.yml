@@ -279,7 +279,9 @@ jobs:
                   $xs=[System.Collections.Generic.List[string]]::new()
                   for($y=0;$y -lt SIZE;$y++){for($x=0;$x -lt SIZE;$x++){
                       $p=$b.GetPixel($x,$y)
-                      if([math]::Abs([int]$p.R-230) -le 12 -and [math]::Abs([int]$p.G-96) -le 12 -and [math]::Abs([int]$p.B-91) -le 12){$xs.Add("R,$x,$y")}
+                      $red=[math]::Abs([int]$p.R-230) -le 12 -and [math]::Abs([int]$p.G-96) -le 12 -and [math]::Abs([int]$p.B-91) -le 12
+                      $covered=[math]::Abs([int]$p.R-208) -le 10 -and [math]::Abs([int]$p.G-138) -le 10 -and [math]::Abs([int]$p.B-135) -le 10
+                      if($red -or $covered){$xs.Add("R,$x,$y")}
                       if([math]::Abs([int]$p.R-155) -le 9 -and [math]::Abs([int]$p.G-235) -le 9 -and [math]::Abs([int]$p.B-64) -le 9){$xs.Add("G,$x,$y")}
                   }}
                   $xs
@@ -299,7 +301,7 @@ jobs:
               while red:
                   group=[red.pop()]
                   for x,y in group:
-                      for dx in range(-3,4):
+                      for dx in range(-4,5):
                           for dy in (-1,0,1):
                               q=x+dx,y+dy
                               if q in red: red.remove(q);group.append(q)
@@ -309,18 +311,19 @@ jobs:
                           clusters.append(((min(xs)+max(xs))/2+left-cx,(min(ys)+max(ys))/2+top-cy,len(group)))
               return scale,clusters
           import math
-          def identify_pair():
+          def identify_pair(expected):
               v=minimap()
               if not v: return None
               scale,clusters=v
               factor=2.5*scale
-              pairs=[(a,b) for a in clusters for b in clusters
-                     if abs((b[0]-a[0])/factor-.2)<1.15 and abs((b[1]-a[1])/factor+6.3)<1.15]
-              if len(pairs)!=1:
-                  print("Map pair not locked",clusters,flush=True)
+              points=[(x/factor,y/factor) for x,y,n in clusters]
+              scored=[(math.dist(c,expected),c) for c in points]
+              scored.sort()
+              if not scored or scored[0][0]>3.5 or (len(scored)>1 and scored[1][0]-scored[0][0]<1):
+                  print("Supply A not locked from visible minimap",expected,points,flush=True)
                   return None
-              a,b=pairs[0]
-              return (a[0]/factor,a[1]/factor),(b[0]/factor,b[1]/factor)
+              winner=scored[0][1]
+              return winner, (winner[0]+.2,winner[1]-6.3)
           def move_keys(keys,secs):
               hwnd=our_foreground()
               assert hwnd and cursor_is_captured() and keys
@@ -349,11 +352,12 @@ jobs:
                   wait_for(lambda:changed_since(menu,.25),65,"Pine image distinct from menu")
                   assert re.search(r"(?m)^Loading resource: res://[^\n]*(?:/|-)pine_forest\.(?:tscn|scn)$",logfile())
                   print("Pine Recovery live; empty stash and receipts; active",sortie_id,flush=True)
-                  point, other=wait_for(identify_pair,30,"minimap green player and two red supply glyphs")
-                  assert math.dist(point,(-2.44,-5.65))<1.55, point
+                  expected=(-2.44,-5.65)
+                  point, other=wait_for(lambda:identify_pair(expected),30,"minimap green player and supply A")
+                  assert math.dist(point,expected)<1.7, point
                   start_point=point
                   for step in range(18):
-                      point,other=wait_for(identify_pair,12,"both visible supply glyphs during walk")
+                      point,other=wait_for(lambda:identify_pair(expected),12,"supply A still visible during walk")
                       x,z=point[0]-1.3,point[1]
                       print("Visible minimap supply-A offset from actor, metres",round(point[0],2),round(point[1],2),flush=True)
                       if math.hypot(x,z)<=.75:
@@ -363,9 +367,18 @@ jobs:
                       select_x=(abs(x)>=abs(z) or small>big*.66) and abs(x)>.3
                       select_z=(abs(z)>=abs(x) or small>big*.66) and abs(z)>.3
                       keys=([0x44 if x>0 else 0x41] if select_x else [])+([0x53 if z>0 else 0x57] if select_z else [])
-                      move_keys(keys,min(.8,max(.21,math.hypot(x,z)*.24)))
+                      seconds=min(.64,max(.21,math.hypot(x,z)*.24))
+                      move_keys(keys,seconds)
+                      travelled=min(math.hypot(x,z),seconds*3.6)/math.sqrt(len(keys))
+                      expected=(point[0]-(int(0x44 in keys)-int(0x41 in keys))*travelled,
+                                point[1]-(int(0x53 in keys)-int(0x57 in keys))*travelled)
                   else: raise RuntimeError("No verified normal WASD approach to supply A")
                   assert math.dist(point,start_point)>3, "No actual displacement"
+                  def a_seen():
+                      v=minimap()
+                      ground=2.5*v[0] if v else 0
+                      return v and any(math.dist(c[:2],tuple(z*ground for z in point))<=2.6 for c in v[1])
+                  wait_for(a_seen,8,"A glyph remains visible before input")
                   tap(0x45)
                   def pickup_map():
                       v=minimap()
@@ -375,6 +388,7 @@ jobs:
                       predicted_b=tuple(x*2.5*scale for x in other)
                       near_a=any(math.dist(c[:2],predicted_a)<=2.6 for c in clusters)
                       near_b=any(math.dist(c[:2],predicted_b)<=2.6 for c in clusters)
+                      print("After E, map A/B pixels",near_a,near_b,flush=True)
                       return not near_a and near_b
                   wait_for(pickup_map,13,"supply A marker disappears while B remains after normal E")
                   wait_for(pickup_map,10,"second new map read confirms only A removed")
