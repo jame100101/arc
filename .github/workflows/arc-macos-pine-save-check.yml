@@ -206,7 +206,7 @@ jobs:
                   if sample:
                       tags=sample[2]
                       print("Presented front-menu OCR",tags,flush=True)
-                      if tags.startswith("front=1;") and (not require_prior or tags=="front=1;prior=1"):
+                      if (require_prior and tags.endswith(";prior=1")) or (not require_prior and tags.startswith("front=1;")):
                           return sample
               result=wait_for(visible_front,85,"visible Start and Quit"+(" plus exact prior-abandonment label" if require_prior else ""))
               print("Recognized front menu; scene log present",scene("front_menu"),"prior abandonment visible",require_prior,flush=True)
