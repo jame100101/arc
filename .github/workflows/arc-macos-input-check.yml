@@ -36,7 +36,7 @@ jobs:
           work = Path(tempfile.mkdtemp(prefix="arc-native-", dir=os.environ["RUNNER_TEMP"]))
           assert not windows
           probe_src = work / "OwnedWindow.swift"
-          probe_src.write_text("import AppKit\nimport CoreGraphics\nimport Foundation\nimport ImageIO\n\nfunc fail(_ msg: String) -> Never {\n    FileHandle.standardError.write(Data((msg + \"\\n\").utf8))\n    exit(1)\n}\nlet args = CommandLine.arguments\nif args[1] == \"preflight\" {\n    print(CGPreflightPostEventAccess() ? \"input=yes\" : \"input=no\")\n    print(CGPreflightScreenCaptureAccess() ? \"capture=yes\" : \"capture=no\")\n    exit(0)\n}\nif args[1] == \"pixels\" {\n    let url = URL(fileURLWithPath: args[2]) as CFURL\n    guard let src = CGImageSourceCreateWithURL(url, nil),\n          let img = CGImageSourceCreateImageAtIndex(src, 0, nil),\n          img.width >= 400, img.height >= 300,\n          let ctx = CGContext(data: nil, width: 64, height: 40, bitsPerComponent: 8,\n                              bytesPerRow: 256, space: CGColorSpaceCreateDeviceRGB(),\n                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),\n          let data = ctx.data else { fail(\"Missing candidate-window pixels\") }\n    ctx.interpolationQuality = .none\n    ctx.draw(img, in: CGRect(x: 0, y: 0, width: 64, height: 40))\n    print(Data(bytes: data, count: 256 * 40).base64EncodedString())\n    exit(0)\n}\nguard let pid = Int32(args[2]), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,\n      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],\n                                               kCGNullWindowID) as? [[String: Any]],\n      let window = windows.first(where: {\n          ($0[kCGWindowOwnerPID as String] as? Int32) == pid &&\n          ($0[kCGWindowLayer as String] as? Int) == 0\n      }), let id = window[kCGWindowNumber as String] as? UInt32 else { fail(\"ARC not foreground\") }\nif args[1] == \"window\" {\n    print(id)\n    exit(0)\n}\nguard args[1] == \"tap\", CGPreflightPostEventAccess(),\n      let key = UInt16(args[3]),\n      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),\n      let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false) else {\n    fail(\"Input unavailable\")\n}\ndown.postToPid(pid)\nThread.sleep(forTimeInterval: 0.12)\nup.postToPid(pid)\nguard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n", encoding="utf-8")
+          probe_src.write_text("import AppKit\nimport CoreGraphics\nimport Foundation\nimport ImageIO\nimport Vision\n\nfunc fail(_ msg: String) -> Never {\n    FileHandle.standardError.write(Data((msg + \"\\n\").utf8))\n    exit(1)\n}\nlet args = CommandLine.arguments\nif args[1] == \"preflight\" {\n    print(CGPreflightPostEventAccess() ? \"input=yes\" : \"input=no\")\n    print(CGPreflightScreenCaptureAccess() ? \"capture=yes\" : \"capture=no\")\n    exit(0)\n}\nif args[1] == \"pixels\" {\n    let url = URL(fileURLWithPath: args[2]) as CFURL\n    guard let src = CGImageSourceCreateWithURL(url, nil),\n          let img = CGImageSourceCreateImageAtIndex(src, 0, nil),\n          img.width >= 400, img.height >= 300,\n          let ctx = CGContext(data: nil, width: 64, height: 40, bitsPerComponent: 8,\n                              bytesPerRow: 256, space: CGColorSpaceCreateDeviceRGB(),\n                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),\n          let data = ctx.data else { fail(\"Missing candidate-window pixels\") }\n    let request = VNRecognizeTextRequest()\n    request.recognitionLevel = .accurate\n    let languages = (try? request.supportedRecognitionLanguages()) ?? []\n    let preferred = [\"en-US\", \"zh-Hans\"].filter { languages.contains($0) }\n    if !preferred.isEmpty { request.recognitionLanguages = preferred }\n    try VNImageRequestHandler(cgImage: img).perform([request])\n    let words = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }\n       .joined(separator: \" \").replacingOccurrences(of: \" \", with: \"\").uppercased()\n    let inventory = [\"INVENTORY\", \"ARMORY\", \"任务背包\", \"武器背包\"].contains { words.contains($0) }\n    let pause = [\"已暂停\", \"继续行动\"].contains { words.contains($0) }\n    print(\"inventory=\\(inventory ? 1 : 0);pause=\\(pause ? 1 : 0)\")\n    ctx.interpolationQuality = .none\n    ctx.draw(img, in: CGRect(x: 0, y: 0, width: 64, height: 40))\n    print(Data(bytes: data, count: 256 * 40).base64EncodedString())\n    exit(0)\n}\nguard let pid = Int32(args[2]), NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,\n      let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],\n                                               kCGNullWindowID) as? [[String: Any]],\n      let window = windows.first(where: {\n          ($0[kCGWindowOwnerPID as String] as? Int32) == pid &&\n          ($0[kCGWindowLayer as String] as? Int) == 0\n      }), let id = window[kCGWindowNumber as String] as? UInt32 else { fail(\"ARC not foreground\") }\nif args[1] == \"window\" {\n    print(id)\n    exit(0)\n}\nguard args[1] == \"tap\", CGPreflightPostEventAccess(),\n      let key = UInt16(args[3]),\n      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true),\n      let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false) else {\n    fail(\"Input unavailable\")\n}\ndown.postToPid(pid)\nThread.sleep(forTimeInterval: 0.12)\nup.postToPid(pid)\nguard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { fail(\"ARC lost focus\") }\n", encoding="utf-8")
           probe = work / "owned-window"
           subprocess.run(["swiftc", "-o", probe, probe_src], check=True, timeout=120)
           access = subprocess.check_output([probe, "preflight"], text=True, timeout=10)
@@ -147,16 +147,22 @@ jobs:
               r = subprocess.run(["screencapture", "-x", "-o", "-l", wid, shot], capture_output=True, timeout=12)
               if r.returncode or not shot.is_file() or window() != wid:
                   return None
-              encoded = subprocess.check_output([probe, "pixels", shot], timeout=10)
+              decoded = subprocess.check_output([probe, "pixels", shot], timeout=20, text=True).splitlines()
+              flags, encoded = decoded
+              assert flags in {"inventory=0;pause=0","inventory=1;pause=0","inventory=0;pause=1","inventory=1;pause=1"}
               pix = base64.b64decode(encoded)
               assert len(pix) == 64 * 40 * 4
               rgb = tuple(pix[i:i+3] for i in range(0,len(pix),4))
-              return rgb if len(set(rgb)) >= 64 else None
+              return (flags, rgb) if len(set(rgb)) >= 64 else None
           def difference(a,b):
-              return sum(x != y for x,y in zip(a,b))/len(a)
-          def modified(previous, fraction):
+              return sum(x != y for x,y in zip(a[1],b[1]))/len(a[1])
+          def expected(previous, fraction, flags, label):
               sample = grab()
-              return sample if sample and difference(previous,sample) > fraction else None
+              if sample:
+                  distance = difference(previous,sample)
+                  print(label, sample[0], "pixel-difference", round(distance,3), flush=True)
+                  if sample[0] == flags and distance > fraction:
+                      return sample
           def tap(key):
               assert window(), "No foreground ARC window for input"
               subprocess.run([probe, "tap", str(game_proc.pid), str(key)], check=True, timeout=10)
@@ -184,15 +190,16 @@ jobs:
                   wait_for(lambda: training_loaded(before_enter),60,"training after standard Enter")
                   print("macOS posted Enter to the foreground ARC PID; exported training scene loaded.",flush=True)
                   if snapshot_allowed:
-                      field = wait_for(lambda:modified(menu,.22),25,"presented field")
-                      # Compare actual owned-window pixels after standard keys.
+                      clear = "inventory=0;pause=0"
+                      assert menu[0] == clear
+                      field = wait_for(lambda:expected(menu,.22,clear,"Field"),30,"presented field")
                       tap(48)
-                      bag = wait_for(lambda:modified(field,.18),15,"Tab client change")
+                      bag = wait_for(lambda:expected(field,.08,"inventory=1;pause=0","Inventory"),22,"visible inventory title")
                       tap(48)
-                      resumed = wait_for(lambda:(f if (f:=grab()) and difference(f,bag)>.18 and difference(f,field)<difference(f,bag) else None),18,"Tab returns to field")
+                      resumed = wait_for(lambda:expected(bag,.08,clear,"Resume"),22,"inventory title disappears and field changes")
                       tap(53)
-                      pause = wait_for(lambda:(f if (f:=grab()) and difference(f,resumed)>.18 and difference(f,bag)>.12 else None),18,"Escape client change")
-                      print("Window pixel changes: Enter/Tab/Tab/Escape",*[round(difference(a,b),3) for a,b in zip([menu,field,bag,resumed],[field,bag,resumed,pause])],flush=True)
+                      pause = wait_for(lambda:expected(resumed,.08,"inventory=0;pause=1","Pause"),22,"visible pause title")
+                      print("Owned macOS window: Training, Inventory, field and Pause verified by distinct pixels and visible text.",flush=True)
                   else:
                       print("Screen capture not permitted; no visual or Tab/Escape claim.",flush=True)
                   assert "ERROR:" not in logtext()
