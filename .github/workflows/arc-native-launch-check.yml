@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [windows-2022, macos-15]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 16
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -112,4 +112,77 @@ jobs:
           runtime_text = user_log.read_text(encoding="utf-8", errors="replace")
           assert "Godot Engine v4.6.3.stable.official.7d41c59c4" in runtime_text and "ERROR:" not in runtime_text
           print("Native packaged process booted and exited in headless mode. No graphical gameplay, user OS install, or publication.", flush=True)
+
+          # Exercise the exported project's own startup viewport, not the editor.
+          # Runner-local only: no package, frame or recording is uploaded.
+          import struct, zlib
+
+          graphical = work / "graphical"
+          graphical.mkdir()
+          graphical_log = graphical / "startup.log"
+          capture("native-graphical", [game, "--windowed", "--resolution", "960x600",
+                                     "--write-movie", graphical / "startup.png",
+                                     "--log-file", graphical_log, "--quit-after", "120"], install)
+          graphic_text = graphical_log.read_text(encoding="utf-8", errors="replace")
+          assert "Godot Engine v4.6.3.stable.official.7d41c59c4" in graphic_text
+          assert "ERROR:" not in graphic_text and graphic_text
+          frames = sorted(graphical.glob("startup????????.png"))
+          assert 110 <= len(frames) <= 120, f"Unexpected frame count: {len(frames)}"
+
+          def inspect_png(path):
+              raw = path.read_bytes()
+              assert raw[:8] == b"\x89PNG\r\n\x1a\n"
+              pos, parts = 8, []
+              while pos + 12 <= len(raw):
+                  n, kind = struct.unpack_from(">I4s", raw, pos)
+                  chunk = raw[pos + 8:pos + 8 + n]
+                  assert len(chunk) == n
+                  assert zlib.crc32(kind + chunk) == struct.unpack_from(">I", raw, pos + 8 + n)[0]
+                  pos += n + 12
+                  if kind == b"IHDR":
+                      width, height, depth, color, compression, filtering, interlace = struct.unpack(">2I5B", chunk)
+                  elif kind == b"IDAT":
+                      parts.append(chunk)
+                  elif kind == b"IEND":
+                      break
+              assert kind == b"IEND" and pos == len(raw) and parts
+              assert depth == 8 and color in (2, 6) and not (compression or filtering or interlace)
+              assert 640 <= width <= 1920 and 360 <= height <= 1200
+              bpp = 3 if color == 2 else 4
+              stride = width * bpp
+              data = zlib.decompress(b"".join(parts))
+              assert len(data) == height * (stride + 1)
+              previous = bytearray(stride)
+              colors = set()
+              for y in range(height):
+                  start = y * (stride + 1)
+                  filt = data[start]
+                  row = bytearray(data[start + 1:start + 1 + stride])
+                  assert 0 <= filt <= 4
+                  if filt:
+                      for i in range(stride):
+                          a = row[i - bpp] if i >= bpp else 0
+                          b = previous[i]
+                          c = previous[i - bpp] if i >= bpp else 0
+                          if filt == 1:
+                              f = a
+                          elif filt == 2:
+                              f = b
+                          elif filt == 3:
+                              f = (a + b) // 2
+                          else:
+                              p = a + b - c
+                              pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                              f = a if pa <= pb and pa <= pc else b if pb <= pc else c
+                          row[i] = (row[i] + f) & 255
+                  if y % 8 == 0:
+                      colors.update(tuple(row[i:i + 3]) for i in range(0, stride, 8 * bpp))
+                  previous = row
+              return width, height, len(colors), hashlib.sha256(raw).hexdigest()
+
+          for path in (frames[-30], frames[-15], frames[-1]):
+              width, height, chroma, digest = inspect_png(path)
+              print(f"Native viewport frame {path.name}: {width}x{height}; distinct sampled RGB {chroma}; SHA256 {digest}", flush=True)
+              assert chroma >= 64, f"Startup image absent or uninformative: {path.name}"
+          print(f"Native graphical process produced {len(frames)} viewport frames. Fixed-step capture; no human input, FPS, OS capture, or release acceptance.", flush=True)
           PY
