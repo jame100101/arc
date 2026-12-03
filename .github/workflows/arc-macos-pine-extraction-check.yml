@@ -350,13 +350,15 @@ jobs:
                   print(kind,"landmark candidates",[(round(d,2),c) for d,c in scores[:4]],"near",expected,flush=True)
                   return None
               return scores[0][1]
-          def walk_from_visible(label, kind, expected, relative_target, radius=.74, initial_pace=1.0):
+          def walk_from_visible(label, kind, expected, relative_target, radius=.74, initial_pace=1.0, done=None):
               previous=None
               pace=min(2.5,max(.55,initial_pace))
               zeros=0
               used_battery_west_step=False
               for _ in range(25):
-                  mark=wait_for(lambda:landmark(kind,expected),18,label+" landmark")
+                  if done and done(): return None
+                  mark=wait_for(lambda:landmark(kind,expected) or (done and done() and "settled"),18,label+" landmark")
+                  if mark=="settled": return None
                   dx,dz=mark[0]+relative_target[0],mark[1]+relative_target[1]
                   rem=math.hypot(dx,dz)
                   print(label,"rendered anchor",*[round(v,2) for v in mark],"remaining",round(rem,2),flush=True)
@@ -391,77 +393,6 @@ jobs:
                   expected=(mark[0]-(int(0x44 in keys)-int(0x41 in keys))*rate,
                             mark[1]-(int(0x53 in keys)-int(0x57 in keys))*rate)
               raise RuntimeError(label+" did not reach normal approach")
-          def terrain_shift(old,new):
-              n,a=old; m,b=new
-              assert n==m and len(a)==len(b)==n*n
-              center=n//2
-              # Use textured samples on the outer annulus, not the moving
-              # player dot, heading triangle, compass, or marker pixels.
-              candidates=[]
-              low,high=(center-16)**2,(center-9)**2
-              if high<=low: return None
-              for y in range(9,n-10,2):
-                  for x in range(9,n-10,2):
-                      rad=(x-center)**2+(y-center)**2
-                      if not low<=rad<=high: continue
-                      k=y*n+x
-                      hx=a[k+1]-a[k-1]; hy=a[k+n]-a[k-n]
-                      if 5<=abs(hx)+abs(hy)<=75:
-                          candidates.append((x,y,hx,hy))
-              if len(candidates)<26: return None
-              scores=[]
-              for dy in range(-7,8):
-                  for dx in range(-7,8):
-                      loss=0
-                      for x,y,hx,hy in candidates:
-                          j=(y+dy)*n+x+dx
-                          loss+=min(28,abs(hx-(b[j+1]-b[j-1]))+abs(hy-(b[j+n]-b[j-n])))
-                      scores.append((loss/len(candidates),dx,dy))
-              scores.sort()
-              cost,dx,dy=scores[0]
-              rival=scores[1][0]
-              if cost>13 or (rival-cost)<.7 or abs(dx)==7 or abs(dy)==7:
-                  print("Texture alignment indeterminate",len(candidates),scores[:3],flush=True)
-                  return None
-              return dx,dy,cost
-          def traverse_texture(label,desired,radius,initial_pace):
-              now=wait_for(lambda:minimap(texture=True),16,label+" initial visible map")
-              observed=(float(desired[0]),float(desired[1]))
-              offset=(0.0,0.0)
-              pace=min(2.0,max(.55,initial_pace))
-              zeros=0
-              for _ in range(30):
-                  dx,dz=observed
-                  remain=math.hypot(dx,dz)
-                  print(label,"map-derived target delta",round(dx,3),round(dz,3),flush=True)
-                  if remain<=radius: return offset
-                  sm,lg=sorted((abs(dx),abs(dz)))
-                  tx=(abs(dx)>=abs(dz) or sm>lg*.66) and abs(dx)>.31
-                  tz=(abs(dz)>=abs(dx) or sm>lg*.66) and abs(dz)>.31
-                  keys=([0x44 if dx>0 else 0x41] if tx else [])+([0x53 if dz>0 else 0x57] if tz else [])
-                  # The old 4.8s cap overran the 7px map registration search on macOS.
-                  # Force a fresh captured map after at most a ~1s hold; retain the
-                  # existing registration confidence gate and all save checks.
-                  seconds=min(1.15 if remain>2 else .75,max(.38,remain/max(.55,pace)*.46)*(1.15**zeros))
-                  print(label,"bounded hold",round(seconds,2),"pace",round(pace,2),flush=True)
-                  move_keys(keys,seconds)
-                  after=wait_for(lambda:minimap(texture=True),16,label+" refreshed map")
-                  moved=terrain_shift(now[3],after[3])
-                  if not moved:
-                      again=wait_for(lambda:minimap(texture=True),12,label+" second map")
-                      moved=terrain_shift(now[3],again[3]); after=again
-                  assert moved is not None,label+" insufficient rendered terrain anchor confidence"
-                  xdelta,zdelta=moved[0]/(2.5*now[0]),moved[1]/(2.5*now[0])
-                  distance=math.hypot(xdelta,zdelta)
-                  if distance>=.42:
-                      zeros=0
-                      pace=.6*pace+.4*distance/seconds
-                  else: zeros+=1
-                  assert zeros<=6,label+" no visible progress from actual keys"
-                  observed=(dx+xdelta,dz+zdelta)
-                  offset=(offset[0]+xdelta,offset[1]+zdelta)
-                  now=after
-              raise RuntimeError(label+" total bounded traversal exhausted")
           def confirm_action(sortie_id, action, prior):
               def committed():
                   v=live()
@@ -575,20 +506,20 @@ jobs:
                   hold([14],.18)
                   actions=confirm_action(sortie_id,"supply_b",actions)
                   console_offset=(b[0]+3.5,b[1]-8.2)
-                  observed=landmark("paper",console_offset)
-                  if observed and math.dist(observed,console_offset)<1.35: console_offset=observed
-                  displacement=traverse_texture("Console approach",(console_offset[0]-1.3,console_offset[1]),.77,measured_speed or 1.0)
-                  cxy=(console_offset[0]+displacement[0],console_offset[1]+displacement[1])
+                  # Follow the drawn objective glyph, not the changing rendered forest texture.
+                  cxy=walk_from_visible("Console approach","paper",console_offset,(-1.3,0),radius=.64,initial_pace=measured_speed or 1.0)
                   assert window()
                   hold([14],22)
                   actions=confirm_action(sortie_id,"console",actions)
                   exit_offset=(cxy[0]-.96,cxy[1]-3.15)
-                  traverse_texture("Extraction zone",exit_offset,1.1,measured_speed or 1.0)
                   def extracted():
                       v=state()
                       if not v or v.get("active"): return None
                       receipt=v["receipts"].get(sortie_id,{})
                       return v if receipt.get("mission_id")=="pine_recovery" and receipt.get("outcome")=="extracted" else None
+                  # Stop inside the proven 2.4m square while keeping the exit glyph away
+                  # from the player dot where it would be visually occluded.
+                  walk_from_visible("Extraction zone","paper",exit_offset,(0,1.55),radius=.66,initial_pace=measured_speed or 1.0,done=extracted)
                   result=wait_for(extracted,120,"same-sortie successful extraction before any process close")
                   assert len(result["receipts"])==1 and result["stash"].get("pine_recovery_token")==1
                   assert result["receipts"][sortie_id]["rewards"].get("pine_recovery_token")==1
