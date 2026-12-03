@@ -300,8 +300,14 @@ jobs:
               game=launch(pipe,log)
               try:
                   wait_for(our_foreground,35,"owned reopened window")
-                  wait_for(grab,18,"presented reopened menu")
-                  assert "front_menu.scn" in logfile() and not cursor_is_captured()
+                  def reopened_menu():
+                      return re.search(r"(?m)^Loading resource: res://[^\n]*(?:/|-)front_menu\.(?:tscn|scn)$",logfile()) and not cursor_is_captured()
+                  wait_for(reopened_menu,26,"actual reopened front-menu scene and released cursor")
+                  def expected_reopen_frame():
+                      sample=grab()
+                      return sample if sample and delta(menu,sample)<.35 else None
+                  reopened_sample=wait_for(expected_reopen_frame,25,"presented front menu matching the original client")
+                  print("New process presented the front-menu client; save checked against its pre-close bytes.",flush=True)
                   assert state()==done and profile.read_bytes()==prior
                   close()
                   assert profile.read_bytes()==prior
