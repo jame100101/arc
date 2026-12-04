@@ -3,11 +3,13 @@
 import argparse
 import hashlib
 import json
+import plistlib
 from pathlib import Path, PurePosixPath
 import re
 import stat
 import struct
 import sys
+from xml.parsers.expat import ExpatError
 from zipfile import BadZipFile, ZipFile
 
 from check_distribution_notices import source_notices, verify_open_archive
@@ -33,6 +35,75 @@ def hex_id(value, size, label):
     require(re.fullmatch(f"[0-9a-f]{{{size}}}", value),
             f"{label} must be {size} lowercase hex digits")
     return value
+
+
+def regular_member(item, max_size, label):
+    mode = item.external_attr >> 16
+    require(0 < item.file_size <= max_size and not (item.flag_bits & 1)
+            and stat.S_IFMT(mode) in (0, stat.S_IFREG), f"invalid {label} member")
+
+
+def check_desktop_executable(z, files, pack, platform):
+    if platform == "windows":
+        name = str(pack.with_suffix(".exe"))
+        require(name in files, "expected same-stem Windows EXE next to its PCK")
+        item = files[name]
+        regular_member(item, MAX_ZIP, "Windows executable")
+        with z.open(item) as body:
+            dos = body.read(64)
+            require(len(dos) == 64 and dos[:2] == b"MZ", "invalid Windows executable header")
+            pe_offset, = struct.unpack_from("<I", dos, 60)
+            require(64 <= pe_offset <= min(1048576, item.file_size - 26),
+                    "invalid Windows PE offset")
+            body.seek(pe_offset)
+            pe = body.read(26)
+        require(len(pe) == 26 and pe[:6] == b"PE\0\0\x64\x86"
+                and struct.unpack_from("<H", pe, 20)[0] >= 2
+                and struct.unpack_from("<H", pe, 22)[0] & 0x2002 == 0x0002
+                and pe[24:26] == b"\x0b\x02", "expected an x64 Windows executable")
+        return name
+
+    require(len(pack.parts) >= 4 and pack.parts[-4].endswith(".app")
+            and pack.parts[-3:-1] == ("Contents", "Resources"),
+            "expected macOS app Contents/Resources PCK")
+    app = pack.parent.parent
+    plist_name = str(app / "Info.plist")
+    require(plist_name in files, "expected macOS app Info.plist")
+    plist_item = files[plist_name]
+    regular_member(plist_item, 64 * 1024, "macOS Info.plist")
+    try:
+        values = plistlib.loads(z.read(plist_item))
+    except (ValueError, TypeError, OverflowError, ExpatError) as exc:
+        raise ValueError("invalid macOS Info.plist") from exc
+    exe = values.get("CFBundleExecutable") if isinstance(values, dict) else None
+    require(isinstance(exe, str) and exe not in ("", ".", "..")
+            and not any(c in exe for c in ("/", "\\", ":", "\0")),
+            "invalid macOS bundle executable name")
+    name = str(app / "MacOS" / exe)
+    require(name in files, "macOS bundle executable is missing")
+    item = files[name]
+    regular_member(item, MAX_ZIP, "macOS executable")
+    with z.open(item) as body:
+        prefix = body.read(8)
+        require(len(prefix) == 8 and prefix[:4] in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"),
+                "expected a universal Mach-O executable")
+        count, = struct.unpack_from(">I", prefix, 4)
+        require(2 <= count <= 16, "invalid universal Mach-O slice count")
+        fmt = ">IIQQII" if prefix[3] == 0xbf else ">IIIII"
+        size = struct.calcsize(fmt)
+        entries = body.read(count * size)
+    require(len(entries) == count * size, "truncated universal Mach-O table")
+    ranges, cpus = [], set()
+    for cpu, _, offset, length, *_ in struct.iter_unpack(fmt, entries):
+        require(offset >= 8 + count * size and length >= 32 and offset + length <= item.file_size,
+                "invalid universal Mach-O slice range")
+        ranges.append((offset, offset + length))
+        cpus.add(cpu)
+    ranges.sort()
+    require(all(x[1] <= y[0] for x, y in zip(ranges, ranges[1:])),
+            "overlapping universal Mach-O slices")
+    require({0x01000007, 0x0100000c} <= cpus, "expected Intel and Apple Silicon slices")
+    return name
 
 
 def verify(archive, platform, revision, expected_zip, expected_pck, notices=None):
@@ -67,16 +138,7 @@ def verify(archive, platform, revision, expected_zip, expected_pck, notices=None
             packs = [p for p in files if p.lower().endswith(".pck")]
             require(len(packs) == 1, "expected exactly one detached runtime PCK")
             path = PurePosixPath(packs[0])
-            if platform == "windows":
-                require(str(path.with_suffix(".exe")) in files,
-                        "expected same-stem Windows EXE next to its PCK")
-            else:
-                require(len(path.parts) >= 4 and path.parts[-4].endswith(".app")
-                        and path.parts[-3:-1] == ("Contents", "Resources"),
-                        "expected macOS app Contents/Resources PCK")
-                app = path.parent.parent
-                require(any(PurePosixPath(name).parent == app / "MacOS" for name in files),
-                        "expected macOS executable location")
+            executable = check_desktop_executable(z, files, path, platform)
             item = files[str(path)]
             require(20 <= item.file_size <= MAX_PCK
                     and stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG)
@@ -94,7 +156,7 @@ def verify(archive, platform, revision, expected_zip, expected_pck, notices=None
         "scope": "download identity only; does not establish source, signature or gameplay",
         "expected_build_revision": revision, "platform": platform,
         "filename": archive.name, "zip_size": zip_size, "zip_sha256": actual_zip,
-        "pck_path": str(path), "pck_size": item.file_size, "pck_sha256": actual_pck,
+        "executable_path": executable, "pck_path": str(path), "pck_size": item.file_size, "pck_sha256": actual_pck,
         **({"exact_notice_count": len(notices)} if notices is not None else {}),
     }
 
