@@ -1396,3 +1396,7 @@ not target-system timing or video.
 ### 2026-12-04 · macOS 分发检查拒绝临时签名包
 - [云端任务 47294364406 / 144910175611](https://github.com/jame100101/arc/actions/runs/47294364406/job/144910175611)，固定游戏 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`，Apple Silicon macOS 15.8.2。临时导出 ZIP 127183596 B，SHA-256 `66ea0c7dedb87223c23ed743f62dd924ad4dd26c538663187f69591521248679`，PCK SHA-256 `f188a43765c191a3d19282ee1246f8fcf0ef4aab3ac41aadb3e3615787ec58c9`。系统本地签名校验成功，但签名为 ad-hoc、无 Team ID；Gatekeeper 评估拒绝（3），无嵌入公证票据（65），分发检查另报 Internal Xprotect Error（70，未给出具名检测或原因）。CI 绿表示成功收集诊断，不是分发通过。不是之前交叉导出候选对的同一字节，也未进行浏览器下载或首次打开。
 - 不绕过系统检查、不发布。已加同机官方 Godot 对照，尚待结论。正式候选仍需核实 Developer ID/公证渠道以及确切下载包首次打开。Windows 验收链独立推进。
+
+### 2026-12-04 · macOS 同机分发对照
+- [任务 47297220759 / 144919625628](https://github.com/jame100101/arc/actions/runs/47297220759/job/144919625628) 在相同的 Apple Silicon macOS 15.8.2 云端进程环境内：原厂已公证 Godot 4.6.3 对照通过本地签名、Gatekeeper、分发检查和票据验证。该次 ARC 临时导出本地签名完整，但再次被 Gatekeeper 拒绝；仍无票据，仍有未定位 Internal Xprotect Error。排除该次云机对所有应用都拒绝，未确定此错误成因或签名后会消失。
+- 对照实际 ARC ZIP 127183590 B SHA-256 `90eabc5c3c8a7f9cbb9fd42f62707cd12ac51769d0d63d27bb635ac480d469a4`，PCK `67df2eb96b4642544c41563d4eb7da4ea090ed797d1868ae5fc28c5588e5db01`，不同于此前临时候选，未保留下载附件。在 App Store 以外正常分发需要签名和公证渠道；仓库现有发布流程未确认拥有 ARC 的 Developer ID 或公证接入。未绕过系统检查，不发布。正式包分发签名完成后再以最终 SHA 逐项复验。
