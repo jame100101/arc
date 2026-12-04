@@ -1404,3 +1404,8 @@ not target-system timing or video.
 ### 2026-12-04 · Windows 临时导出签名诊断
 - [任务 47312421528 / 144970860931](https://github.com/jame100101/arc/actions/runs/47312421528/job/144970860931)，验收提交 `f4952db2d9c84ae235a3844ac3b46d6c456c0899`，固定游戏 `6b51edaaf7af4eccdbb488e298fa3a526af02b06` 与 Godot 4.6.3。Windows Server 2022 AMD64，从临时 ZIP 解包后，ARC.exe 的 Authenticode 状态为 NotSigned；同机官方 Godot 控制台程序签名 Valid 且有时间戳。PowerShell 状态文案不代表游戏被启动或被拦截。
 - 该两文件诊断 ZIP 103042925 B，SHA-256 `b54498f1e05bd500787229c2d2a4c7e1dbc741435e440428ca3d979dd0a0b85e`；EXE `91724f15024a3a545e28ccd83134403d31ce2323a38e51c95e4dfa282f732ab6`，PCK `9e70f0291b79b1ed6cc8573f4aa2425e679318f1b9f6a954c77710c1ca7174f1`；检查前后各自不变。无保留附件，未测浏览器下载、SmartScreen/Smart App Control、原生启动或游玩，不替代正式包含许可的候选包。仍须以最终分发 ZIP 实测首次打开、出击结算和完全退出后重开。
+
+### 2026-12-04 · 专用云机保留一对精确桌面候选 ZIP
+- 从固定源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06` 重建专用云机工作副本，1159 个 Git 文件的字节、Git blob 哈希和文件权限独立核验；导入、两平台导出后再核相同 1159 个跟踪 blob 未变。Godot 4.6.3 stable，官方桌面模板 SHA-256 `3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8`。
+- 两份 ZIP 现已在专用云机私下保留。Windows x64 100775580 B，SHA-256 `cffe513d094df62f27f3ef7c84580ea7df094a88f39d20d87ea69eb68f84c40f`；macOS Universal 127257545 B，SHA-256 `129fea0f248f8af400cba60d7aa970d929910bc6b610d98bc02af93ef8193f3f`。该次两包各自实际 PCK 66442384 B、SHA-256 `9ec9e14a47ce1fbc0f7e5d69642738dd70a71d6207241bef2f410dfbb2fead12`，每包 22 份精确说明。严格校验 ZIP、内部版本、可执行文件格式和说明内容；共享 PCK 另用 Linux 无窗口独立菜单烟测，零错误。不是旧 CI 消耗即丢弃的包。
+- 此对未上传发行箱或公开，不把其他哈希的原生/分发诊断转记为此对通过。下一步用保持私密的渠道将确切候选转给云端 Windows/macOS 验；macOS 分发签名、公证及最终 ZIP 重新冻结、正常首次打开仍开放。无个人设备、无正式发布。
