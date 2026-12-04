@@ -84,6 +84,14 @@ jobs:
               except FileNotFoundError:
                   return {"exit": None, "output": "tool unavailable"}
 
+          control = editor.parents[2]
+          baseline = {
+              "local_signature": assessment(["codesign", "--verify", "--deep", "--strict", str(control)]),
+              "signing_identity": assessment(["codesign", "--display", "--verbose=4", str(control)]),
+              "gatekeeper_assessment": assessment(["spctl", "--assess", "--type", "execute", "--verbose=4", str(control)]),
+              "distribution_assessment": assessment(["syspolicy_check", "distribution", str(control)]),
+              "staple": assessment(["xcrun", "stapler", "validate", str(control)])
+          }
           signature = assessment(["codesign", "--verify", "--deep", "--strict", str(app)])
           identity = assessment(["codesign", "--display", "--verbose=4", str(app)])
           gatekeeper = assessment(["spctl", "--assess", "--type", "execute", "--verbose=4", str(app)])
@@ -93,7 +101,7 @@ jobs:
           print(json.dumps({"source": source, "platform": platform.platform(), "architecture": platform.machine(),
               "archive_bytes": archive.stat().st_size, "archive_sha256": original_archive_hash,
               "pck_sha256": original_pack_hash, "local_signature": signature, "signing_identity": identity,
-              "gatekeeper_assessment": gatekeeper, "distribution_assessment": distribution, "staple": staple,
+              "gatekeeper_assessment": gatekeeper, "distribution_assessment": distribution, "staple": staple, "official_editor_control": baseline,
               "scope": "disposable native export; read-only diagnostics, no browser download, launch, policy changes, artifacts, or release"}, sort_keys=True), flush=True)
           assert signature["exit"] == 0 and identity["exit"] == 0
           assert gatekeeper["exit"] is not None, gatekeeper
