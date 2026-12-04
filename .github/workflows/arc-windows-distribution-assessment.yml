@@ -1,0 +1,102 @@
+name: ARC Windows distribution assessment (no publication)
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-windows-distribution-assessment.yml']
+permissions:
+  contents: read
+jobs:
+  windows-distribution-assessment:
+    if: github.repository == 'jame100101/arc' && github.ref == 'refs/heads/development/arc-campaign' && github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+      - name: Inspect Authenticode on the freshly extracted Windows export
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, platform, shutil, subprocess, tempfile, urllib.request, zipfile
+          from pathlib import Path
+
+          source = "6b51edaaf7af4eccdbb488e298fa3a526af02b06"
+          project = Path(os.environ["GITHUB_WORKSPACE"])
+          assert os.environ["RUNNER_OS"] == "Windows"
+          assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() == source
+          work = Path(tempfile.mkdtemp(prefix="arc-win-dist-", dir=os.environ["RUNNER_TEMP"]))
+          env = dict(os.environ, APPDATA=str(work / "profile"), LOCALAPPDATA=str(work / "local"))
+          for key in ("APPDATA", "LOCALAPPDATA"):
+              Path(env[key]).mkdir()
+          base = "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_"
+
+          def digest(path):
+              with path.open("rb") as stream:
+                  return hashlib.file_digest(stream, "sha256").hexdigest()
+
+          def download(name, expected):
+              path = work / name
+              with urllib.request.urlopen(base + name, timeout=110) as src, path.open("wb") as dst:
+                  shutil.copyfileobj(src, dst)
+              assert digest(path) == expected, name
+              return path
+
+          engine = download("win64.exe.zip", "e39986a178d585ce7ac198fb8de6ea436366dc0cc00e594810c2e3e104c04b90")
+          bundle = download("export_templates.tpz", "3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8")
+          with zipfile.ZipFile(engine) as z:
+              assert z.testzip() is None
+              z.extractall(work / "engine")
+          editor, = (work / "engine").rglob("*_console.exe")
+          assert subprocess.check_output([editor, "--version"], text=True, env=env, timeout=30).strip() == "4.6.3.stable.official.7d41c59c4"
+          templates = Path(env["APPDATA"]) / "Godot/export_templates/4.6.3.stable"
+          templates.mkdir(parents=True)
+          with zipfile.ZipFile(bundle) as z:
+              for name in ("version.txt", "windows_release_x86_64.exe", "windows_release_x86_64_console.exe"):
+                  with z.open("templates/" + name) as src, (templates / name).open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+
+          def godot(label, *args):
+              r = subprocess.run([editor, "--headless", "--path", project, *args], cwd=project, env=env,
+                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", timeout=220)
+              print("\n".join(r.stdout.splitlines()[-12:]), flush=True)
+              assert r.returncode == 0 and "ERROR:" not in r.stdout, label
+
+          export = work / "export"
+          export.mkdir()
+          godot("import", "--import")
+          godot("export", "--export-release", "Windows x64", export / "ARC.exe")
+          archive = work / "ARC-diagnostic.zip"
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as z:
+              for name in ("ARC.exe", "ARC.pck"):
+                  z.write(export / name, name)
+          frozen = digest(archive)
+          unpacked = work / "extracted"
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None and set(z.namelist()) == {"ARC.exe","ARC.pck"}
+              z.extractall(unpacked)
+          arc, pack = unpacked / "ARC.exe", unpacked / "ARC.pck"
+          original = {f.name: digest(f) for f in (arc, pack)}
+          assert original == {name:digest(export / name) for name in original}
+
+          def signed(path):
+              receipt = subprocess.check_output(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                  "$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath $env:ARC_ASSESS_PATH; "
+                  "[pscustomobject]@{status=$s.Status.ToString(); message=$s.StatusMessage; "
+                  "publisher=$s.SignerCertificate.Subject; timestamp=$null -ne $s.TimeStamperCertificate} | ConvertTo-Json -Compress"],
+                  env=dict(env, ARC_ASSESS_PATH=str(path)), encoding="utf-8", errors="replace", timeout=45)
+              return json.loads(receipt)
+
+          result = signed(arc)
+          official = signed(editor)
+          assert frozen == digest(archive) and original == {f.name:digest(f) for f in (arc, pack)}
+          print(json.dumps({"source":source, "platform":platform.platform(), "architecture":platform.machine(),
+              "archive_sha256":frozen, "archive_bytes":archive.stat().st_size, "inner_sha256":original,
+              "arc_authenticode":result,"official_godot_console_authenticode":official,
+              "scope":"disposable two-file Windows ZIP; Authenticode diagnostic only; no browser download, SmartScreen, gameplay, upload or release"},
+              sort_keys=True), flush=True)
+          PY
