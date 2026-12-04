@@ -21,6 +21,30 @@ func _expect_focus(button: Button, label: String) -> bool:
 	return check(is_instance_valid(button) and root.gui_get_focus_owner() == button and button.is_visible_in_tree()
 		and not button.disabled, label, {"focus":_focus()})
 
+# Follow Godot's visible focus graph, then send real D-pad events for every edge.
+func _navigate_lobby(goal: Button, label: String) -> bool:
+	var start := root.gui_get_focus_owner()
+	if not is_instance_valid(start) or not is_instance_valid(goal):
+		return check(false, label + ": missing focus endpoint")
+	var nav := {SIDE_LEFT: JOY_BUTTON_DPAD_LEFT, SIDE_TOP: JOY_BUTTON_DPAD_UP,
+		SIDE_RIGHT: JOY_BUTTON_DPAD_RIGHT, SIDE_BOTTOM: JOY_BUTTON_DPAD_DOWN}
+	var seen := {}
+	seen[start] = []
+	var queue: Array[Control] = [start]
+	while not queue.is_empty() and not seen.has(goal):
+		var node: Control = queue.pop_front()
+		for side: Side in nav:
+			var neighbor := node.find_valid_focus_neighbor(side)
+			if not neighbor is Button or neighbor.disabled or not neighbor.is_visible_in_tree() or seen.has(neighbor):
+				continue
+			seen[neighbor] = seen[node] + [nav[side]]
+			queue.append(neighbor)
+	if not check(seen.has(goal), label + ": visible D-pad route exists", {"focus":_focus()}): return false
+	for button: JoyButton in seen[goal]:
+		await joy(button)
+	return _expect_focus(goal, label)
+
+
 func _deploy_with_pad() -> bool:
 	var p := snapshot()
 	var before := FileAccess.get_sha256("user://arc_campaign_v1.json")
@@ -32,9 +56,10 @@ func _deploy_with_pad() -> bool:
 	var menu := current_scene
 	if not _expect_focus(menu.start_button, "default focus is the real Start button"): return false
 	await joy(JOY_BUTTON_DPAD_UP)
-	if not _expect_focus(menu.character_buttons[0], "D-pad reaches the robot character selector from Start"): return false
-	await joy(JOY_BUTTON_DPAD_UP)
-	if not _expect_focus(get_button_named("Map_campaign"), "D-pad reaches the actual campaign row"): return false
+	if not _expect_focus(menu.character_buttons[1], "D-pad Up from Start reaches Human in the compact layout"): return false
+	await joy(JOY_BUTTON_DPAD_LEFT)
+	if not _expect_focus(menu.character_buttons[0], "D-pad Left from Human reaches Mechanical"): return false
+	if not await _navigate_lobby(get_button_named("Map_campaign"), "D-pad reaches the actual campaign row"): return false
 	await joy(JOY_BUTTON_A)
 	if not check(menu.entries[menu.selected].get("mission_id", "") == "pine_relay", "A selects the real campaign carousel"): return false
 	await joy(JOY_BUTTON_DPAD_RIGHT)
@@ -45,9 +70,7 @@ func _deploy_with_pad() -> bool:
 		await joy(JOY_BUTTON_A)
 		if not check(menu.entries[menu.selected].get("mission_id", "") == id and _focus() == "MissionNext",
 			"actual pad A advances once and retains Next focus: " + id, {"focus":_focus()}): return false
-	for b in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_DOWN]:
-		await joy(b)
-	if not _expect_focus(menu.start_button, "D-pad returns to Start without losing optional selection"): return false
+	if not await _navigate_lobby(menu.start_button, "D-pad returns to Start without losing optional selection"): return false
 	if not check(menu.entries[menu.selected].get("mission_id", "") == SIDE and snapshot() == p
 		and FileAccess.get_sha256("user://arc_campaign_v1.json") == before, "controller browsing does not write the earned save"): return false
 	await joy(JOY_BUTTON_A)
