@@ -1400,3 +1400,7 @@ not target-system timing or video.
 ### 2026-12-04 · macOS 同机分发对照
 - [任务 47297220759 / 144919625628](https://github.com/jame100101/arc/actions/runs/47297220759/job/144919625628) 在相同的 Apple Silicon macOS 15.8.2 云端进程环境内：原厂已公证 Godot 4.6.3 对照通过本地签名、Gatekeeper、分发检查和票据验证。该次 ARC 临时导出本地签名完整，但再次被 Gatekeeper 拒绝；仍无票据，仍有未定位 Internal Xprotect Error。排除该次云机对所有应用都拒绝，未确定此错误成因或签名后会消失。
 - 对照实际 ARC ZIP 127183590 B SHA-256 `90eabc5c3c8a7f9cbb9fd42f62707cd12ac51769d0d63d27bb635ac480d469a4`，PCK `67df2eb96b4642544c41563d4eb7da4ea090ed797d1868ae5fc28c5588e5db01`，不同于此前临时候选，未保留下载附件。在 App Store 以外正常分发需要签名和公证渠道；仓库现有发布流程未确认拥有 ARC 的 Developer ID 或公证接入。未绕过系统检查，不发布。正式包分发签名完成后再以最终 SHA 逐项复验。
+
+### 2026-12-04 · Windows 临时导出签名诊断
+- [任务 47312421528 / 144970860931](https://github.com/jame100101/arc/actions/runs/47312421528/job/144970860931)，验收提交 `f4952db2d9c84ae235a3844ac3b46d6c456c0899`，固定游戏 `6b51edaaf7af4eccdbb488e298fa3a526af02b06` 与 Godot 4.6.3。Windows Server 2022 AMD64，从临时 ZIP 解包后，ARC.exe 的 Authenticode 状态为 NotSigned；同机官方 Godot 控制台程序签名 Valid 且有时间戳。PowerShell 状态文案不代表游戏被启动或被拦截。
+- 该两文件诊断 ZIP 103042925 B，SHA-256 `b54498f1e05bd500787229c2d2a4c7e1dbc741435e440428ca3d979dd0a0b85e`；EXE `91724f15024a3a545e28ccd83134403d31ce2323a38e51c95e4dfa282f732ab6`，PCK `9e70f0291b79b1ed6cc8573f4aa2425e679318f1b9f6a954c77710c1ca7174f1`；检查前后各自不变。无保留附件，未测浏览器下载、SmartScreen/Smart App Control、原生启动或游玩，不替代正式包含许可的候选包。仍须以最终分发 ZIP 实测首次打开、出击结算和完全退出后重开。
