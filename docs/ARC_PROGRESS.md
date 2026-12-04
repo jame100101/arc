@@ -1411,3 +1411,9 @@ not target-system timing or video.
 - 此对未上传发行箱或公开，不把其他哈希的原生/分发诊断转记为此对通过。下一步用保持私密的渠道将确切候选转给云端 Windows/macOS 验；macOS 分发签名、公证及最终 ZIP 重新冻结、正常首次打开仍开放。无个人设备、无正式发布。
 
 - 保留的同一对 ZIP 内的可执行签名结构已独立检查：Windows PE32+ 证书表偏移与长度均为 0（没有嵌入式 Authenticode 签名）；macOS x86_64、arm64 两切片都有 CodeDirectory，均为 ad-hoc，且无嵌入 CMS 签名内容。依据 [Microsoft PE 格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) 与 [Apple Code Signing 结构](https://developer.apple.com/documentation/technotes/tn3126-inside-code-signing-hashes)。重新读取 ZIP SHA 与上一条完全相同。这是云端静态读取，不是系统放行、运行、听审、下载或公证验证；不把其他包上的 Gatekeeper/Authenticode 诊断混用，不提前发布。
+
+### 2026-12-04 · 当前双平台候选共用 PCK 的完整战役与恢复回归
+- Linux 云机 Godot 4.6.3 无窗口，直接挂载两份已保留的候选 ZIP 内完全相同的 PCK `9ec9e14a47ce1fbc0f7e5d69642738dd70a71d6207241bef2f410dfbb2fead12`。独立工作目录只增加 12 个与固定源码 `6b51eda` 一致的外置测试脚本，不装载游戏源码，不重导出。测试前后核对两份 ZIP 及 PCK SHA-256 未变。
+- 从空档由正式菜单进入，五次“下一关”无返回菜单，按实际关卡逻辑结束六次撤离，六份奖励各一次，最终可选支线解锁。主流程 162 检查通过；关闭后独立重开 5 检查通过，主档 SHA-256 `0fc84d022b7ba1d80ec1c23f52b2479b62a5c05fcca71e740c58acda6f8dc0a2` 不变，最终主档和备份哈希均与此前两系统源码验收一致。
+- 隔离空档在首关结算后人为阻断下一关存档，33 检查通过：按“下一关”实际进入恢复页，旧奖励与已结算记录保留；撤除阻断后从菜单正常再进第二关，不重复发奖。三段均零失败与零错误日志。
+- 这次只补当前候选游戏数据在云机的逻辑证据，使用引擎合成输入，不代表 Windows/macOS 原生可执行、安装、画面、听审或签名公证通过。没有动游戏、线上试玩、主分支或发行，也未使用个人设备。仍待在私密云端原生环境测试最终分发包。
