@@ -106,6 +106,21 @@ def check_desktop_executable(z, files, pack, platform):
     return name
 
 
+def check_build_record(z, files, revision):
+    require("BUILD.txt" in files, "missing root BUILD.txt")
+    item = files["BUILD.txt"]
+    regular_member(item, 16 * 1024, "BUILD.txt")
+    try:
+        lines = z.read(item).decode("utf-8").splitlines()
+    except UnicodeDecodeError as exc:
+        raise ValueError("BUILD.txt is not UTF-8") from exc
+    source = [line for line in lines if line.startswith("Source:")]
+    engine = [line for line in lines if line.startswith("Godot:")]
+    require(len(source) == 1 and source[0] == f"Source: {revision}",
+            "BUILD.txt source differs from pinned revision")
+    require(engine == ["Godot: 4.6.3 stable"], "BUILD.txt Godot version differs from pinned export version")
+
+
 def verify(archive, platform, revision, expected_zip, expected_pck, notices=None):
     hex_id(revision, 40, "expected revision")
     hex_id(expected_zip, 64, "expected ZIP SHA-256")
@@ -135,6 +150,7 @@ def verify(archive, platform, revision, expected_zip, expected_pck, notices=None
                 seen.add(key)
                 if not item.is_dir():
                     files[path] = item
+            check_build_record(z, files, revision)
             packs = [p for p in files if p.lower().endswith(".pck")]
             require(len(packs) == 1, "expected exactly one detached runtime PCK")
             path = PurePosixPath(packs[0])
@@ -154,7 +170,8 @@ def verify(archive, platform, revision, expected_zip, expected_pck, notices=None
                 verify_open_archive(z, notices)
     return {
         "scope": "download identity only; does not establish source, signature or gameplay",
-        "expected_build_revision": revision, "platform": platform,
+        "expected_build_revision": revision, "declared_build_revision": revision,
+        "declared_godot": "4.6.3 stable", "platform": platform,
         "filename": archive.name, "zip_size": zip_size, "zip_sha256": actual_zip,
         "executable_path": executable, "pck_path": str(path), "pck_size": item.file_size, "pck_sha256": actual_pck,
         **({"exact_notice_count": len(notices)} if notices is not None else {}),
