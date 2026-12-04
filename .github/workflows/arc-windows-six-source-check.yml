@@ -17,6 +17,8 @@ jobs:
           persist-credentials: false
       - name: Run unchanged six-mission fixture on Windows cloud
         shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           set -euo pipefail
           py=python3
