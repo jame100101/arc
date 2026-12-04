@@ -66,12 +66,12 @@ jobs:
           launch("import", ["--headless", "--import"], 200)
           assert not list(work.rglob("arc_campaign_v1.json")), "import touched campaign profile"
           out = work / "result.json"
-          log = launch("native-source-six", ["--windowed", "--resolution", "1280x720", "--fixed-fps", "60",
+          log = launch("native-source-six", ["--windowed", "--resolution", "960x600", "--fixed-fps", "60",
               "--audio-driver", "Dummy", "--script", "res://tools/campaign/qa_campaign_capture_preflight.gd",
               "--", "--mode=main-six", f"--evidence={out.as_posix()}"], 560)
           timing = json.loads((work / "result.json.timing.json").read_text(encoding="utf-8"))
           assert timing["driver"].lower() != "headless" and timing["adapter"], timing
-          assert timing["resolution"] == [1280, 720] and timing["failed_checks"] == 0, timing
+          assert timing["resolution"] == [960, 600] and timing["failed_checks"] == 0, timing
           assert timing["front_menu_visits"] == 2, timing
           assert [(row["chapter"], row["outcome"]) for row in timing["stages"]] == [(i,"settled") for i in range(1,7)]
           stills = timing["stills"]
@@ -82,7 +82,7 @@ jobs:
               still = work / row["file"]
               with still.open("rb") as f:
                   prefix = f.read(24)
-              assert prefix[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",prefix[16:24]) == (1280,720) and row["error"] == 0
+              assert prefix[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",prefix[16:24]) == (960,600) and row["error"] == 0
               hashes[still.name] = digest(still)
           assert len(set(hashes.values())) == len(stills), "duplicate rendered checkpoints"
           profile, = home.rglob("arc_campaign_v1.json")
