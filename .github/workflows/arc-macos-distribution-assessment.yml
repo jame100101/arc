@@ -1,0 +1,100 @@
+name: ARC macOS distribution assessment (no publication)
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-macos-distribution-assessment.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  macos-distribution-assessment:
+    if: github.repository == 'jame100101/arc' && github.ref == 'refs/heads/development/arc-campaign' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+      - name: Assess signing on a disposable archive, without launch or publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, platform, shutil, subprocess, tempfile, urllib.request, zipfile
+          from pathlib import Path
+          source = "6b51edaaf7af4eccdbb488e298fa3a526af02b06"
+          project = Path(os.environ["GITHUB_WORKSPACE"])
+          assert os.environ["RUNNER_OS"] == "macOS"
+          assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() == source
+          work = Path(tempfile.mkdtemp(prefix="arc-dist-assess-", dir=os.environ["RUNNER_TEMP"]))
+          home = work / "home"
+          home.mkdir()
+          env = dict(os.environ, HOME=str(home))
+          base = "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_"
+
+          def digest(path):
+              with path.open("rb") as stream:
+                  return hashlib.file_digest(stream, "sha256").hexdigest()
+
+          def download(name, expected):
+              dest = work / name
+              with urllib.request.urlopen(base + name, timeout=100) as src, dest.open("wb") as dst:
+                  shutil.copyfileobj(src, dst)
+              assert digest(dest) == expected, name
+              return dest
+
+          editor_zip = download("macos.universal.zip", "30630f3e9b11e10b35c1f90ba8814185dcec43fae1a48345159be7552c64bfe8")
+          template_archive = download("export_templates.tpz", "3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8")
+          subprocess.run(["ditto", "-x", "-k", editor_zip, work / "editor"], check=True, timeout=90)
+          editor, = (work / "editor").glob("*.app/Contents/MacOS/Godot")
+          templates = home / "Library/Application Support/Godot/export_templates/4.6.3.stable"
+          templates.mkdir(parents=True)
+          with zipfile.ZipFile(template_archive) as zipped:
+              for name in ("version.txt", "macos.zip"):
+                  with zipped.open("templates/" + name) as src, (templates / name).open("wb") as dst:
+                      shutil.copyfileobj(src, dst)
+          assert subprocess.check_output([editor, "--version"], text=True, env=env, timeout=25).strip() == "4.6.3.stable.official.7d41c59c4"
+
+          def godot(label, *args):
+              result = subprocess.run([editor, "--headless", "--path", project, *args], cwd=project, env=env,
+                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", timeout=220)
+              print("\n".join(result.stdout.splitlines()[-18:]), flush=True)
+              assert result.returncode == 0 and "ERROR:" not in result.stdout, label
+
+          archive = work / "ARC-app.zip"
+          godot("import", "--import")
+          godot("export", "--export-release", "macOS Universal", archive)
+          original_archive_hash = digest(archive)
+          with zipfile.ZipFile(archive) as zipped:
+              assert zipped.testzip() is None
+          install = work / "extracted"
+          subprocess.run(["ditto", "-x", "-k", archive, install], check=True, timeout=90)
+          app, = install.glob("*.app")
+          game_pack, = app.glob("Contents/Resources/*.pck")
+          original_pack_hash = digest(game_pack)
+
+          def assessment(command):
+              try:
+                  result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=55)
+                  return {"exit": result.returncode, "output": (result.stdout + result.stderr).strip()[-3000:]}
+              except subprocess.TimeoutExpired:
+                  return {"exit": None, "output": "timed out"}
+              except FileNotFoundError:
+                  return {"exit": None, "output": "tool unavailable"}
+
+          signature = assessment(["codesign", "--verify", "--deep", "--strict", str(app)])
+          identity = assessment(["codesign", "--display", "--verbose=4", str(app)])
+          gatekeeper = assessment(["spctl", "--assess", "--type", "execute", "--verbose=4", str(app)])
+          distribution = assessment(["syspolicy_check", "distribution", str(app)])
+          staple = assessment(["xcrun", "stapler", "validate", str(app)])
+          assert digest(archive) == original_archive_hash and digest(game_pack) == original_pack_hash
+          print(json.dumps({"source": source, "platform": platform.platform(), "architecture": platform.machine(),
+              "archive_bytes": archive.stat().st_size, "archive_sha256": original_archive_hash,
+              "pck_sha256": original_pack_hash, "local_signature": signature, "signing_identity": identity,
+              "gatekeeper_assessment": gatekeeper, "distribution_assessment": distribution, "staple": staple,
+              "scope": "disposable native export; read-only diagnostics, no browser download, launch, policy changes, artifacts, or release"}, sort_keys=True), flush=True)
+          assert signature["exit"] == 0 and identity["exit"] == 0
+          assert gatekeeper["exit"] is not None, gatekeeper
+          PY
