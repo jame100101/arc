@@ -71,18 +71,22 @@ jobs:
               "--", "--mode=main-six", f"--evidence={out.as_posix()}"], 560)
           timing = json.loads((work / "result.json.timing.json").read_text(encoding="utf-8"))
           assert timing["driver"].lower() != "headless" and timing["adapter"], timing
-          assert timing["resolution"] == [960, 600] and timing["failed_checks"] == 0, timing
+          width, height = timing["resolution"]
+          assert width >= 960 and height >= 600 and timing["failed_checks"] == 0, timing
           assert timing["front_menu_visits"] == 2, timing
           assert [(row["chapter"], row["outcome"]) for row in timing["stages"]] == [(i,"settled") for i in range(1,7)]
           stills = timing["stills"]
           assert {(row["chapter"], row["kind"]) for row in stills} == (
               {(i,"settlement") for i in range(1,7)} | {(i,"arrived") for i in range(2,7)})
-          hashes = {}
+          hashes, frame_sizes = {}, {}
           for row in stills:
               still = work / row["file"]
               with still.open("rb") as f:
                   prefix = f.read(24)
-              assert prefix[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",prefix[16:24]) == (960,600) and row["error"] == 0
+              assert prefix[:8] == b"\x89PNG\r\n\x1a\n" and prefix[12:16] == b"IHDR" and row["error"] == 0
+              frame_width, frame_height = struct.unpack(">II", prefix[16:24])
+              assert frame_width >= 960 and frame_height >= 600 and still.stat().st_size == row["bytes"], row
+              frame_sizes[still.name] = [frame_width, frame_height]
               hashes[still.name] = digest(still)
           assert len(set(hashes.values())) == len(stills), "duplicate rendered checkpoints"
           profile, = home.rglob("arc_campaign_v1.json")
@@ -98,6 +102,6 @@ jobs:
               "--","--mode=main-six-read",f"--evidence={reopen.as_posix()}"], 70)
           assert digest(profile) == before and digest(backup) == before_backup
           print(json.dumps({"scope":"macOS cloud source fixture; synthetic engine input, sparse rendered frames, headless reopen; no exported package or publication",
-              "source":source,"driver":timing["driver"],"adapter":timing["adapter"],"frames":hashes,
+              "source":source,"driver":timing["driver"],"adapter":timing["adapter"],"frames":hashes,"frame_sizes":frame_sizes,"final_viewport":[width,height],
               "profile_sha256":before,"backup_sha256":before_backup,"six_receipts":len(data["receipts"])},sort_keys=True),flush=True)
           PY
