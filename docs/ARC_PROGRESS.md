@@ -1383,3 +1383,8 @@ not target-system timing or video.
 - [任务 47247707269 / 144755108915](https://github.com/jame100101/arc/actions/runs/47247707269/job/144755108915) 通过。验收提交 `60b6cecaaa7363fa6d3730121495884d5c1e059d`，固定游戏 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`，Godot 4.6.3 Linux 云端交叉导出；Windows x64 PE32+、macOS Intel 与 Apple Silicon 通用包、两包各 22 份说明文件均通过，另有 Linux 无窗口菜单烟测。
 - Windows ZIP 100775415 B，SHA-256 `cd3001e3f900d4d7f403f20fd47b994412cc3f48a279ce51947428f6af23af7c`；macOS ZIP 127257380 B，SHA-256 `dfdc6c1399bf0fff08303b3d7c1bb6e62eb46fa9ee75a3fa8d04cd0b244b4d77`；该次两包各自实测同一 PCK SHA-256 `70441f1be85989d94ae04ec5fc38cbd0ce14fd4549754cdfe42284099654090c`。没有保留 CI 附件。此前 Windows/macOS 原生玩法日志的 PCK 来自另外的导出，不移植到这两份包。
 - 下一步须取得私有暂存的同源候选两包，锁定每包 ZIP 与 PCK SHA-256，并用同一份包实测各自平台安装、启动、成功撤离结算并重开奖励，再核最终下载字节。当前未验这两包的原生启动、签名或公证、完整玩法和正常声音，不发布，不用个人设备。
+
+### 2026-12-04 · Windows 云端源码六关与重开存档通过
+- [任务 47266235614 / 144817411187](https://github.com/jame100101/arc/actions/runs/47266235614/job/144817411187) 成功，验收提交 `5bcbb135785ec0b938a03d84e018dbfad6e039c0`，固定游戏源码 `6b51edaaf7af4eccdbb488e298fa3a526af02b06`、Godot 4.6.3。前次任务 47263081070 在结算后因 Python 输出编码终止；只修 UTF-8，未改游戏或删减断言。
+- 单一空档从菜单进入并连续完成六关，五次“下一关”衔接；六条独立撤离回执，六份奖励各发一次，附加行动解锁。末关通过 Return 回到主菜单；独立 Windows 无窗口进程重开后仍显示主线 6/6，主档 SHA-256 `0fc84d022b7ba1d80ec1c23f52b2479b62a5c05fcca71e740c58acda6f8dc0a2`、备份 `ee67a647c0c38b7c21f4e4819f89c2b245955ac39512fdbf46842575abbf2125` 均不变。
+- Windows Server 2022、ANGLE D3D11 Microsoft Basic Render Driver、引擎合成输入及 Dummy 音频；11 张 1280×720 检查帧通过尺寸及不同哈希校验，无保留附件、没有视觉人工验收。不是导出包实测，不代替同一候选 Windows/macOS 包下载安装、原生玩法、听审或发布门槛。
