@@ -1,0 +1,103 @@
+name: ARC macOS continuous campaign source check (no publication)
+'on':
+  push:
+    branches: ['development/arc-campaign']
+    paths: ['.github/workflows/arc-macos-six-source-check.yml']
+permissions:
+  contents: read
+jobs:
+  macos-source-campaign:
+    if: github.repository == 'jame100101/arc' && github.ref == 'refs/heads/development/arc-campaign' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6b51edaaf7af4eccdbb488e298fa3a526af02b06
+          persist-credentials: false
+      - name: Run unchanged six-mission fixture on macOS cloud
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          set -euo pipefail
+          py=python3
+          if ! "$py" --version; then py=python; fi
+          "$py" - <<'PY'
+          import hashlib, json, os, shutil, struct, subprocess, tempfile, urllib.request, zipfile
+          from pathlib import Path
+          
+          source = "6b51edaaf7af4eccdbb488e298fa3a526af02b06"
+          project = Path(os.environ["GITHUB_WORKSPACE"])
+          assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() == source
+          work = Path(tempfile.mkdtemp(prefix="arc-mac-six-", dir=os.environ["RUNNER_TEMP"]))
+          
+          def digest(path):
+              with path.open("rb") as stream:
+                  return hashlib.file_digest(stream, "sha256").hexdigest()
+          
+          home = work / "home"
+          home.mkdir()
+          env = dict(os.environ, HOME=str(home))
+          subprocess.run(["sw_vers"], check=True)
+          subprocess.run(["uname", "-m"], check=True)
+          binary = work / "godot.zip"
+          url = "https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_macos.universal.zip"
+          with urllib.request.urlopen(url, timeout=90) as src, binary.open("wb") as dst:
+              shutil.copyfileobj(src, dst)
+          assert digest(binary) == "30630f3e9b11e10b35c1f90ba8814185dcec43fae1a48345159be7552c64bfe8"
+          with zipfile.ZipFile(binary) as z:
+              assert z.testzip() is None
+          subprocess.run(["ditto", "-x", "-k", binary, work / "engine"], check=True)
+          editor, = (work / "engine").glob("*.app/Contents/MacOS/Godot")
+          assert subprocess.check_output([editor, "--version"], text=True, env=env, timeout=25).strip() == "4.6.3.stable.official.7d41c59c4"
+          
+          def launch(label, args, timeout):
+              log = work / (label + ".log")
+              with log.open("wb") as out:
+                  result = subprocess.run([editor, "--path", project, *args], cwd=project,
+                                          env=env, stdout=out, stderr=subprocess.STDOUT, timeout=timeout)
+              data = log.read_text(encoding="utf-8", errors="replace")
+              for line in data.splitlines()[-16:]:
+                  print(line, flush=True)
+              assert result.returncode == 0 and "ERROR:" not in data, label
+              return data
+          
+          launch("import", ["--headless", "--import"], 200)
+          assert not list(work.rglob("arc_campaign_v1.json")), "import touched campaign profile"
+          out = work / "result.json"
+          log = launch("native-source-six", ["--windowed", "--resolution", "1280x720", "--fixed-fps", "60",
+              "--audio-driver", "Dummy", "--script", "res://tools/campaign/qa_campaign_capture_preflight.gd",
+              "--", "--mode=main-six", f"--evidence={out.as_posix()}"], 560)
+          timing = json.loads((work / "result.json.timing.json").read_text(encoding="utf-8"))
+          assert timing["driver"].lower() != "headless" and timing["adapter"], timing
+          assert timing["resolution"] == [1280, 720] and timing["failed_checks"] == 0, timing
+          assert timing["front_menu_visits"] == 2, timing
+          assert [(row["chapter"], row["outcome"]) for row in timing["stages"]] == [(i,"settled") for i in range(1,7)]
+          stills = timing["stills"]
+          assert {(row["chapter"], row["kind"]) for row in stills} == (
+              {(i,"settlement") for i in range(1,7)} | {(i,"arrived") for i in range(2,7)})
+          hashes = {}
+          for row in stills:
+              still = work / row["file"]
+              with still.open("rb") as f:
+                  prefix = f.read(24)
+              assert prefix[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II",prefix[16:24]) == (1280,720) and row["error"] == 0
+              hashes[still.name] = digest(still)
+          assert len(set(hashes.values())) == len(stills), "duplicate rendered checkpoints"
+          profile, = home.rglob("arc_campaign_v1.json")
+          before = digest(profile)
+          backup = profile.with_name(profile.name + ".bak")
+          before_backup = digest(backup)
+          data = json.loads(profile.read_text(encoding="utf-8"))
+          assert data["active"] == {} and len(data["receipts"]) == 6
+          assert all(r["outcome"] == "extracted" and r["rewards"] for r in data["receipts"].values())
+          assert all(value == 1 for value in data["stash"].values())
+          reopen = work / "reopen.json"
+          launch("independent-reopen", ["--headless","--script","res://tests/test_campaign_main_six.gd",
+              "--","--mode=main-six-read",f"--evidence={reopen.as_posix()}"], 70)
+          assert digest(profile) == before and digest(backup) == before_backup
+          print(json.dumps({"scope":"macOS cloud source fixture; synthetic engine input, sparse rendered frames, headless reopen; no exported package or publication",
+              "source":source,"driver":timing["driver"],"adapter":timing["adapter"],"frames":hashes,
+              "profile_sha256":before,"backup_sha256":before_backup,"six_receipts":len(data["receipts"])},sort_keys=True),flush=True)
+          PY
