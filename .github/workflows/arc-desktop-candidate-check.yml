@@ -75,9 +75,17 @@ jobs:
             (cd "$path"; zip -qry "$work/ARC-$platform.zip" .)
             unzip -tq "$work/ARC-$platform.zip"
           done
+          candidate_verifier="$work/verify_release_archive_identity.py"
+          verifier_revision=5b0132953a441130793a38878bf7b15659a222c8
+          curl -fsSL --retry 2 "https://raw.githubusercontent.com/jame100101/arc/$verifier_revision/tools/campaign/verify_release_archive_identity.py" -o "$candidate_verifier"
+          test "$(git hash-object --no-filters "$candidate_verifier")" = b090b1e7fb8bd11393589ff37c431d4959731fe7
+          mac_pcks=("$work"/macos/*.app/Contents/Resources/*.pck)
+          test "${#mac_pcks[@]}" = 1
+          test -s "${mac_pcks[0]}"
+          mac_pack_sha="$(sha256sum "${mac_pcks[0]}" | cut -d' ' -f1)"
           pack_sha="$(sha256sum "$work/windows/ARC.pck" | cut -d' ' -f1)"
           windows_sha="$(sha256sum "$work/ARC-windows.zip" | cut -d' ' -f1)"
           macos_sha="$(sha256sum "$work/ARC-macos.zip" | cut -d' ' -f1)"
-          python3 "$tools/verify_release_archive_identity.py" windows "$work/ARC-windows.zip" --revision "$source" --zip-sha256 "$windows_sha" --pack-sha256 "$pack_sha" --peer "$work/ARC-macos.zip" --peer-zip-sha256 "$macos_sha" --project "$GITHUB_WORKSPACE" --godot-notices "$work/notices"
+          PYTHONPATH="$tools" python3 "$candidate_verifier" windows "$work/ARC-windows.zip" --revision "$source" --zip-sha256 "$windows_sha" --pack-sha256 "$pack_sha" --peer "$work/ARC-macos.zip" --peer-zip-sha256 "$macos_sha" --peer-pack-sha256 "$mac_pack_sha" --project "$GITHUB_WORKSPACE" --godot-notices "$work/notices"
           check detached-menu "$godot" --headless --main-pack "$work/windows/ARC.pck" --quit-after 180
           echo 'Archives and Linux headless detached pack verified; no native install, native graphical gameplay, or publication.'
